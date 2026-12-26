@@ -164,8 +164,13 @@ function showFloatingMoney(ev: MoneyEvent): void {
     el.style.left = '50%';
     el.style.top = '44%';
   }
+  // A single purchase may also award the three-property bonus.
+  el.dataset.player = ev.playerId;
+  const stacked = Array.from(fxLayerEl.querySelectorAll<HTMLElement>('.money-float'))
+    .filter(label => label.dataset.player === ev.playerId).length;
+  el.style.marginTop = -32 * stacked + 'px';
   fxLayerEl.appendChild(el);
-  if(!profile.settings.reducedMotion){
+  if (!profile.settings.reducedMotion && !fxLayerEl.querySelector('.edge-flash')) {
     const flash=document.createElement('div');
     flash.className=ev.delta<0 && ev.kind!=='buy'?'edge-flash cost':'edge-flash';
     if(ev.kind==='buy' || ev.kind==='festival' || ev.kind==='start'){
