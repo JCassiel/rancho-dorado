@@ -1,6 +1,8 @@
+import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 
+await mkdir('test-results', { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader'],
@@ -12,6 +14,7 @@ try {
     reducedMotion: 'reduce',
   });
   page.setDefaultTimeout(120000);
+  const fullName = 'Alejandra Guadalupe Del Valle';
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => {
@@ -28,7 +31,7 @@ try {
   });
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
   await page.click('#tab-online');
-  await page.fill('#input-name','MaximilianoDelMarX');
+  await page.fill('#input-name',fullName);
   await page.click('#btn-create-room');
   const code = await page.textContent('#invite-code-display');
   const identity = () => page.evaluate(() => JSON.parse(localStorage.rancho_dorado_session_v1).playerId);
@@ -40,7 +43,22 @@ try {
   await page.click('#btn-add-bot-online');
   await page.click('#btn-start-game');
   assert.equal(await identity(),id);
-  assert.equal(await page.textContent('.htb-name'),'MaximilianoDelMarX');
+  const checkName = async selector => {
+    const label = page.locator(selector).first();
+    assert.equal(await label.textContent(), fullName);
+    assert(await label.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
+        rect.left >= 0 && rect.right <= innerWidth && getComputedStyle(el).textOverflow !== 'ellipsis';
+    }));
+  };
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({path:'test-results/nombre.png'});
+  await checkName('.htb-name');
+  await page.click('#tab-players');
+  await checkName('.vc-name-row strong');
+  await page.screenshot({path:'test-results/vecinos.png'});
+  await page.click('#btn-close-modal');
   await page.click('#btn-hud-settings');
   assert.equal(await page.textContent('.invite strong'),'Sala '+code);
   await page.click('#invite-copy');

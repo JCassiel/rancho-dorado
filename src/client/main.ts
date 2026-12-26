@@ -1256,7 +1256,7 @@ function renderHudAndModal(): void {
   hudLayerEl.innerHTML = `
     <header class="hud-top-wrap">
       ${!localCtrl && !connected ? '<div role="status" class="hud-event-chip">Recuperando conexión con la sala…</div>' : ''}
-      <div class="hud-ribbon">
+      <div class="hud-ribbon${activeName.length > 18 ? ' long-name' : ''}">
         <button type="button" class="hud-turn-btn ${isMyTurn ? 'is-my-turn' : ''}" id="btn-hud-players" title="Ver vecinos en partida">
           <span class="htb-portrait">${currentPlayer ? pxPortrait(currentPlayer.avatar, 32) : pxIcon('users', 22)}</span>
           <span class="htb-meta">

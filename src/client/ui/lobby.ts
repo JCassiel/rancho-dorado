@@ -1,4 +1,4 @@
-import { AVATARS, roster, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
+import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
 import { MODE_DESCRIPTIONS } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState } from '../../shared/types';
 import { getLevelFromXp } from '../../shared/achievements';
@@ -252,7 +252,7 @@ export function renderLobby(
               id="input-name"
               class="parchment-input"
               type="text"
-              maxlength="18"
+              maxlength="${MAX_PLAYER_NAME_LENGTH}"
               placeholder="Ej. Mateo, Elena, Cassiel..."
               value="${esc(opts.name)}"
               autocomplete="nickname"

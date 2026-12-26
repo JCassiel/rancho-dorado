@@ -7,6 +7,7 @@ export const JAIL_TILE_ID = 10;
 export const REST_TILE_ID = 20;
 export const GO_TO_JAIL_TILE_ID = 30;
 export const JAIL_FINE = 50;
+export const MAX_PLAYER_NAME_LENGTH = 32;
 export const MAX_PLAYERS = 6;
 export const MIN_PLAYERS = 2;
 export const AUCTION_DURATION_MS = 15000;

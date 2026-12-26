@@ -366,3 +366,10 @@ describe('Cosecha del Valle', () => {
     });
   }
 });
+
+it('keeps all 32 characters of a player name in the public room state', () => {
+  const name = 'Alejandra Guadalupe Del Valle MX';
+  expect(name.length).toBe(32);
+  const joined = addOrReconnectPlayer(createInitialState('NAMES'), {name, avatar:'fox'});
+  expect(sanitizeStateForClient(joined.state).players[0].name).toBe(name);
+});

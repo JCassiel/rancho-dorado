@@ -1,5 +1,6 @@
 import {
   AUCTION_DURATION_MS,
+  MAX_PLAYER_NAME_LENGTH,
   AVATARS,
   BOARD_SIZE,
   BUYABLE_TYPES,
@@ -199,7 +200,7 @@ function getActivePlayers(state: GameState): Player[] {
 }
 
 function sanitizeName(name: string): string {
-  const cleaned = name.replace(/\s+/g, ' ').trim().slice(0, 18);
+  const cleaned = name.replace(/\s+/g, ' ').trim().slice(0, MAX_PLAYER_NAME_LENGTH);
   return cleaned || 'Granjero';
 }
 

@@ -37,13 +37,14 @@ try {
     crypto.getRandomValues = (a) => (a instanceof Uint32Array ? a.fill(78847) : get(a));
   });
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
-  await page.fill('#input-name', 'Luna');
+  await page.fill('#input-name', 'Alejandra Guadalupe Del Valle');
   await click('#shared');
   await click('[data-mode=quick]');
   await page.selectOption('#sel-bots', '1');
   await click('#btn-start-local');
   let state = await game();
   assert.equal(state.players.length, 2);
+  assert.equal(state.players[0].name, 'Alejandra Guadalupe Del Valle');
   assert.equal(state.properties[3].ownerId, state.players[0].id);
   await shot('valle');
   await click('#trail');
