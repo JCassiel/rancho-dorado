@@ -1,12 +1,17 @@
 {
   "name": "rancho-dorado",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "packageManager": "npm@12.2.2",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "scripts": {
     "dev": "vite",
     "dev:worker": "wrangler dev --port 8787",
-    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
     "test": "vitest run",
     "test:e2e": "node tests/e2e-multiplayer.mjs",
     "deploy": "wrangler deploy"
