@@ -19,6 +19,11 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.hostname === 'juego.cassielrom.com') {
+      const target = new URL(url.pathname + url.search, 'https://rancho.cassielrom.com');
+      return Response.redirect(target.toString(), 301);
+    }
+
     if (url.pathname === '/api/health') {
       return Response.json({ ok: true, service: 'rancho-dorado', version: APP_VERSION });
     }

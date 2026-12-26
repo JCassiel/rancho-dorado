@@ -53,9 +53,11 @@ La prueba móvil usa Playwright Core con un Chromium instalado y una semilla fij
 npm ci
 npm run build
 npm run deploy
-curl -fsS https://juego.cassielrom.com/api/health
-curl -fsS https://juego.cassielrom.com/ | grep app-version
+curl -fsS https://rancho.cassielrom.com/api/health
+curl -fsS https://rancho.cassielrom.com/ | grep app-version
 ```
+
+El dominio anterior `juego.cassielrom.com` se mantiene configurado para redirigir (301) a `rancho.cassielrom.com` conservando ruta y query string.
 
 Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
 
