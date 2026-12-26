@@ -83,12 +83,13 @@ export class RanchoWorld3D {
     this.colorblind = opts.colorblind ?? false;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#BFE3F7');
-    this.scene.fog = new THREE.FogExp2('#CFE9F8', 0.011);
+    this.scene.background = new THREE.Color('#F3CFA0');
+    this.scene.fog = new THREE.FogExp2('#F3D6AE', 0.0036);
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 160);
+    const isPortrait = width / height < 0.85;
+    const camera = new THREE.PerspectiveCamera(isPortrait ? 52 : 42, width / height, 0.5, 240);
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -109,16 +110,16 @@ export class RanchoWorld3D {
 
     this.cameraCtrl = new OrbitCameraController(camera, this.renderer?.domElement ?? container);
 
-    // Lighting
-    this.hemiLight = new THREE.HemisphereLight('#FFFBF0', '#6E9B5E', 0.95);
+    // Warm golden-hour sunlight & hemisphere bounce
+    this.hemiLight = new THREE.HemisphereLight('#FFF6DE', '#5E8550', 1.05);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#FFF3D6', 1.35);
-    this.sunLight.position.set(16, 26, 18);
+    this.sunLight = new THREE.DirectionalLight('#FFE7BC', 1.38);
+    this.sunLight.position.set(16, 28, 18);
     this.sunLight.castShadow = opts.shadows !== false;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 65;
+    this.sunLight.shadow.camera.far = 70;
     const d = 16;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
@@ -126,12 +127,50 @@ export class RanchoWorld3D {
     this.sunLight.shadow.camera.bottom = -d;
     this.scene.add(this.sunLight);
 
-    // Board base skirt
-    const skirt = new THREE.Mesh(
-      new THREE.BoxGeometry(23.2, 0.7, 23.2),
-      new THREE.MeshStandardMaterial({ color: '#6E4726', roughness: 0.9 }),
+    // Cozy hilltop meadow island surrounding the village board (lets golden sunset sky peek above)
+    const meadowIsland = new THREE.Mesh(
+      new THREE.CylinderGeometry(19.5, 22.5, 1.4, 24),
+      new THREE.MeshStandardMaterial({ color: '#78A362', roughness: 0.96 }),
     );
-    skirt.position.y = -0.52;
+    meadowIsland.position.y = -1.55;
+    meadowIsland.receiveShadow = true;
+    this.scene.add(meadowIsland);
+
+    const earthBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(22.2, 18.5, 2.2, 24),
+      new THREE.MeshStandardMaterial({ color: '#7B5030', roughness: 0.94 }),
+    );
+    earthBase.position.y = -3.3;
+    this.scene.add(earthBase);
+
+    // Subtle rolling corner knolls around the island rim
+    const hillMat = new THREE.MeshStandardMaterial({ color: '#648E54', roughness: 0.95 });
+    const outerHillSpots: [number, number, number, number][] = [
+      [-15.5, -15.5, 5.2, 2.2],
+      [15.8, -15.2, 5.6, 2.4],
+      [-15.8, 15.2, 4.8, 1.8],
+      [15.5, 15.5, 5.0, 2.0],
+    ];
+    for (const [hx, hz, hr, hh] of outerHillSpots) {
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 8), hillMat);
+      hill.position.set(hx, -0.9 + hh * 0.42, hz);
+      this.scene.add(hill);
+    }
+
+    // Crafted wooden board frame & base skirt
+    const outerFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(23.8, 0.85, 23.8),
+      new THREE.MeshStandardMaterial({ color: '#5C351B', roughness: 0.88 }),
+    );
+    outerFrame.position.y = -0.58;
+    outerFrame.receiveShadow = true;
+    this.scene.add(outerFrame);
+
+    const skirt = new THREE.Mesh(
+      new THREE.BoxGeometry(23.1, 0.72, 23.1),
+      new THREE.MeshStandardMaterial({ color: '#854F2B', roughness: 0.85 }),
+    );
+    skirt.position.y = -0.46;
     skirt.receiveShadow = true;
     this.scene.add(skirt);
 
@@ -247,6 +286,7 @@ export class RanchoWorld3D {
     this.cameraCtrl.camera.aspect = width / height;
     this.cameraCtrl.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.cameraCtrl.onViewportResize();
   }
 
   private applyEnvironment(weather: WeatherType, season: Season): void {
@@ -257,25 +297,25 @@ export class RanchoWorld3D {
     this.effects.setWeather(weather, season);
 
     if (weather === 'atardecer') {
-      this.scene.background = new THREE.Color('#F2B880');
-      (this.scene.fog as THREE.FogExp2).color.set('#F2C79B');
-      this.sunLight.color.set('#FFD1A1');
-      this.sunLight.intensity = 1.25;
+      this.scene.background = new THREE.Color('#EEA872');
+      (this.scene.fog as THREE.FogExp2).color.set('#F2BC8D');
+      this.sunLight.color.set('#FFC994');
+      this.sunLight.intensity = 1.28;
     } else if (weather === 'lluvia') {
       this.scene.background = new THREE.Color('#9BB5C7');
       (this.scene.fog as THREE.FogExp2).color.set('#A5BCCC');
       this.sunLight.color.set('#D6E4F0');
-      this.sunLight.intensity = 0.85;
+      this.sunLight.intensity = 0.9;
     } else if (weather === 'niebla') {
-      this.scene.background = new THREE.Color('#DCE6EA');
-      (this.scene.fog as THREE.FogExp2).color.set('#DCE6EA');
-      this.sunLight.color.set('#FFFFFF');
-      this.sunLight.intensity = 0.95;
+      this.scene.background = new THREE.Color('#E3DCD0');
+      (this.scene.fog as THREE.FogExp2).color.set('#E3DCD0');
+      this.sunLight.color.set('#FFF8EA');
+      this.sunLight.intensity = 1.0;
     } else {
-      this.scene.background = new THREE.Color(season === 'invierno' ? '#D6EAF8' : '#BFE3F7');
-      (this.scene.fog as THREE.FogExp2).color.set(season === 'invierno' ? '#E2EFF7' : '#CFE9F8');
-      this.sunLight.color.set('#FFF3D6');
-      this.sunLight.intensity = 1.35;
+      this.scene.background = new THREE.Color(season === 'invierno' ? '#D6E4EE' : '#F3CFA0');
+      (this.scene.fog as THREE.FogExp2).color.set(season === 'invierno' ? '#DFEAEF' : '#F3D6AE');
+      this.sunLight.color.set('#FFE7BC');
+      this.sunLight.intensity = 1.38;
     }
   }
 

@@ -9,7 +9,7 @@ export interface AudioSettings {
 const STORAGE_KEY = 'rancho_dorado_audio_v2';
 
 const DEFAULT_SETTINGS: AudioSettings = {
-  musicVolume: 0.45,
+  musicVolume: 0.35,
   sfxVolume: 0.7,
   muted: false,
 };
@@ -311,29 +311,63 @@ export class AudioEngine {
     // Piano eléctrico cálido en el primer beat del compás
     if (sub === 0) {
       for (let i = 0; i < chord.length; i++) {
-        this.playWarmRhodes(chord[i] * 0.5, time + i * 0.03, beatSec * 3.8, 0.055);
+        this.playWarmRhodes(chord[i] * 0.5, time + i * 0.035, beatSec * 3.8, 0.048);
       }
     }
 
     // Arpegio de guitarra acústica pluck suave
     const pluckNote = chord[sub % chord.length];
-    this.playGuitarPluck(pluckNote, time, beatSec * 1.6, 0.085);
+    this.playGuitarPluck(pluckNote, time, beatSec * 1.6, 0.072);
 
     if (sub === 2) {
-      this.playGuitarPluck(chord[(sub + 1) % chord.length] * 1.5, time + beatSec * 0.5, beatSec * 1.1, 0.05);
+      this.playGuitarPluck(chord[(sub + 1) % chord.length] * 1.5, time + beatSec * 0.5, beatSec * 1.1, 0.042);
     }
 
-    // Melodía sutil cada ciertos compases
-    if ((beat === 1 || beat === 3 || beat === 9 || beat === 14 || beat === 21 || beat === 27) && Math.random() < 0.72) {
-      const freq = harmony.scale[(beat + Math.floor(Math.random() * 3)) % harmony.scale.length];
-      this.playGuitarPluck(freq, time + beatSec * 0.25, beatSec * 1.4, 0.045);
+    // Melodía original pastoral (flauta dulce / ocarina en fraseo de 32 tiempos)
+    const melodyPattern: (number | null)[] = [
+      0, null, 2, 3, 4, null, 2, null,
+      3, null, 2, 1, 0, null, null, null,
+      2, null, 4, 5, 4, null, 3, 2,
+      1, null, 2, 0, 0, null, null, null,
+    ];
+    const deg = melodyPattern[beat % melodyPattern.length];
+    if (deg !== null) {
+      const freq = harmony.scale[deg % harmony.scale.length];
+      this.playPastoralFlute(freq, time + 0.02, beatSec * 1.55, 0.036);
     }
 
     // Pajarito muy sutil ocasional (más frecuente en primavera/verano)
-    const birdChance = this.season === 'primavera' ? 0.14 : this.season === 'verano' ? 0.1 : 0.04;
+    const birdChance = this.season === 'primavera' ? 0.12 : this.season === 'verano' ? 0.08 : 0.03;
     if (sub === 3 && Math.random() < birdChance) {
       this.playBirdChirp(time + Math.random() * 0.25);
     }
+  }
+
+  private playPastoralFlute(freq: number, time: number, duration: number, peak: number): void {
+    if (!this.ctx || !this.musicGain) return;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, time);
+    osc.frequency.linearRampToValueAtTime(freq * 1.003, time + duration * 0.5);
+    osc.frequency.linearRampToValueAtTime(freq, time + duration);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, time);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(peak, time + 0.09);
+    gain.gain.exponentialRampToValueAtTime(peak * 0.72, time + duration * 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.musicGain);
+
+    osc.start(time);
+    osc.stop(time + duration + 0.06);
   }
 
   private playWarmRhodes(freq: number, time: number, duration: number, peak: number): void {

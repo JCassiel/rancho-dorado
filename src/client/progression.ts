@@ -85,7 +85,7 @@ export function createDefaultProfile(): PlayerProfile {
       reducedMotion: false,
       highContrast: false,
       colorblind: false,
-      cameraMode: 'follow',
+      cameraMode: 'overview',
     },
   };
 }

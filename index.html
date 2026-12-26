@@ -6,13 +6,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#3B8A4E" />
-    <meta name="app-version" content="2.0.0" />
+    <meta name="theme-color" content="#6B3E22" />
+    <meta name="app-version" content="2.1.0" />
     <meta
       name="description"
-      content="Rancho Dorado — Juego 3D original de granja, propiedades, cultivos, clima, bots y multijugador en tiempo real."
+      content="Rancho Dorado — Juego 3D acogedor de pueblo agrícola, fincas, cartas y multijugador con amigos."
     />
-    <title>Rancho Dorado — Juego 3D de Granja y Propiedades</title>
+    <title>Rancho Dorado — Pueblo Agrícola 3D Multijugador</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -29,9 +29,9 @@
         align-items: center;
         justify-content: center;
         gap: 14px;
-        background: radial-gradient(circle at 50% 35%, #fff9e6 0%, #f3e0b8 65%, #e2c18a 100%);
-        color: #5c3a21;
-        font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+        background: linear-gradient(180deg, #f3b582 0%, #fae0b4 55%, #84a972 100%);
+        color: #4d2c16;
+        font-family: 'Fredoka', ui-rounded, system-ui, -apple-system, sans-serif;
         transition: opacity 0.35s ease, visibility 0.35s ease;
       }
       #boot-loader.hidden {
@@ -42,39 +42,39 @@
       #boot-loader .boot-badge {
         width: 84px;
         height: 84px;
-        border-radius: 24px;
+        border-radius: 22px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 46px;
-        background: linear-gradient(145deg, #ffea9c, #e5a024);
-        border: 4px solid #5c3a21;
-        box-shadow: 0 6px 0 #5c3a21, 0 12px 24px rgba(44, 26, 14, 0.22);
+        background: linear-gradient(145deg, #fff2c2, #e8a328);
+        border: 4px solid #5c351b;
+        box-shadow: 0 6px 0 #4d2c16, 0 12px 24px rgba(48, 24, 10, 0.28);
         animation: boot-bob 1.4s ease-in-out infinite;
       }
       #boot-loader .boot-title {
         font-size: 2rem;
         font-weight: 700;
         letter-spacing: 0.01em;
+        text-shadow: 0 2px 0 rgba(255, 248, 231, 0.7);
       }
       #boot-loader .boot-sub {
         font-family: 'Nunito', system-ui, sans-serif;
         font-size: 0.98rem;
         font-weight: 800;
-        color: #7a4e2d;
+        color: #6b3e22;
       }
       #boot-loader .boot-bar {
         width: 210px;
         height: 12px;
         border-radius: 999px;
-        background: rgba(92, 58, 33, 0.16);
-        border: 2px solid #5c3a21;
+        background: rgba(77, 44, 22, 0.2);
+        border: 2px solid #5c351b;
         overflow: hidden;
       }
       #boot-loader .boot-fill {
         height: 100%;
         width: 45%;
-        background: linear-gradient(90deg, #3b8a4e, #6bc46d, #e5a024);
+        background: linear-gradient(90deg, #3f8b4f, #6bc46d, #e8a328);
         border-radius: 999px;
         animation: boot-slide 1.2s ease-in-out infinite;
       }
@@ -87,13 +87,34 @@
         50% { transform: translateX(40%); width: 65%; }
         100% { transform: translateX(220%); width: 45%; }
       }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-loader .boot-badge,
+        #boot-loader .boot-fill {
+          animation: none;
+        }
+      }
     </style>
   </head>
   <body>
     <div id="boot-loader" aria-live="polite">
-      <div class="boot-badge">🌻</div>
+      <div class="boot-badge" aria-hidden="true">
+        <svg width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="6" y="1" width="4" height="2" fill="#F6C851"/>
+          <rect x="6" y="11" width="4" height="2" fill="#F6C851"/>
+          <rect x="1" y="5" width="2" height="4" fill="#F6C851"/>
+          <rect x="13" y="5" width="2" height="4" fill="#F6C851"/>
+          <rect x="3" y="2" width="3" height="3" fill="#E8A328"/>
+          <rect x="10" y="2" width="3" height="3" fill="#E8A328"/>
+          <rect x="3" y="9" width="3" height="3" fill="#E8A328"/>
+          <rect x="10" y="9" width="3" height="3" fill="#E8A328"/>
+          <rect x="5" y="4" width="6" height="6" fill="#6B3E22"/>
+          <rect x="6" y="5" width="4" height="4" fill="#8C522B"/>
+          <rect x="7" y="12" width="2" height="4" fill="#3F8B4F"/>
+          <rect x="9" y="13" width="3" height="2" fill="#5CA96A"/>
+        </svg>
+      </div>
       <div class="boot-title">Rancho Dorado</div>
-      <div class="boot-sub">Preparando el pueblo 3D...</div>
+      <div class="boot-sub">Preparando el pueblo agrícola...</div>
       <div class="boot-bar"><div class="boot-fill"></div></div>
     </div>
     <div id="app"></div>

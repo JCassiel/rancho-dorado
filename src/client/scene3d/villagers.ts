@@ -253,21 +253,21 @@ export class VillageCenter {
       this.group.add(bulb);
     }
 
-    // Floating clouds
+    // Floating sunset clouds along the northern horizon behind the village
     const cloudMat = new THREE.MeshStandardMaterial({
-      color: '#FFFFFF',
+      color: '#FFF6E4',
       roughness: 0.95,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.88,
     });
     for (let i = 0; i < 4; i++) {
       const cloud = new THREE.Group();
       for (let j = 0; j < 3; j++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.9 + (j === 1 ? 0.35 : 0), 8, 8), cloudMat);
-        puff.position.set((j - 1) * 0.95, j === 1 ? 0.25 : 0, 0);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(1.0 + (j === 1 ? 0.35 : 0), 8, 8), cloudMat);
+        puff.position.set((j - 1) * 1.05, j === 1 ? 0.25 : 0, 0);
         cloud.add(puff);
       }
-      cloud.position.set(-10 + i * 7, 10 + (i % 2) * 1.4, -7 + (i % 3) * 5);
+      cloud.position.set(-16 + i * 10, 7.5 + (i % 2) * 1.6, -16 - (i % 3) * 2.5);
       this.clouds.push(cloud);
       this.group.add(cloud);
     }
@@ -376,7 +376,7 @@ export class VillageCenter {
 
     for (const c of this.clouds) {
       c.position.x += dt * 0.35;
-      if (c.position.x > 16) c.position.x = -16;
+      if (c.position.x > 24) c.position.x = -24;
     }
 
     for (let i = 0; i < this.sprites.length; i++) {

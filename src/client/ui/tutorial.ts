@@ -1,5 +1,7 @@
+import { pxIcon, type PixelIconName } from './pixelArt';
+
 export interface TutorialStep {
-  icon: string;
+  icon: PixelIconName;
   title: string;
   body: string;
   tip: string;
@@ -7,28 +9,28 @@ export interface TutorialStep {
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
-    icon: '🌻',
-    title: '¡Bienvenido al Pueblo en 3D!',
-    body: 'Arrastra con un dedo para girar la cámara alrededor del valle y pellizca (o usa la rueda) para acercar. Toca cualquier casilla para ver sus detalles, dueño y rentas.',
-    tip: 'Usa los botones de cámara arriba a la derecha para alternar entre Seguimiento, Vista General y Cenital.',
+    icon: 'sunflower',
+    title: 'Bienvenido al Pueblo en 3D',
+    body: 'Arrastra con un dedo para girar la cámara alrededor del valle y pellizca (o usa la rueda) para acercar. Toca cualquier casilla para consultar sus rentas y mejoras.',
+    tip: 'Por defecto verás el tablero completo. Puedes cambiar la cámara desde el botón de cámara o en Ajustes.',
   },
   {
-    icon: '🎲',
-    title: 'Dados, SALIDA y Propiedades',
-    body: 'Tira 2 dados para avanzar casilla por casilla. Cada vez que pases o caigas en Plaza del Valle cobras $200 con celebración. Si caes en una propiedad libre puedes comprarla o mandarla a subasta.',
-    tip: 'Si sacas dobles, ¡vuelves a tirar! Pero 3 dobles seguidos te mandan a Reposo en Clínica (2:00 AM).',
+    icon: 'dice',
+    title: 'Dados, SALIDA y Fincas',
+    body: 'Tira 2 dados para avanzar casilla por casilla. Al pasar o caer en Plaza del Sol cobras $200. Si caes en una finca libre puedes comprarla o abrir una subasta rápida.',
+    tip: 'Si sacas dobles, vuelves a tirar. Tres dobles seguidos te mandan a la Posada del Descanso.',
   },
   {
-    icon: '🏡',
-    title: 'Mejoras, Trueques y Dueños',
-    body: 'Cuando reúnas todas las casillas del mismo color podrás mejorar tus fincas en 3D: Semillas → Cultivo → Granero → Granero+Silo → Casa Rural → Finca Completa. También puedes proponer trueques con otros vecinos.',
-    tip: 'Cada propiedad comprada muestra la bandera, color y símbolo accesible de su dueño directamente sobre el tablero.',
+    icon: 'barn',
+    title: 'Mejoras 3D, Trueques y Dueños',
+    body: 'Al reunir todas las casillas del mismo color mejoras tus fincas en 3D: Semillas, Cultivo, Granero, Granero+Silo, Casa Rural y Finca Completa.',
+    tip: 'Cada finca comprada muestra la bandera y símbolo de su dueño directamente sobre el tablero.',
   },
   {
-    icon: '🏆',
+    icon: 'trophy',
     title: 'Modos, Clima y Logros',
-    body: 'Juega Solo vs Bots, Clásico, Rápido, Cooperativo, Por Equipos, Fiesta (con estaciones y festivales que cambian rentas), Desafío Diario o Multijugador en línea con código.',
-    tip: 'Revisa tus Logros y Misiones Diarias para subir de nivel de granjero y escuchar música cozy en cada estación.',
+    body: 'Juega Solo vs Vecinos IA, Clásico, Rápido, Cooperativo, Por Equipos, Fiesta del Valle, Desafío Diario o crea una sala privada en línea con código.',
+    tip: 'Activa el sonido para escuchar la melodía original del pueblo que cambia con cada estación.',
   },
 ];
 
@@ -37,22 +39,29 @@ export function renderTutorialHtml(stepIndex: number): string {
   const step = TUTORIAL_STEPS[safe];
   const isLast = safe === TUTORIAL_STEPS.length - 1;
   return `
-    <div style="display:flex;flex-direction:column;gap:14px;text-align:center;">
-      <div style="font-size:3rem;line-height:1;">${step.icon}</div>
-      <div style="font-family:var(--font-display);font-size:1.35rem;color:var(--wood);">${step.title}</div>
-      <p style="margin:0;font-size:1rem;font-weight:700;line-height:1.45;">${step.body}</p>
-      <div style="background:var(--gold-soft);border:2px solid var(--gold);border-radius:14px;padding:10px 12px;font-size:0.9rem;font-weight:800;color:var(--wood);">
-        💡 ${step.tip}
+    <div class="tutorial-showcase">
+      <div class="tut-badge">${pxIcon(step.icon, 44)}</div>
+      <h3 class="tut-title">${step.title}</h3>
+      <p class="tut-body">${step.body}</p>
+      <div class="tut-tip">
+        ${pxIcon('lamp', 18)}
+        <span>${step.tip}</span>
       </div>
-      <div style="display:flex;justify-content:center;gap:6px;">
+      <div class="tut-dots">
         ${TUTORIAL_STEPS.map(
-          (_, i) =>
-            `<span style="width:${i === safe ? '22px' : '8px'};height:8px;border-radius:999px;background:${i === safe ? 'var(--meadow)' : 'var(--oat-deep)'};transition:all 0.2s;"></span>`,
+          (_, i) => `<span class="tut-dot ${i === safe ? 'active' : ''}"></span>`,
         ).join('')}
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        ${safe > 0 ? `<button class="btn btn-soft btn-sm" id="btn-tut-prev">← Anterior</button>` : `<button class="btn btn-soft btn-sm" id="btn-tut-skip">Saltar</button>`}
-        <button class="btn btn-primary btn-sm" id="btn-tut-next">${isLast ? '¡A jugar!' : 'Siguiente →'}</button>
+      <div class="two-col-actions">
+        ${
+          safe > 0
+            ? `<button type="button" class="btn btn-parchment" id="btn-tut-prev">${pxIcon('arrowLeft', 16)} Anterior</button>`
+            : `<button type="button" class="btn btn-parchment" id="btn-tut-skip">Saltar</button>`
+        }
+        <button type="button" class="btn btn-primary" id="btn-tut-next">
+          <span>${isLast ? 'A jugar' : 'Siguiente'}</span>
+          ${isLast ? pxIcon('check', 16) : pxIcon('arrowRight', 16)}
+        </button>
       </div>
     </div>
   `;

@@ -3,6 +3,8 @@ import { MODE_DESCRIPTIONS } from '../../shared/content';
 import type { AvatarId, BotDifficulty, GameConfig, GameMode, GameState } from '../../shared/types';
 import { getLevelFromXp } from '../../shared/achievements';
 import type { PlayerProfile } from '../progression';
+import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
+import { renderVillageBackdropHtml } from './villageBackdrop';
 
 function esc(str: string): string {
   return str
@@ -64,62 +66,109 @@ export function renderLobby(
     const canStart = Boolean(me?.isHost && state.players.length >= MIN_PLAYERS);
 
     root.innerHTML = `
-      <main class="lobby-shell">
-        <header class="brand-hero">
-          <div class="brand-badge">🌻</div>
-          <h1>Rancho Dorado</h1>
-          <p>Sala de espera · ${state.players.length}/${MAX_PLAYERS} granjeros</p>
-        </header>
-
-        <section class="card-panel">
-          <div class="invite-box">
-            <div style="font-size:0.84rem;font-weight:900;color:var(--ink-muted);">CÓDIGO DE INVITACIÓN</div>
-            <div class="invite-code" id="invite-code-display">${esc(state.roomCode)}</div>
-            <div class="invite-actions">
-              <button class="btn btn-soft btn-sm" id="btn-copy-link">📋 Copiar enlace</button>
-              <button class="btn btn-gold btn-sm" id="btn-share-link">📤 Compartir</button>
+      <div class="lobby-viewport">
+        ${renderVillageBackdropHtml()}
+        <main class="lobby-shell">
+          <div class="wood-topbar">
+            <div class="topbar-brand">
+              ${pxIcon('sunflower', 24)}
+              <span>Sala Privada</span>
+            </div>
+            <div class="topbar-actions">
+              <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Sonido" title="${opts.muted ? 'Activar música' : 'Silenciar'}">
+                ${pxIcon(opts.muted ? 'soundOff' : 'soundOn', 20)}
+              </button>
+              <button type="button" class="wood-icon-btn" id="btn-lobby-rules" aria-label="Reglas" title="Reglas">
+                ${pxIcon('book', 20)}
+              </button>
             </div>
           </div>
 
-          <div class="waiting-list">
-            ${state.players
-              .map(
-                (p) => `
-              <div class="waiting-item">
-                <div class="left">
-                  <span class="emo">${p.emoji}</span>
-                  <span>${esc(p.name)} ${p.id === myPlayerId ? '(tú)' : ''} ${p.isHost ? '👑' : ''} ${p.isBot ? '🤖' : ''}</span>
-                </div>
-                ${
-                  p.isBot && me?.isHost
-                    ? `<button class="btn btn-soft btn-sm" style="min-height:36px;padding:4px 10px;" data-remove-bot="${p.id}">Quitar</button>`
-                    : `<span class="status-dot ${p.connected ? '' : 'off'}" title="${p.connected ? 'Conectado' : 'Desconectado'}"></span>`
-                }
-              </div>`,
-              )
-              .join('')}
-          </div>
+          <header class="brand-sign">
+            <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
+            <div class="brand-emblem">${pxIcon('barn', 34)}</div>
+            <div class="brand-copy">
+              <h1>Rancho Dorado</h1>
+              <p>Sala de espera · ${state.players.length}/${MAX_PLAYERS} vecinos listos</p>
+            </div>
+          </header>
 
-          ${
-            me?.isHost && state.players.length < MAX_PLAYERS
-              ? `<button class="btn btn-soft btn-sm" id="btn-add-bot-online">🤖 + Añadir Bot Aldeano</button>`
-              : ''
-          }
+          <section class="parchment-panel">
+            <div class="invite-plaque">
+              <div class="invite-label">CÓDIGO DE LA SALA</div>
+              <div class="invite-code tabular" id="invite-code-display">${esc(state.roomCode)}</div>
+              <div class="invite-actions">
+                <button type="button" class="btn btn-parchment" id="btn-copy-link">
+                  ${pxIcon('copy', 18)} <span>Copiar enlace</span>
+                </button>
+                <button type="button" class="btn btn-gold" id="btn-share-link">
+                  ${pxIcon('share', 18)} <span>Compartir</span>
+                </button>
+              </div>
+            </div>
 
-          ${
-            me?.isHost
-              ? `<button class="btn btn-primary" id="btn-start-game" ${canStart ? '' : 'disabled'}>
-                  ${canStart ? '🌾 Iniciar Partida 3D' : `Esperando al menos ${MIN_PLAYERS} jugadores...`}
-                </button>`
-              : `<div class="wait-msg">⏳ Esperando a que el anfitrión inicie la partida...</div>`
-          }
+            <div class="section-heading">
+              ${pxIcon('users', 18)} <span>Vecinos en la plaza</span>
+            </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button class="btn btn-soft btn-sm" id="btn-lobby-rules">❓ Reglas</button>
-            <button class="btn btn-soft btn-sm" id="btn-leave-room">🚪 Salir</button>
-          </div>
-        </section>
-      </main>
+            <div class="villager-roster">
+              ${state.players
+                .map((p) => {
+                  const av = AVATARS.find((a) => a.id === p.avatar) ?? AVATARS[0];
+                  return `
+                  <div class="villager-card ${p.id === myPlayerId ? 'is-me' : ''}" style="--p-color:${p.color};">
+                    <div class="vc-portrait-frame">
+                      ${pxPortrait(p.avatar, 44)}
+                    </div>
+                    <div class="vc-body">
+                      <div class="vc-name-row">
+                        <strong>${esc(p.name)}</strong>
+                        ${p.id === myPlayerId ? '<span class="pill-tag pill-me">Tú</span>' : ''}
+                        ${p.isHost ? `<span class="pill-tag pill-host">${pxIcon('crown', 13)} Anfitrión</span>` : ''}
+                        ${p.isBot ? `<span class="pill-tag pill-bot">${pxIcon('bot', 13)} IA</span>` : ''}
+                      </div>
+                      <div class="vc-sub">${esc(av.name)} · ${esc(av.title)}</div>
+                    </div>
+                    <div class="vc-end">
+                      ${
+                        p.isBot && me?.isHost
+                          ? `<button type="button" class="btn btn-danger btn-compact" data-remove-bot="${p.id}">Quitar</button>`
+                          : `<span class="conn-badge ${p.connected ? 'on' : 'off'}">${p.connected ? 'Listo' : 'Reconectando'}</span>`
+                      }
+                    </div>
+                  </div>`;
+                })
+                .join('')}
+            </div>
+
+            ${
+              me?.isHost && state.players.length < MAX_PLAYERS
+                ? `<button type="button" class="btn btn-parchment" id="btn-add-bot-online">
+                    ${pxIcon('bot', 18)} <span>Añadir vecino IA</span>
+                  </button>`
+                : ''
+            }
+
+            ${
+              me?.isHost
+                ? `<button type="button" class="btn btn-primary btn-hero" id="btn-start-game" ${canStart ? '' : 'disabled'}>
+                    ${pxIcon('wheat', 22)}
+                    <span>${canStart ? 'Iniciar Partida en el Valle' : `Esperando al menos ${MIN_PLAYERS} vecinos...`}</span>
+                  </button>`
+                : `<div class="parchment-notice">${pxIcon('clock', 18)} <span>Esperando a que el anfitrión inicie la partida...</span></div>`
+            }
+
+            <div class="two-col-actions">
+              <button type="button" class="btn btn-parchment" id="btn-lobby-rules-2">
+                ${pxIcon('book', 18)} <span>Reglas</span>
+              </button>
+              <button type="button" class="btn btn-danger" id="btn-leave-room">
+                ${pxIcon('door', 18)} <span>Salir</span>
+              </button>
+            </div>
+          </section>
+        </main>
+      </div>
     `;
 
     root.querySelector('#btn-copy-link')?.addEventListener('click', cb.onCopyInvite);
@@ -130,143 +179,181 @@ export function renderLobby(
       btn.addEventListener('click', () => cb.onRemoveBotOnline(btn.dataset.removeBot || ''));
     });
     root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
+    root.querySelector('#btn-lobby-rules-2')?.addEventListener('click', cb.onOpenRules);
     root.querySelector('#btn-leave-room')?.addEventListener('click', cb.onLeaveRoom);
+    root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);
     return;
   }
 
   const localModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
 
   root.innerHTML = `
-    <main class="lobby-shell">
-      <div class="profile-bar">
-        <div class="profile-info">
-          <span class="profile-lvl">Niv. ${lvl.level}</span>
-          <div>
-            <div style="font-weight:900;font-size:0.95rem;color:var(--wood);">${esc(lvl.title)}</div>
-            <div class="xp-bar"><div class="xp-fill" style="width:${lvl.progressPct}%;"></div></div>
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button class="icon-btn" id="btn-open-achievements" title="Logros y Misiones">🏆</button>
-          <button class="icon-btn" id="btn-open-tutorial" title="Tutorial">💡</button>
-          <button class="icon-btn" id="btn-toggle-mute" title="Audio">${opts.muted ? '🔇' : '🔊'}</button>
-        </div>
-      </div>
-
-      <header class="brand-hero">
-        <div class="brand-badge">🌻</div>
-        <h1>Rancho Dorado</h1>
-        <p>Pueblo 3D cozy de granja, amigos y propiedades</p>
-      </header>
-
-      <section class="card-panel">
-        <div class="tab-switch">
-          <button type="button" class="tab-pill ${opts.tab === 'local' ? 'active' : ''}" id="tab-local">🎮 Jugar Ahora</button>
-          <button type="button" class="tab-pill ${opts.tab === 'online' ? 'active' : ''}" id="tab-online">🌐 Online (Sala)</button>
-        </div>
-
-        <div>
-          <label class="field-label" for="input-name">Tu nombre</label>
-          <input
-            id="input-name"
-            class="text-input"
-            type="text"
-            maxlength="18"
-            placeholder="Ej. Mateo, Elena, Cassiel..."
-            value="${esc(opts.name)}"
-            autocomplete="nickname"
-          />
-        </div>
-
-        <div>
-          <div class="field-label">Elige tu personaje (12 aldeanos)</div>
-          <div class="avatar-grid">
-            ${AVATARS.map(
-              (a) => `
-              <button
-                type="button"
-                class="avatar-btn ${a.id === opts.avatar ? 'selected' : ''}"
-                data-avatar="${a.id}"
-                aria-label="${a.name} — ${a.title}"
-              >
-                <span class="emo">${a.emoji}</span>
-                <span class="lbl">${a.name}</span>
-              </button>`,
-            ).join('')}
-          </div>
-          <div class="avatar-quote">
-            <strong style="color:${selectedAvatarDef.color};">${selectedAvatarDef.symbol} ${selectedAvatarDef.name} (${selectedAvatarDef.title})</strong>
-            — “${esc(selectedAvatarDef.quote)}”
-          </div>
-        </div>
-
-        ${
-          opts.tab === 'local'
-            ? `
-          <div>
-            <div class="field-label">Modo de juego</div>
-            <div class="mode-grid">
-              ${localModes
-                .map(
-                  (m) => `
-                <button type="button" class="mode-btn ${m.id === opts.selectedMode ? 'selected' : ''}" data-mode="${m.id}">
-                  <span class="m-icon">${m.icon}</span>
-                  <span class="m-name">${m.name}</span>
-                  <span class="m-desc">${m.short}</span>
-                </button>`,
-                )
-                .join('')}
+    <div class="lobby-viewport">
+      ${renderVillageBackdropHtml()}
+      <main class="lobby-shell">
+        <div class="wood-topbar">
+          <div class="profile-badge">
+            <span class="lvl-pill tabular">Niv. ${lvl.level}</span>
+            <div class="lvl-meta">
+              <span class="lvl-title">${esc(lvl.title)}</span>
+              <div class="xp-track"><div class="xp-fill" style="width:${lvl.progressPct}%;"></div></div>
             </div>
           </div>
+          <div class="topbar-actions">
+            <button type="button" class="wood-icon-btn" id="btn-open-achievements" aria-label="Logros y Misiones" title="Logros y Misiones">
+              ${pxIcon('trophy', 20)}
+            </button>
+            <button type="button" class="wood-icon-btn" id="btn-open-tutorial" aria-label="Guía del Valle" title="Guía del Valle">
+              ${pxIcon('lamp', 20)}
+            </button>
+            <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Sonido" title="${opts.muted ? 'Activar música' : 'Silenciar'}">
+              ${pxIcon(opts.muted ? 'soundOff' : 'soundOn', 20)}
+            </button>
+          </div>
+        </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div>
-              <label class="field-label" for="sel-bots">Rivales IA</label>
-              <select id="sel-bots" class="text-input" style="min-height:46px;font-size:0.95rem;">
-                ${[1, 2, 3, 4, 5]
-                  .map((n) => `<option value="${n}" ${n === opts.botCount ? 'selected' : ''}>${n} bot${n > 1 ? 's' : ''}</option>`)
-                  .join('')}
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="sel-diff">Dificultad</label>
-              <select id="sel-diff" class="text-input" style="min-height:46px;font-size:0.95rem;">
-                <option value="easy" ${opts.botDifficulty === 'easy' ? 'selected' : ''}>Tranquilo</option>
-                <option value="medium" ${opts.botDifficulty === 'medium' ? 'selected' : ''}>Equilibrado</option>
-                <option value="hard" ${opts.botDifficulty === 'hard' ? 'selected' : ''}>Experto</option>
-              </select>
-            </div>
+        <header class="brand-sign">
+          <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
+          <div class="brand-emblem">${pxIcon('sunflower', 36)}</div>
+          <div class="brand-copy">
+            <h1>Rancho Dorado</h1>
+            <p>Pueblo agrícola en 3D para jugar en familia y con amigos</p>
+          </div>
+        </header>
+
+        <section class="parchment-panel">
+          <div class="wood-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected="${opts.tab === 'local'}" class="wood-tab ${opts.tab === 'local' ? 'active' : ''}" id="tab-local">
+              ${pxIcon('gamepad', 18)} <span>Jugar Ahora</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${opts.tab === 'online'}" class="wood-tab ${opts.tab === 'online' ? 'active' : ''}" id="tab-online">
+              ${pxIcon('globe', 18)} <span>Sala Online</span>
+            </button>
           </div>
 
-          <button class="btn btn-primary" id="btn-start-local" style="font-size:1.15rem;">
-            🌾 ¡Entrar al Valle 3D!
-          </button>
-        `
-            : `
-          <button class="btn btn-primary" id="btn-create-room" ${opts.busy ? 'disabled' : ''}>
-            ${opts.busy ? 'Creando sala...' : '➕ Crear Sala Multijugador'}
-          </button>
-
-          <div class="divider-row">O ÚNETE CON CÓDIGO</div>
-
-          <div class="join-row">
+          <div class="field-group">
+            <label class="field-label" for="input-name">Tu nombre en el pueblo</label>
             <input
-              id="input-join-code"
-              class="text-input code-input"
+              id="input-name"
+              class="parchment-input"
               type="text"
-              maxlength="6"
-              placeholder="ABCDE"
-              value="${esc(opts.joinCode)}"
-              autocomplete="off"
+              maxlength="18"
+              placeholder="Ej. Mateo, Elena, Cassiel..."
+              value="${esc(opts.name)}"
+              autocomplete="nickname"
             />
-            <button class="btn btn-gold" id="btn-join-room" ${opts.busy ? 'disabled' : ''}>Entrar</button>
           </div>
-        `
-        }
 
-        <button class="btn btn-soft btn-sm" id="btn-lobby-rules">❓ ¿Cómo se juega?</button>
-      </section>
-    </main>
+          <div class="field-group">
+            <div class="field-label-row">
+              <span class="field-label">Elige tu aldeano</span>
+              <span class="field-hint">${esc(selectedAvatarDef.name)} · ${esc(selectedAvatarDef.title)}</span>
+            </div>
+
+            <div class="selected-villager-banner" style="--p-color:${selectedAvatarDef.color};">
+              <div class="svb-portrait">${pxPortrait(selectedAvatarDef.id, 52)}</div>
+              <div class="svb-text">
+                <div class="svb-title">
+                  <strong>${esc(selectedAvatarDef.name)}</strong>
+                  <span class="svb-role">${esc(selectedAvatarDef.title)}</span>
+                </div>
+                <div class="svb-quote">“${esc(selectedAvatarDef.quote)}”</div>
+              </div>
+            </div>
+
+            <div class="avatar-picker-grid">
+              ${AVATARS.map(
+                (a) => `
+                <button
+                  type="button"
+                  class="avatar-tile ${a.id === opts.avatar ? 'selected' : ''}"
+                  data-avatar="${a.id}"
+                  style="--p-color:${a.color};"
+                  aria-label="${esc(a.name)} — ${esc(a.title)}"
+                  aria-pressed="${a.id === opts.avatar}"
+                >
+                  <span class="at-portrait">${pxPortrait(a.id, 42)}</span>
+                  <span class="at-name">${esc(a.name)}</span>
+                  <span class="at-role">${esc(a.title.split(' ')[0])}</span>
+                </button>`,
+              ).join('')}
+            </div>
+          </div>
+
+          ${
+            opts.tab === 'local'
+              ? `
+            <div class="field-group">
+              <div class="field-label">Modo de partida</div>
+              <div class="mode-picker-grid">
+                ${localModes
+                  .map(
+                    (m) => `
+                  <button type="button" class="mode-tile ${m.id === opts.selectedMode ? 'selected' : ''}" data-mode="${m.id}">
+                    <span class="mt-head">
+                      <span class="mt-ico">${pxIcon(getModeIconName(m.id), 20)}</span>
+                      <span class="mt-name">${esc(m.name)}</span>
+                    </span>
+                    <span class="mt-desc">${esc(m.short)}</span>
+                  </button>`,
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="two-col-fields">
+              <div class="field-group">
+                <label class="field-label" for="sel-bots">Vecinos IA</label>
+                <select id="sel-bots" class="parchment-select">
+                  ${[1, 2, 3, 4, 5]
+                    .map((n) => `<option value="${n}" ${n === opts.botCount ? 'selected' : ''}>${n} vecino${n > 1 ? 's' : ''}</option>`)
+                    .join('')}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="sel-diff">Ritmo IA</label>
+                <select id="sel-diff" class="parchment-select">
+                  <option value="easy" ${opts.botDifficulty === 'easy' ? 'selected' : ''}>Tranquilo</option>
+                  <option value="medium" ${opts.botDifficulty === 'medium' ? 'selected' : ''}>Equilibrado</option>
+                  <option value="hard" ${opts.botDifficulty === 'hard' ? 'selected' : ''}>Experto</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-hero" id="btn-start-local">
+              ${pxIcon('wheat', 22)} <span>Entrar al Valle 3D</span>
+            </button>
+          `
+              : `
+            <button type="button" class="btn btn-primary btn-hero" id="btn-create-room" ${opts.busy ? 'disabled' : ''}>
+              ${pxIcon('plus', 20)} <span>${opts.busy ? 'Preparando sala...' : 'Crear Sala Multijugador'}</span>
+            </button>
+
+            <div class="wood-divider"><span>O únete con código</span></div>
+
+            <div class="join-code-row">
+              <input
+                id="input-join-code"
+                class="parchment-input code-input tabular"
+                type="text"
+                maxlength="6"
+                placeholder="ABCDE"
+                value="${esc(opts.joinCode)}"
+                autocomplete="off"
+              />
+              <button type="button" class="btn btn-gold" id="btn-join-room" ${opts.busy ? 'disabled' : ''}>
+                ${pxIcon('door', 18)} <span>Entrar</span>
+              </button>
+            </div>
+          `
+          }
+
+          <button type="button" class="btn btn-parchment" id="btn-lobby-rules">
+            ${pxIcon('book', 18)} <span>Cómo se juega</span>
+          </button>
+        </section>
+      </main>
+    </div>
   `;
 
   root.querySelector('#tab-local')?.addEventListener('click', () => cb.onTabChange('local'));

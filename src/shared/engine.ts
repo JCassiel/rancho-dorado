@@ -123,11 +123,18 @@ export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
   };
 }
 
+function cleanLogText(text: string): string {
+  return text
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function addLog(state: GameState, text: string, tone: LogEntry['tone'] = 'info'): void {
   state.log.unshift({
     id: randomId('lg'),
     ts: nowMs(),
-    text,
+    text: cleanLogText(text),
     tone,
   });
   if (state.log.length > 80) state.log.length = 80;
@@ -780,7 +787,7 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
     playerId: player.id,
     playerName: player.name,
   };
-  addLog(state, `${card.icon} ${player.name} sacó "${card.title}": ${card.text}`, 'card');
+  addLog(state, `${player.name} sacó "${card.title}": ${card.text}`, 'card');
 
   const ef = card.effect;
   switch (ef.kind) {
@@ -1776,7 +1783,7 @@ function advanceTurn(state: GameState): void {
           state.activeEvent = createActiveEvent(def, state.roundNumber);
           state.weather = def.weather;
           state.marketMultiplier = def.marketMultiplier;
-          addLog(state, `${def.icon} ¡Evento de temporada: ${def.title}!`, 'card');
+          addLog(state, `Evento de temporada: ${def.title}.`, 'card');
         }
       }
       state.currentTurnIndex = idx;
