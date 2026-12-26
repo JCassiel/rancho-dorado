@@ -44,6 +44,8 @@ export function renderLobby(
     avatar: AvatarId;
     tab: 'local' | 'online';
     selectedMode: GameMode;
+    shared: boolean;
+    savedRound?: number;
     botCount: number;
     botDifficulty: BotDifficulty;
     joinCode: string;
@@ -84,7 +86,8 @@ export function renderLobby(
             </div>
           </div>
 
-          <header class="brand-sign">
+          ${opts.savedRound ? `<button class="btn btn-primary btn-hero" id="continue-local">${pxIcon('sunflower',22)} Continuar · Ronda ${opts.savedRound}</button>` : ''}
+        <header class="brand-sign">
             <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
             <div class="brand-emblem">${pxIcon('barn', 34)}</div>
             <div class="brand-copy">
@@ -212,15 +215,19 @@ export function renderLobby(
           </div>
         </div>
 
+        ${opts.savedRound ? `<button class="btn btn-primary btn-hero" id="continue-local">${pxIcon('sunflower',22)} Continuar · Ronda ${opts.savedRound}</button>` : ''}
         <header class="brand-sign">
           <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
           <div class="brand-emblem">${pxIcon('sunflower', 36)}</div>
           <div class="brand-copy">
             <h1>Rancho Dorado</h1>
-            <p>Pueblo agrícola en 3D para jugar en familia y con amigos</p>
+            <p>Tu pueblo, tu cosecha</p>
           </div>
         </header>
-
+        <div class="two-col-fields">
+          <button class="btn btn-parchment" id="collection">${pxIcon('trophy',20)} Vitrina y dados</button>
+          <button class="btn btn-parchment" id="preferences">${pxIcon('gear',20)} Ajustes</button>
+        </div>
         <section class="parchment-panel">
           <div class="wood-tabs" role="tablist">
             <button type="button" role="tab" aria-selected="${opts.tab === 'local'}" class="wood-tab ${opts.tab === 'local' ? 'active' : ''}" id="tab-local">
@@ -284,9 +291,10 @@ export function renderLobby(
             opts.tab === 'local'
               ? `
             <div class="field-group">
+              <label class="setting-toggle"><input type="checkbox" id="shared" ${opts.shared?'checked':''}> Pasar el móvil · sin IA ni subastas</label>
               <div class="field-label">Modo de partida</div>
               <div class="mode-picker-grid">
-                ${localModes
+                ${localModes.filter(m=>!opts.shared || m.id!=="solo_bots")
                   .map(
                     (m) => `
                   <button type="button" class="mode-tile ${m.id === opts.selectedMode ? 'selected' : ''}" data-mode="${m.id}">
@@ -303,15 +311,15 @@ export function renderLobby(
 
             <div class="two-col-fields">
               <div class="field-group">
-                <label class="field-label" for="sel-bots">Vecinos IA</label>
+                <label class="field-label" for="sel-bots">${opts.shared?"Acompañantes":"Vecinos IA"}</label>
                 <select id="sel-bots" class="parchment-select">
-                  ${[1, 2, 3, 4, 5]
+                  ${(opts.selectedMode==='teams'?[3,5]:[1, 2, 3, 4, 5])
                     .map((n) => `<option value="${n}" ${n === opts.botCount ? 'selected' : ''}>${n} vecino${n > 1 ? 's' : ''}</option>`)
                     .join('')}
                 </select>
               </div>
-              <div class="field-group">
-                <label class="field-label" for="sel-diff">Ritmo IA</label>
+              <div class="field-group" ${opts.shared?'style="display:none"':''}>
+                <label class="field-label" for="sel-diff">Dificultad IA</label>
                 <select id="sel-diff" class="parchment-select">
                   <option value="easy" ${opts.botDifficulty === 'easy' ? 'selected' : ''}>Tranquilo</option>
                   <option value="medium" ${opts.botDifficulty === 'medium' ? 'selected' : ''}>Equilibrado</option>

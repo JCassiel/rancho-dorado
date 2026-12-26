@@ -16,7 +16,7 @@ export const CAMERA_BOUNDS = {
   panLimit: 15.5,
   followTargetLimit: 14.5,
   minRadius: 10.5,
-  maxRadius: 68,
+  maxRadius: 144,
   minPolar: 0.16,
   maxPolar: 1.02,
 } as const;
@@ -45,7 +45,7 @@ export function computeFollowFrame(
   }
 
   // Idle follow: gently bias slightly inward so neighboring cards & inner context stay visible
-  const tx = playerPos.x * 0.82;
+  const tx = playerPos.x * (Math.abs(playerPos.z)>12 ? .84 : .88);
   const tz = playerPos.z * 0.82;
   return {
     targetX: clamp(tx, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
@@ -126,7 +126,7 @@ export class OrbitCameraController {
       this.camera.fov = nextFov;
       this.camera.updateProjectionMatrix();
     }
-    this.preferredFollowRadius = portrait ? 23.5 : 22.0;
+    this.preferredFollowRadius = portrait ? Math.max(20,11/this.camera.aspect) : 21.0;
   }
 
   private setAutoFollowState(next: boolean): void {
@@ -145,9 +145,6 @@ export class OrbitCameraController {
 
   public disableAutoFollow(): void {
     this.setAutoFollowState(false);
-    if (this.mode === 'follow') {
-      this.mode = 'overview';
-    }
   }
 
   /**
@@ -217,7 +214,7 @@ export class OrbitCameraController {
     this.setAutoFollowState(true);
     this.syncDefaultFollowProfile();
     this.targetAzimuth = 0;
-    this.targetPolar = this.isPortrait() ? 0.36 : 0.44;
+    this.targetPolar = this.isPortrait() ? 0.63 : 0.59;
     const frame = computeFollowFrame(this.followTarget, null, this.preferredFollowRadius);
     this.desiredTarget.set(frame.targetX, 0, frame.targetZ);
     this.targetRadius = frame.radius;
@@ -235,8 +232,14 @@ export class OrbitCameraController {
     // NEVER fight the player when auto-follow is paused or they are touching/dragging
     if (!this.autoFollow || this.isUserInteracting) return;
 
-    const frame = computeFollowFrame(playerPos, destinationPos, this.preferredFollowRadius);
-    const portraitSouthOffset = this.isPortrait() ? 0.0 : 0.4;
+    const wideCorner =
+      this.isPortrait() && !destinationPos && Math.abs(playerPos.x) > 12 && Math.abs(playerPos.z) > 12;
+    const frame = computeFollowFrame(
+      playerPos,
+      destinationPos,
+      this.preferredFollowRadius * (wideCorner ? 1.12 : 1),
+    );
+    const portraitSouthOffset = this.isPortrait() ? 1.18 : 0.4;
     this.desiredTarget.set(
       frame.targetX,
       0,
@@ -279,7 +282,7 @@ export class OrbitCameraController {
   }
 
   public rotateStep(deltaRad = Math.PI / 2): void {
-    this.targetAzimuth += deltaRad;
+    this.disableAutoFollow(); this.idleTime=0; this.targetAzimuth += deltaRad;
   }
 
   public resetCenter(): void {
@@ -288,6 +291,7 @@ export class OrbitCameraController {
 
   public onViewportResize(): void {
     this.syncDefaultFollowProfile();
+    if(this.autoFollow)this.setFollowFraming(this.followTarget);
     if (this.mode === 'overview' || this.mode === 'top') {
       this.computeFramingForMode(this.mode, false);
     }
@@ -501,7 +505,13 @@ export class OrbitCameraController {
     this.syncCamera();
   }
 
+  private idleTime=0;
   public update(dt: number): void {
+    if (this.mode === 'follow' && !this.autoFollow && !this.isUserInteracting) {
+      this.idleTime += dt;
+      if (this.idleTime > 4) this.enableFollow();
+    } else this.idleTime = 0;
+
     const k = 1 - Math.exp(-dt * 7.5);
     this.azimuth += (this.targetAzimuth - this.azimuth) * k;
     this.polar += (this.targetPolar - this.polar) * k;

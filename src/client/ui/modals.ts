@@ -1,3 +1,4 @@
+import { DICE } from '../progression';
 import { TILES } from '../../shared/board';
 import { ACHIEVEMENTS, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
@@ -130,6 +131,14 @@ export function renderAchievementsModalHtml(profile: PlayerProfile): string {
       </div>
 
       <div class="field-group">
+        <div class="field-label">Vitrina · ${profile.unlockedAchievements.length} de ${ACHIEVEMENTS.length} trofeos</div>
+        <p>Mejor racha ${profile.bestStreak} · Patrimonio récord $${profile.bestNetWorth} · Récord diario $${profile.dailyBestDate===dateStr?profile.dailyBestScore:0}</p>
+        <p>${profile.stats.propertiesBought} fincas · ${profile.stats.buildsDone} obras · $${profile.stats.rentCollected} en rentas</p>
+        <div class="field-label">${pxIcon('seed',18)} ${profile.seeds} semillas · Dados</div>
+        <small>Gana 5 semillas por compra, 3 por mejora y 10 por victoria. Los colores se desbloquean automáticamente.</small>
+        <div class="two-col-fields">${DICE.map((d,i)=>`<button class="btn ${profile.dice===i?'btn-primary':'btn-parchment'}" data-dice="${i}" ${profile.seeds<d.seeds?'disabled':''}><span style="color:${d.color};text-shadow:0 1px 3px #432">◆</span>${d.name} ${profile.dice===i?'✓':profile.seeds<d.seeds?d.seeds:''}</button>`).join('')}</div>
+      </div>
+      <div class="field-group">
         <div class="field-label">Misiones de hoy (${dateStr})</div>
         <div class="prop-list">
           ${missions
@@ -216,6 +225,7 @@ export function renderSettingsModalHtml(
       }
 
       <div class="field-group">
+        <label class="setting-toggle"><input type="checkbox" id="chk-vibrate" ${s.vibrate ? 'checked' : ''} /> Vibración al tirar</label>
         <label class="field-label" for="sel-quality">Calidad 3D</label>
         <select id="sel-quality" class="parchment-select">
           <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>Automática (Recomendado)</option>

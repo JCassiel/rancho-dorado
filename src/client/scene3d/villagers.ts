@@ -1,3 +1,4 @@
+import { Diorama } from './propertyMeshes';
 import * as THREE from 'three';
 import { TILES } from '../../shared/board';
 import { SEASON_META } from '../../shared/content';
@@ -21,11 +22,52 @@ export class VillageCenter {
     this.maxAnisotropy = maxAnisotropy;
 
     // Soft flat felt inner surface spanning between the 4 property card rows
-    this.groundMat = new THREE.MeshStandardMaterial({ color: '#8AB574', roughness: 0.96 });
+    this.groundMat = new THREE.MeshStandardMaterial({ color: '#a5ce67', roughness: 0.96 });
     const ground = new THREE.Mesh(new THREE.BoxGeometry(22.1, 0.34, 22.1), this.groundMat);
     ground.position.y = -0.17;
     ground.receiveShadow = true;
     this.group.add(ground);
+
+    // A worn path, tiny daisies and hedges along the four inner edges.
+    const border=new Diorama()
+    for(const k of [-1,1]){
+      border.box('#e6bb79',0,.021,k*9.65,21.68,.04,2.31)
+      border.box('#e6bb79',k*9.65,.022,0,2.31,.04,17)
+      for(let i=-8;i<=8;i++){
+        const t=i*1.23
+        border.box('#f6d399',t,.047,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
+        if(Math.abs(i)<7)border.box('#f6d399',k*9.65,.047,t,.43,.02,.75,0,Math.sin(i)*.21)
+      }
+      for(let j=-17;j<=17;j++){
+        const t=j*.45
+        for(const [x,z] of [[t,k*8.05],[k*8.05,t]]){
+          const r=.24+.11*Math.cos(j*1.4)
+          border.ball(j%2?'#48883a':'#669e34',x,.11,z,r)
+          if(j%3===0){
+            for(let n=0;n<5;n++)border.ball(j%2?'#fffbe0':'#ff9b74',x+.1*Math.cos(n*1.257),.21+r,z+.1*Math.sin(n*1.257),.083)
+            border.ball('#ffbd1f',x,.25+r,z,.078)
+          }
+        }
+      }
+      for(const n of [-1,1]){
+        for(const [x,z,h] of [[7,6.82,1.02],[5.92,7.12,.61],[7.25,5.8,.68]]){
+          border.box('#805039',x*k,h*.5,z*n,.26,h,.26)
+          border.ball('#45883d',x*k,h,z*n,h*.78)
+          border.ball('#86b93e',x*k,h*1.34,z*n,h*.62)
+          for(let i=-1;i<=1;i++) border.ball('#f74e31',x*k+i*h*.48,h*1.25+Math.sin(i)*.19,z*n+h*.59,.125)
+        }
+      }
+    }
+    this.group.add(border.bake());
+    const grass=document.createElement('canvas')
+    grass.width=grass.height=512
+    const ctx=grass.getContext('2d')!
+    ctx.fillStyle='#fff'
+    ctx.fillRect(0,0,512,512)
+    ctx.fillStyle='#36552225'
+    for(let i=0;i<490;i++)ctx.fillRect((i*71)%512,(i*183+i*i)%512,3,1.6)
+    this.groundMat.map=new THREE.CanvasTexture(grass)
+
 
     // Subtle recessed inner wooden frame around the calm center
     const trimMat = new THREE.MeshStandardMaterial({ color: '#6E4122', roughness: 0.88 });
@@ -78,6 +120,7 @@ export class VillageCenter {
     face.position.set(0, 0.168, 0);
     face.receiveShadow = true;
     this.group.add(face);
+    for(const part of [face,pad,plinth])part.scale.set(.68,part===face?.68:1,.68);
   }
 
   private buildEventDisplay(state: GameState, myPlayerId: string | null): CenterEventDisplay {
@@ -199,7 +242,7 @@ export class VillageCenter {
 
   public setSeason(season: Season): void {
     if (season === 'primavera') {
-      this.groundMat.color.set('#8AB574');
+      this.groundMat.color.set('#a5ce67');
     } else if (season === 'verano') {
       this.groundMat.color.set('#7EB068');
     } else if (season === 'otono') {
@@ -216,6 +259,7 @@ export class VillageCenter {
   public dispose(): void {
     this.plaqueTex?.dispose();
     this.plaqueTex = null;
+    this.groundMat.map?.dispose();
     this.plaqueFaceMat.dispose();
   }
 }

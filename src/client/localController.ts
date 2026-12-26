@@ -32,6 +32,26 @@ import {
 import { getDailySeedString, hashSeed, mulberry32 } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, GameConfig, GameState } from '../shared/types';
 
+import { AVATARS } from '../shared/board';
+
+const SLOT = 'rancho.local.v1';
+export interface LocalSave {
+  state: GameState;
+  rngState: number;
+  shared: boolean;
+  savedAt: number;
+}
+
+export function readLocalSave(): LocalSave | undefined {
+  try {
+    const data: LocalSave = JSON.parse(localStorage.getItem(SLOT) ?? 'null');
+    if (data?.state?.players?.length && data.state.turnOrder?.length && Number.isFinite(data.rngState))
+      return data;
+  } catch {
+    /* Storage may be unavailable in private windows. */
+  }
+}
+
 export class LocalController {
   private state: GameState;
   private myPlayerId: string;
@@ -39,9 +59,18 @@ export class LocalController {
   private onError: (msg: string) => void;
   private botTimer: number | null = null;
   private auctionTimer: number | null = null;
-  private rng: () => number;
+  private rngState: number;
+  private rng = () => {
+    const value = mulberry32(this.rngState)();
+    this.rngState = (this.rngState + 0x6d2b79f5) >>> 0;
+    return value;
+  };
+  private pausedAt = 0;
+  readonly shared: boolean;
 
   constructor(opts: {
+    shared?: boolean;
+    resume?: LocalSave;
     name: string;
     avatar: AvatarId;
     config: Partial<GameConfig>;
@@ -54,11 +83,21 @@ export class LocalController {
     this.onError = opts.onError;
 
     const isDaily = opts.config.mode === 'daily';
-    const seed = isDaily ? (opts.config.seed || getDailySeedString()) : undefined;
-    this.rng = seed ? mulberry32(hashSeed(seed)) : Math.random;
+    const seed = isDaily ? opts.config.seed || getDailySeedString() : undefined;
+    this.rngState =
+      opts.resume?.rngState ?? (seed ? hashSeed(seed) : crypto.getRandomValues(new Uint32Array(1))[0]);
+    this.shared = opts.resume?.shared ?? !!opts.shared;
+    if (opts.resume) {
+      this.state = structuredClone(opts.resume.state);
+      this.myPlayerId = this.state.players[0].id;
+      this.shiftDeadlines(Date.now() - opts.resume.savedAt);
+      this.scheduleTimers();
+      return;
+    }
 
     let s = createInitialState(isDaily ? 'DIARIO' : 'LOCAL', this.rng, {
       ...opts.config,
+      auctionEnabled: this.shared ? false : opts.config.auctionEnabled,
       seed,
       botDifficulty: opts.botDifficulty,
     });
@@ -67,19 +106,64 @@ export class LocalController {
     s = host.state;
     this.myPlayerId = host.session!.playerId;
 
-    const count = Math.max(1, Math.min(5, opts.botCount));
+    const choices = AVATARS.filter((a) => a.id !== opts.avatar && a.name !== opts.name);
+    const count = Math.max(opts.config.mode === 'teams' ? 3 : 1, Math.min(5, opts.botCount));
     for (let i = 0; i < count; i++) {
-      const b = addBotPlayer(s, this.myPlayerId, opts.botDifficulty);
+      const b = this.shared
+        ? addOrReconnectPlayer(s, { name: choices[i].name, avatar: choices[i].id })
+        : addBotPlayer(s, this.myPlayerId, opts.botDifficulty);
       if (!b.error) s = b.state;
     }
 
     const started = startGame(s, this.myPlayerId, this.rng);
     this.state = started.state;
-    this.emit();
+    this.save();
     this.scheduleTimers();
   }
 
+  private shiftDeadlines(ms: number) {
+    if (this.state.auction) this.state.auction.endsAt += ms;
+    if (this.state.turnDeadlineAt) this.state.turnDeadlineAt += ms;
+  }
+
+  pause(paused: boolean) {
+    if (paused === !!this.pausedAt) return;
+    if (paused) {
+      this.clearTimers();
+      this.pausedAt = Date.now();
+      this.save();
+    } else {
+      this.shiftDeadlines(Date.now() - this.pausedAt);
+      this.pausedAt = 0;
+      this.scheduleTimers();
+    }
+  }
+
+  private save() {
+    try {
+      if (this.state.phase === 'finished') localStorage.removeItem(SLOT);
+      else
+        localStorage.setItem(
+          SLOT,
+          JSON.stringify({
+            state: this.state,
+            shared: this.shared,
+            rngState: this.rngState,
+            savedAt: this.pausedAt || Date.now(),
+          } satisfies LocalSave),
+        );
+    } catch {
+      this.onError('No hay espacio para guardar la partida.');
+    }
+  }
+
   getPlayerId(): string {
+    if (this.shared)
+      return (
+        this.state.pendingTrade?.toId ??
+        this.state.pendingDebt?.debtorId ??
+        this.state.turnOrder[this.state.currentTurnIndex]
+      );
     return this.myPlayerId;
   }
 
@@ -88,6 +172,7 @@ export class LocalController {
   }
 
   private emit(): void {
+    this.save();
     this.onState(this.state);
   }
 
@@ -104,7 +189,7 @@ export class LocalController {
 
   private scheduleTimers(): void {
     this.clearTimers();
-    if (this.state.phase === 'finished' || this.state.phase === 'lobby') return;
+    if (this.pausedAt || this.state.phase === 'finished' || this.state.phase === 'lobby') return;
 
     if (this.state.phase === 'auction' && this.state.auction) {
       const waitMs = Math.max(500, this.state.auction.endsAt - Date.now());
@@ -158,7 +243,7 @@ export class LocalController {
   }
 
   send(msg: ClientMessage): void {
-    this.dispatch(msg, this.myPlayerId);
+    this.dispatch(msg, this.getPlayerId());
   }
 
   private dispatch(msg: ClientMessage, actorId: string): void {
@@ -241,7 +326,7 @@ export class LocalController {
     }
 
     if (res.error) {
-      if (actorId === this.myPlayerId) this.onError(res.error);
+      if (actorId === this.getPlayerId()) this.onError(res.error);
       return;
     }
     this.state = res.state;

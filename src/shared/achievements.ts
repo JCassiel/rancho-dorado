@@ -125,7 +125,7 @@ export function evaluateAchievements(
     plaza_regular: stats.timesPassedStart >= 4,
     rich_farmer: Boolean(me && me.money >= 2500),
     coop_hero: Boolean(gameState.coopWon),
-    first_win: gameState.phase === 'finished' && (gameState.winnerId === myPlayerId || (me?.team && gameState.winnerTeam === me.team) || gameState.coopWon),
+    first_win: gameState.phase === 'finished' && (gameState.config.mode === 'coop' ? gameState.coopWon : gameState.winnerId === myPlayerId || Boolean(me?.team && gameState.winnerTeam === me.team)),
     veteran_turn: stats.turnsTaken >= 10,
   };
 

@@ -706,7 +706,7 @@ function sendPlayerToJail(state: GameState, player: Player, reason: string): voi
     passedStart: false,
     reason: 'jail',
   };
-  addLog(state, `${player.emoji} ${player.name} fue a El Corral (${reason}).`, 'warn');
+  addLog(state, `${player.emoji} ${player.name} fue a la Posada (${reason}).`, 'warn');
   state.phase = 'turn_end';
   setTurnDeadline(state);
 }
@@ -753,6 +753,7 @@ function chargeOrDebt(
     return true;
   }
   state.pendingDebt = {
+    kind, tileId,
     debtorId: debtor.id,
     creditorId,
     amount,
@@ -914,6 +915,7 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
         setTurnDeadline(state);
       } else {
         chargeOrDebt(state, player, null, total, card.title, 'card');
+        if (state.pendingDebt) state.pendingDebt.splitAmongNeighbors = true;
       }
       return;
     }
@@ -964,7 +966,7 @@ function resolveLanding(state: GameState, player: Player, diceTotal: number, all
   }
 
   if (tile.type === 'go_to_jail') {
-    sendPlayerToJail(state, player, '¡Al Corral!');
+    sendPlayerToJail(state, player, '¡A la Posada!');
     return;
   }
 
@@ -1071,17 +1073,21 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
       current.inJail = false;
       current.jailTurns = 0;
       state.rolledDoubles = false;
-      addLog(state, `${current.emoji} ${current.name} sacó dobles y salió de El Corral.`, 'good');
+      addLog(state, `${current.emoji} ${current.name} sacó dobles y salió de la Posada.`, 'good');
     } else {
       current.jailTurns += 1;
       if (current.jailTurns >= 3) {
         current.inJail = false;
         current.jailTurns = 0;
-        const paid = chargeOrDebt(state, current, null, JAIL_FINE, 'Fianza obligatoria de El Corral', 'tax');
-        if (!paid) return { state };
-        addLog(state, `${current.emoji} ${current.name} pagó $${JAIL_FINE} y salió de El Corral en su 3er intento.`, 'warn');
+        const paid = chargeOrDebt(state, current, null, JAIL_FINE, 'Fianza obligatoria de la Posada', 'tax');
+        if (!paid || state.coopWon) return { state };
+        addLog(
+          state,
+          `${current.emoji} ${current.name} pagó $${JAIL_FINE} y salió de la Posada en su 3er intento.`,
+          'warn',
+        );
       } else {
-        addLog(state, `${current.emoji} ${current.name} sigue en El Corral (intento ${current.jailTurns}/3).`, 'info');
+        addLog(state, `${current.emoji} ${current.name} sigue en la Posada (intento ${current.jailTurns}/3).`, 'info');
         state.phase = 'turn_end';
         setTurnDeadline(state);
         return { state };
@@ -1121,7 +1127,15 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
     reason: 'dice',
   };
 
+  const diceMove = state.lastMove;
   resolveLanding(state, current, total, true);
+  // A card or a forced rest can add a second leg to the same roll.
+  const arrival = state.lastMove;
+  if (arrival && arrival.seq !== diceMove.seq) {
+    arrival.path = [...diceMove.path, ...arrival.path];
+    arrival.from = diceMove.from;
+    arrival.passedStart ||= diceMove.passedStart;
+  }
   return { state };
 }
 
@@ -1568,7 +1582,7 @@ export function payJailFine(inputState: GameState, playerId: string): EngineResu
   }
   const current = getCurrentPlayer(state);
   if (!current || current.id !== playerId || !current.inJail) {
-    return { state: inputState, error: 'No estás en El Corral.' };
+    return { state: inputState, error: 'No estás en la Posada.' };
   }
   if (current.money < JAIL_FINE) {
     return { state: inputState, error: `Necesitas $${JAIL_FINE} para pagar la fianza.` };
@@ -1577,8 +1591,8 @@ export function payJailFine(inputState: GameState, playerId: string): EngineResu
   current.inJail = false;
   current.jailTurns = 0;
   state.updatedAt = nowMs();
-  recordMoneyEvent(state, current.id, -JAIL_FINE, 'Fianza de El Corral', 'tax');
-  addLog(state, `${current.emoji} ${current.name} pagó $${JAIL_FINE} y salió de El Corral.`, 'good');
+  recordMoneyEvent(state, current.id, -JAIL_FINE, 'Fianza de la Posada', 'tax');
+  addLog(state, `${current.emoji} ${current.name} pagó $${JAIL_FINE} y salió de la Posada.`, 'good');
   return { state };
 }
 
@@ -1589,7 +1603,7 @@ export function useJailCard(inputState: GameState, playerId: string): EngineResu
   }
   const current = getCurrentPlayer(state);
   if (!current || current.id !== playerId || !current.inJail) {
-    return { state: inputState, error: 'No estás en El Corral.' };
+    return { state: inputState, error: 'No estás en la Posada.' };
   }
   if (current.jailCards <= 0) {
     return { state: inputState, error: 'No tienes ningún Pase de Salida Libre.' };
@@ -1615,27 +1629,20 @@ export function resolveDebt(inputState: GameState, playerId: string): EngineResu
     return { state: inputState, error: 'Aún no tienes suficiente dinero para cubrir la deuda.' };
   }
 
-  const amount = state.pendingDebt.amount;
-  const creditorId = state.pendingDebt.creditorId;
-  debtor.money -= amount;
-  recordMoneyEvent(state, debtor.id, -amount, state.pendingDebt.reason, 'rent', {
-    otherPlayerId: creditorId ?? undefined,
-  });
-
-  if (creditorId) {
-    const creditor = getPlayer(state, creditorId);
-    if (creditor && !creditor.bankrupt) {
-      creditor.money += amount;
-      creditor.stats.rentCollected += amount;
-      recordMoneyEvent(state, creditor.id, amount, state.pendingDebt.reason, 'rent', {
-        otherPlayerId: debtor.id,
-      });
+  const { amount, creditorId, reason, kind, tileId, splitAmongNeighbors } = state.pendingDebt;
+  state.pendingDebt = null;
+  state.phase = 'turn_end';
+  chargeOrDebt(state, debtor, creditorId, amount, reason, kind ?? (creditorId ? 'rent' : 'tax'), tileId);
+  if (splitAmongNeighbors) {
+    const neighbors = getActivePlayers(state).filter((p) => p.id !== debtor.id);
+    for (const neighbor of neighbors) {
+      const share = Math.floor(amount / neighbors.length);
+      neighbor.money += share;
+      recordMoneyEvent(state, neighbor.id, share, reason, 'card', { otherPlayerId: debtor.id });
     }
   }
 
   addLog(state, `${debtor.emoji} ${debtor.name} liquidó su deuda de $${amount}.`, 'good');
-  state.pendingDebt = null;
-  state.phase = 'turn_end';
   setTurnDeadline(state);
   state.updatedAt = nowMs();
   return { state };
@@ -1661,6 +1668,14 @@ function finalizeByNetWorth(state: GameState): void {
     state.auction = null;
     state.turnDeadlineAt = null;
     addLog(state, `🏆 ¡El Equipo ${state.winnerTeam === 'sol' ? 'Sol' : 'Río'} ganó la partida!`, 'good');
+    return;
+  }
+
+  if (state.config.mode === 'coop') {
+    state.phase = 'finished';
+    state.winnerId = null;
+    state.turnDeadlineAt = null;
+    addLog(state, 'Se acabó el plazo para restaurar la Casa del Pueblo.', 'warn');
     return;
   }
 
@@ -1772,6 +1787,7 @@ function advanceTurn(state: GameState): void {
       if (wrapped) {
         state.roundNumber += 1;
         if (state.config.maxRounds && state.roundNumber > state.config.maxRounds) {
+          state.roundNumber=state.config.maxRounds;
           finalizeByNetWorth(state);
           return;
         }

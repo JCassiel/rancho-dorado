@@ -17,6 +17,7 @@ export interface DailyMissionsState {
 }
 
 export interface ProfileSettings {
+  vibrate: boolean;
   musicVolume: number;
   sfxVolume: number;
   muted: boolean;
@@ -29,6 +30,8 @@ export interface ProfileSettings {
 }
 
 export interface PlayerProfile {
+  seeds: number;
+  dice: number;
   xp: number;
   gamesPlayed: number;
   wins: number;
@@ -53,6 +56,8 @@ export function todayDateString(): string {
 export function createDefaultProfile(): PlayerProfile {
   const today = todayDateString();
   return {
+    seeds: 0,
+    dice: 0,
     xp: 0,
     gamesPlayed: 0,
     wins: 0,
@@ -77,6 +82,7 @@ export function createDefaultProfile(): PlayerProfile {
       claimed: [],
     },
     settings: {
+      vibrate: true,
       musicVolume: 0.45,
       sfxVolume: 0.7,
       muted: false,
@@ -221,3 +227,11 @@ export function getLevelFromXp(xp: number): {
     progress: Math.min(1, currentXp / perLevel),
   };
 }
+
+
+export const DICE = [
+  { name: 'Marfil', color: '#ffffff', seeds: 0 },
+  { name: 'Menta', color: '#76ffc1', seeds: 5 },
+  { name: 'Miel', color: '#ffba41', seeds: 25 },
+  { name: 'Lavanda', color: '#c09aff', seeds: 60 },
+];
