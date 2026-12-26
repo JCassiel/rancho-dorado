@@ -42,6 +42,7 @@ export interface PlayerProfile {
   dailyBestScore: number;
   dailyBestDate: string;
   unlockedAchievements: string[];
+  discoveredSecrets: string[];
   tutorialSeen: boolean;
   stats: ProfileStats;
   dailyMissions: DailyMissionsState;
@@ -68,6 +69,7 @@ export function createDefaultProfile(): PlayerProfile {
     dailyBestScore: 0,
     dailyBestDate: today,
     unlockedAchievements: [],
+    discoveredSecrets: [],
     tutorialSeen: false,
     stats: {
       propertiesBought: 0,
@@ -109,6 +111,9 @@ export function loadProfile(): PlayerProfile {
       ...parsed,
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements)
         ? parsed.unlockedAchievements
+        : [],
+      discoveredSecrets: Array.isArray(parsed.discoveredSecrets)
+        ? parsed.discoveredSecrets
         : [],
       stats: {
         ...fallback.stats,

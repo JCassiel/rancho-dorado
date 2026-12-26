@@ -453,11 +453,13 @@ interface PortraitPalette {
   hatTrim?: string;
   shirt: string;
   accent: string;
-  style: 'strawHat' | 'sunHat' | 'flowerCrown' | 'beret' | 'forgeCap' | 'bandana' | 'bucketHat' | 'bakerHat' | 'wizardHat' | 'kerchief' | 'minerHat' | 'leafBonnet';
+  style: 'strawHat' | 'sunHat' | 'flowerCrown' | 'beret' | 'forgeCap' | 'bandana' | 'bucketHat' | 'bakerHat' | 'wizardHat' | 'kerchief' | 'minerHat' | 'leafBonnet' | 'chileHat' | 'cloudHat';
 }
 
 const PORTRAITS: Record<AvatarId, PortraitPalette> = {
   luna: {bg:'#ddd6ff',bgDark:'#9899dd',skin:'#ab6841',hair:'#352646',hat:'#4546a9',hatTrim:'#ffd26b',shirt:'#4546a9',accent:'#ffcf56',style:'leafBonnet'},
+  nina_nimbo: {bg:'#d9efff',bgDark:'#85b7d6',skin:'#d99565',hair:'#554a61',hat:'#effaff',hatTrim:'#9ed8ef',shirt:'#628cb8',accent:'#effaff',style:'cloudHat'},
+  pico_picoso: {bg:'#ffe396',bgDark:'#e24137',skin:'#b76f43',hair:'#31231a',hat:'#e54024',hatTrim:'#299449',shirt:'#be3936',accent:'#fff3cd',style:'chileHat'},
   brisa: {bg:'#a1ffff',bgDark:'#148faa',skin:'#da9565',hair:'#502719',hat:'#0aa1af',hatTrim:'#ffd552',shirt:'#078d99',accent:'#fff',style:'strawHat'},
   chile: {bg:'#ffe396',bgDark:'#e24137',skin:'#b76f43',hair:'#31231a',hat:'#e54024',hatTrim:'#299449',shirt:'#be3936',accent:'#fff',style:'strawHat'},
   mielera: {bg:'#ffeb89',bgDark:'#ec9932',skin:'#d99565',hair:'#663320',hat:'#ffd15d',hatTrim:'#512d26',shirt:'#cc7520',accent:'#fff',style:'strawHat'},
@@ -605,6 +607,10 @@ const PORTRAITS: Record<AvatarId, PortraitPalette> = {
 
 function buildHatSvg(p: PortraitPalette): string {
   switch (p.style) {
+    case 'chileHat':
+      return `<rect x="7" y="0" width="3" height="2" fill="${p.hatTrim}"/><rect x="6" y="2" width="5" height="2" fill="${p.hat}"/><rect x="5" y="4" width="7" height="2" fill="${p.hat}"/><rect x="7" y="3" width="2" height="2" fill="${p.hatTrim}"/>`;
+    case 'cloudHat':
+      return `<rect x="5" y="2" width="6" height="2" fill="${p.hat}"/><rect x="3" y="3" width="10" height="2" fill="${p.hat}"/><rect x="4" y="4" width="8" height="1" fill="${p.hatTrim}"/>`;
     case 'strawHat':
       return `<rect x="4" y="2" width="8" height="3" fill="${p.hat}"/><rect x="2" y="4" width="12" height="2" fill="${p.hat}"/><rect x="4" y="4" width="8" height="1" fill="${p.hatTrim}"/>`;
     case 'sunHat':

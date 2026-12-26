@@ -23,6 +23,7 @@ import {
 } from './board';
 import {
   FESTIVAL_EVENTS,
+  RANCH_DISCOVERIES,
   SEASON_ORDER,
   createActiveEvent,
 } from './content';
@@ -283,6 +284,7 @@ export function createInitialState(
     weather: 'sol',
     marketMultiplier: 1,
     activeEvent: null,
+    discoveries: {},
     turnDeadlineAt: null,
     seq: 1,
     updatedAt: nowMs(),
@@ -329,6 +331,12 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     weather: raw.weather ?? 'sol',
     marketMultiplier: raw.marketMultiplier ?? 1,
     activeEvent: raw.activeEvent ?? null,
+    discoveries: Object.fromEntries(
+      Object.entries(raw.discoveries ?? {}).map(([playerId, ids]) => [
+        playerId,
+        Array.isArray(ids) ? [...ids] : [],
+      ]),
+    ),
     turnDeadlineAt: raw.turnDeadlineAt ?? null,
     seq: raw.seq ?? 1,
     updatedAt: raw.updatedAt ?? nowMs(),
@@ -355,6 +363,18 @@ export function harvestIncome(state: GameState, owner: string): number {
     sum + (p.ownerId === owner && !p.mortgaged ? p.level * HARVEST_PER_LEVEL : 0), 0);
 }
 
+function awardPlazaPass(state: GameState, player: Player): void {
+  const amount = PASS_START_REWARD + (player.avatar === 'pico_picoso' ? 20 : 0);
+  player.money += amount;
+  player.stats.timesPassedStart += 1;
+  collectHarvest(state, player);
+  const reason = player.avatar === 'pico_picoso'
+    ? 'Paso por Plaza del Sol · Pico Picoso'
+    : 'Paso por Plaza del Sol';
+  recordMoneyEvent(state, player.id, amount, reason, 'start', { tileId: 0 });
+  addLog(state, `${player.emoji} ${player.name} pasó por Plaza del Sol y cobró $${amount}.`, 'good');
+}
+
 function collectHarvest(state: GameState, player: Player) {
   const amount = harvestIncome(state, player.id);
   if (!amount) return;
@@ -363,7 +383,7 @@ function collectHarvest(state: GameState, player: Player) {
   addLog(state, player.name + ' vendió su cosecha por $' + amount + '.', 'good');
 }
 
-export function calculateRent(state: GameState, tileId: number, diceTotal: number): number {
+export function calculateRent(state: GameState, tileId: number, diceTotal: number, payerId?: string): number {
   const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
   if (!prop || !prop.ownerId || prop.mortgaged) return 0;
@@ -405,7 +425,8 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
     mult *= 1.15;
   }
 
-  return Math.max(1, Math.round(rent * mult));
+  const ninaNimbo = payerId && getPlayer(state, payerId)?.avatar === 'nina_nimbo';
+  return Math.max(1, Math.round(rent * mult * (ninaNimbo ? 0.9 : 1)));
 }
 
 export function calculateNetWorth(state: GameState, playerId: string): number {
@@ -612,7 +633,7 @@ function checkCoopVictory(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de ¡Tiradito! alcanzó su meta.', 'good');
+    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Rancho Relajo alcanzó su meta.', 'good');
     return true;
   }
   return false;
@@ -675,6 +696,7 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
   state.weather = 'sol';
   state.marketMultiplier = 1;
   state.activeEvent = null;
+  state.discoveries = {};
   state.phase = 'rolling';
   state.updatedAt = nowMs();
 
@@ -705,7 +727,7 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
   setTurnDeadline(state);
 
   const first = getCurrentPlayer(state)!;
-  addLog(state, `🌾 ¡Comienza ¡Tiradito!! Turno de ${first.emoji} ${first.name}.`, 'good');
+  addLog(state, `🌾 ¡Comienza Rancho Relajo! Turno de ${first.emoji} ${first.name}.`, 'good');
   return { state };
 }
 
@@ -845,11 +867,7 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
       const path = buildPath(from, to, true);
       player.position = to;
       if (passedStart) {
-        player.money += PASS_START_REWARD;
-        player.stats.timesPassedStart += 1;
-        collectHarvest(state, player);
-        recordMoneyEvent(state, player.id, PASS_START_REWARD, 'Paso por Plaza del Sol', 'start', { tileId: 0 });
-        addLog(state, `${player.emoji} ${player.name} cobró $${PASS_START_REWARD} al pasar Plaza del Sol.`, 'good');
+        awardPlazaPass(state, player);
       }
       state.seq += 1;
       state.lastMove = {
@@ -889,11 +907,7 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
       const path = buildPath(from, next, true);
       player.position = next;
       if (passedStart) {
-        player.money += PASS_START_REWARD;
-        player.stats.timesPassedStart += 1;
-        collectHarvest(state, player);
-        recordMoneyEvent(state, player.id, PASS_START_REWARD, 'Paso por Plaza del Sol', 'start', { tileId: 0 });
-        addLog(state, `${player.emoji} ${player.name} cobró $${PASS_START_REWARD} al pasar Plaza del Sol.`, 'good');
+        awardPlazaPass(state, player);
       }
       state.seq += 1;
       state.lastMove = {
@@ -970,6 +984,19 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
 
 function resolveLanding(state: GameState, player: Player, diceTotal: number, allowCards = true): void {
   const tile = getTile(state, player.position);
+  const knownDiscoveries = state.discoveries[player.id] ?? [];
+  const discovery = RANCH_DISCOVERIES.find(
+    (item) =>
+      item.tileId === tile.id &&
+      !knownDiscoveries.includes(item.id) &&
+      (!item.weather || item.weather.includes(state.weather)),
+  );
+  if (discovery) {
+    state.discoveries[player.id] = [...knownDiscoveries, discovery.id];
+    player.money += 25;
+    recordMoneyEvent(state, player.id, 25, `Descubrimiento: ${discovery.title}`, 'festival', { tileId: tile.id });
+    addLog(state, `🔎 ${player.name} descubrió ${discovery.title}: ${discovery.description} (+$25).`, 'good');
+  }
 
   if (tile.type === 'start' || tile.type === 'jail') {
     state.phase = 'turn_end';
@@ -1044,7 +1071,7 @@ function resolveLanding(state: GameState, player: Player, diceTotal: number, all
       setTurnDeadline(state);
       return;
     }
-    const rent = calculateRent(state, tile.id, diceTotal);
+    const rent = calculateRent(state, tile.id, diceTotal, player.id);
     const paid = chargeOrDebt(state, player, prop.ownerId, rent, `Renta en ${tile.name}`, 'rent', tile.id);
     if (paid) {
       addLog(
@@ -1133,11 +1160,7 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
   current.position = to;
 
   if (passedStart) {
-    current.money += PASS_START_REWARD;
-    current.stats.timesPassedStart += 1;
-    collectHarvest(state, current);
-    recordMoneyEvent(state, current.id, PASS_START_REWARD, 'Paso por Plaza del Sol', 'start', { tileId: 0 });
-    addLog(state, `${current.emoji} ${current.name} pasó por Plaza del Sol y cobró $${PASS_START_REWARD}.`, 'good');
+    awardPlazaPass(state, current);
   }
 
   state.seq += 1;
@@ -1743,7 +1766,7 @@ function checkWinner(state: GameState): boolean {
       state.pendingDebt = null;
       state.auction = null;
       state.turnDeadlineAt = null;
-      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó ¡Tiradito!!`, 'good');
+      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Rancho Relajo!`, 'good');
       return true;
     }
   }
@@ -1753,7 +1776,7 @@ function checkWinner(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó ¡Tiradito!!`, 'good');
+    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Rancho Relajo!`, 'good');
     return true;
   }
   return false;

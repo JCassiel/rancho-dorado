@@ -1,8 +1,9 @@
 import { receipts } from "../src/client/ui/feedback";
 import { describe, expect, it } from 'vitest';
-import { JAIL_FINE, JAIL_TILE_ID, PASS_START_REWARD, STARTING_MONEY } from '../src/shared/board';
+import { AVATARS, JAIL_FINE, JAIL_TILE_ID, NEIGHBORS, PASS_START_REWARD, STARTING_MONEY, roster } from '../src/shared/board';
 import { evaluateAchievements, getDailyMissions, getLevelFromXp } from '../src/shared/achievements';
 import { decideBotAction } from '../src/shared/bots';
+import { FESTIVAL_EVENTS, RANCH_DISCOVERIES } from '../src/shared/content';
 import {
   acceptTrade,
   addBotPlayer,
@@ -54,7 +55,76 @@ function setupTwoPlayerGame(config?: Parameters<typeof createInitialState>[2]) {
   };
 }
 
-describe('¡Tiradito!', () => {
+describe('Rancho Relajo', () => {
+  it('offers both new characters in their map rosters with balanced abilities', () => {
+    const pico = AVATARS.find((avatar) => avatar.id === 'pico_picoso')!;
+    const nina = AVATARS.find((avatar) => avatar.id === 'nina_nimbo')!;
+    expect(roster('mexico')).toContain(pico);
+    expect(roster('valle')).toContain(nina);
+    expect(NEIGHBORS).toContain(pico);
+    expect(pico.perk).toMatch(/\$20/);
+    expect(nina.perk).toMatch(/10%/);
+
+    const { state, p1, p2 } = setupTwoPlayerGame();
+    state.players[0].avatar = pico.id;
+    state.players[0].position = 38;
+    const passed = rollDice(state, p1.playerId, makeRng([0.5, 0]));
+    expect(passed.state.players[0].money).toBe(STARTING_MONEY + PASS_START_REWARD + 20);
+    expect(passed.state.recentMoneyEvents.some((event) => event.delta === 220 && event.kind === 'start')).toBe(true);
+
+    state.properties[1].ownerId = p1.playerId;
+    state.players.find((player) => player.id === p2.playerId)!.avatar = nina.id;
+    expect(calculateRent(state, 1, 7)).toBe(6);
+    expect(calculateRent(state, 1, 7, p2.playerId)).toBe(5);
+  });
+
+  it('rotates ranch events and records first-time board discoveries', () => {
+    expect(FESTIVAL_EVENTS.map((event) => event.id)).toEqual(expect.arrayContaining([
+      'lluvia_de_semillas',
+      'trueque_de_faroles',
+      'brisa_de_la_sierra',
+    ]));
+    expect(RANCH_DISCOVERIES).toHaveLength(2);
+
+    let state = createInitialState('FIESTA', makeRng([0]), { mode: 'fiesta', weatherEvents: true });
+    const p1 = addOrReconnectPlayer(state, { name: 'Nina', avatar: 'nina_nimbo' });
+    state = p1.state;
+    const p2 = addOrReconnectPlayer(state, { name: 'Mateo', avatar: 'fox' });
+    state = p2.state;
+    state = startGame(state, p1.session!.playerId, makeRng([0])).state;
+    expect(state.activeEvent?.id).toBe(FESTIVAL_EVENTS[0].id);
+
+    state.players[0].position = 5;
+    const firstFind = rollDice(state, p1.session!.playerId, makeRng([0, 0]));
+    expect(firstFind.state.discoveries[p1.session!.playerId]).toContain('arroyo_cantor');
+    expect(firstFind.state.recentMoneyEvents.some(
+      (event) => event.delta === 25 && event.reason === 'Descubrimiento: El arroyo cantor',
+    )).toBe(true);
+    expect(firstFind.state.log.some((entry) => entry.text.includes('El arroyo cantor'))).toBe(true);
+
+    firstFind.state.phase = 'rolling';
+    firstFind.state.weather = 'sol';
+    firstFind.state.players[0].position = 29;
+    const sunny = rollDice(firstFind.state, p1.session!.playerId, makeRng([0, 0.2]));
+    expect(sunny.state.discoveries[p1.session!.playerId]).not.toContain('luciernagas_del_mirador');
+
+    sunny.state.phase = 'rolling';
+    sunny.state.weather = 'niebla';
+    sunny.state.players[0].position = 29;
+    const foggy = rollDice(sunny.state, p1.session!.playerId, makeRng([0, 0.2]));
+    expect(foggy.state.discoveries[p1.session!.playerId]).toContain('luciernagas_del_mirador');
+  });
+
+  it('unlocks event and discovery achievements across persisted discoveries', () => {
+    const { state, p1 } = setupTwoPlayerGame({ mode: 'fiesta', weatherEvents: true });
+    state.discoveries[p1.playerId] = ['arroyo_cantor'];
+    const result = evaluateAchievements(state.players[0].stats, state, p1.playerId, [], ['luciernagas_del_mirador']);
+    expect(result.newlyUnlocked.map((achievement) => achievement.id)).toEqual(expect.arrayContaining([
+      'ranch_event',
+      'secret_scout',
+      'secret_keeper',
+    ]));
+  });
   it('enforces 2-6 player lobby limits and reconnection preserves identity', () => {
     let state = createInitialState('ABCDE');
     const j1 = addOrReconnectPlayer(state, { name: 'Ana', avatar: 'fox' });

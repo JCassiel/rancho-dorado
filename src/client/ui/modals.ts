@@ -2,6 +2,7 @@ import { DICE } from '../progression';
 import { GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
 import { ACHIEVEMENTS, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
+import { RANCH_DISCOVERIES } from '../../shared/content';
 import type { GameState } from '../../shared/types';
 import type { AudioSettings } from '../audio';
 import type { PlayerProfile } from '../progression';
@@ -169,6 +170,21 @@ export function renderAchievementsModalHtml(profile: PlayerProfile): string {
         </div>
       </div>
 
+      <div class="field-group">
+        <div class="field-label">Secretos del Rancho · ${profile.discoveredSecrets.length} de ${RANCH_DISCOVERIES.length}</div>
+        <div class="prop-list">
+          ${RANCH_DISCOVERIES.map((secret) => {
+            const found = profile.discoveredSecrets.includes(secret.id);
+            return `<div class="prop-card ${found ? '' : 'muted'}">
+              <div class="prop-card-head">
+                <span class="prop-card-name">${pxIcon(found ? 'telescope' : 'help', 20)} <strong>${found ? esc(secret.title) : 'Secreto por descubrir'}</strong></span>
+                ${found ? '<span class="pill-tag pill-me">Hallado</span>' : ''}
+              </div>
+              <small>${found ? esc(secret.description) : 'Explora el tablero y presta atención al clima.'}</small>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
       <div class="field-group">
         <div class="field-label">Logros (${profile.unlockedAchievements.length}/${ACHIEVEMENTS.length})</div>
         <div class="ach-grid">

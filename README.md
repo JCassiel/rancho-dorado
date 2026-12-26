@@ -1,6 +1,12 @@
-# 🌻 ¡Tiradito!
+# 🌻 Rancho Relajo
 
-Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Buzón Vecinal y el Tablón de la Plaza. Los edificios están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
+Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Buzón Vecinal y el Tablón de la Plaza. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
+
+## Versión 2.8.0 · Rancho Relajo
+
+Pico Picoso se elige en **Negocios de México** y cobra $20 extra al pasar por Plaza del Sol. Nina Nimbo se elige en **Granja del Valle** y paga 10 % menos de renta, con un mínimo de $1. Ambos aparecen también como fichas procedurales en el tablero.
+
+En **Fiesta del Valle** rotan eventos agrícolas con clima y bonificaciones de renta. Se suman Lluvia de Semillas, Trueque de Faroles y Brisa de la Sierra. Explora la Ribera para encontrar el Arroyo Cantor; en las Cumbres Altas, la niebla o el atardecer pueden revelar luciérnagas. Cada hallazgo da $25 durante la partida, XP la primera vez y queda guardado en la vitrina junto con nuevos logros. El perfil conserva la clave de almacenamiento anterior para mantener los datos existentes.
 
 Capturas locales de la versión 2.7.0 · [Inicio](docs/capturas/2.7/titulo.png) · [Tablero](docs/capturas/2.7/movil.png) · [Paseo](docs/capturas/2.7/camara.png) · [Compra](docs/capturas/2.7/compra.png) · [Escritorio](docs/capturas/2.7/escritorio.png)
 
@@ -52,17 +58,14 @@ La prueba móvil usa Playwright Core con un Chromium instalado y una semilla fij
 
 ## Cloudflare
 
-`wrangler.toml` define el Worker, los recursos estáticos y el Durable Object existentes. Desde la revisión que se quiera publicar, con una sesión de Wrangler autorizada para la cuenta y el dominio, ejecuta lo siguiente.
+`wrangler.toml` conserva el Worker, los recursos estáticos y el Durable Object. Cloudflare Workers Builds publica los cambios al fusionar una rama a `main`; no se despliega desde este entorno.
 
 ```bash
 npm ci
 npm run build
-npm run deploy
-curl -fsS https://rancho.cassielrom.com/api/health
-curl -fsS https://rancho.cassielrom.com/ | grep app-version
 ```
 
-El dominio anterior `juego.cassielrom.com` se mantiene configurado para redirigir (301) a `rancho.cassielrom.com` conservando ruta y query string.
+Después de fusionar, verifica `/api/health` y la etiqueta `app-version` en `https://rancho.cassielrom.com/`. El dominio anterior `juego.cassielrom.com` conserva su redirección (301) a `rancho.cassielrom.com`.
 
 Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
 
@@ -72,7 +75,7 @@ La cuadrícula ocupa 385 × 385 píxeles en la [captura local de 390 × 844](doc
 
 Con el Worker activo, `npm run test:grid` comprueba las [cajas en coordenadas de mundo](docs/capturas/2.7.1/mallas.json) después de renderizar y mide los [separadores del PNG](docs/capturas/2.7.1/pixeles.json) por separado. La prueba abre el mapa de México en Chromium a escala 1. Usa `E2E_HTTP` para seleccionar el servidor y `CAPTURES` para guardar los resultados.
 
-## Versión 2.7.0 · ¡Tiradito!
+## Versión 2.7.0 · Rancho Relajo
 
 Los dos mapas comparten una cuadrícula de 11 × 11 con cuarenta casillas cuadradas y un centro de 9 × 9. Centrar muestra todo el tablero. Al tirar los dados, la cámara pasa a Paseo salvo que esté activado el movimiento reducido. Arrastra para girar alrededor del personaje y pellizca para cambiar la distancia.
 

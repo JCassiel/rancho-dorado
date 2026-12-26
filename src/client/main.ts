@@ -2,7 +2,7 @@ import './style.css';
 import { receipts, showRoll, ReceiptQueue } from './ui/feedback';
 import { tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions } from '../shared/achievements';
-import { MODE_DESCRIPTIONS, SEASON_META } from '../shared/content';
+import { MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, GameMode, GameState, MoneyEvent } from '../shared/types';
 import { audio } from './audio';
@@ -213,8 +213,8 @@ function copyOrShareInvite(): void {
   if (navigator.share) {
     navigator
       .share({
-        title: '¡Tiradito!',
-        text: `Únete a mi partida de ¡Tiradito! Código: ${code}`,
+        title: 'Rancho Relajo',
+        text: `Únete a mi partida de Rancho Relajo. Código: ${code}`,
         url,
       })
       .catch(error => {
@@ -268,6 +268,9 @@ function handleIncomingState(nextState: GameState): void {
   audio.setSeason(state.season);
   root.dataset.mode=state.config.mode;
   syncAuctionTimer();
+  if (prev?.activeEvent?.id !== state.activeEvent?.id && state.activeEvent && state.phase !== 'lobby') {
+    showToast(`¡Evento del rancho! ${state.activeEvent.title}`, 'good', 'festival');
+  }
 
   if (state.phase !== 'lobby') {
     if (prev?.phase === 'lobby' && !localCtrl) {
@@ -352,6 +355,14 @@ function handleIncomingState(nextState: GameState): void {
       // The device profile always belongs to the first human at a shared table.
       const profileId = localCtrl?.shared ? state.players[0].id : myPlayerId;
       const player = state.players.find((p) => p.id === profileId);
+      for (const discoveryId of state.discoveries?.[profileId] ?? []) {
+        if (profile.discoveredSecrets.includes(discoveryId)) continue;
+        profile.discoveredSecrets.push(discoveryId);
+        profile.xp += 25;
+        const discovery = RANCH_DISCOVERIES.find((item) => item.id === discoveryId);
+        showToast(`Descubrimiento: ${discovery?.title ?? 'Secreto del rancho'} (+25 XP)`, 'achievement', 'telescope');
+        saveProfile(profile);
+      }
       const meStats = player?.stats;
       const before = prev?.players.find((p) => p.id === profileId)?.stats;
       if (before && meStats) {
@@ -369,6 +380,7 @@ function handleIncomingState(nextState: GameState): void {
         state,
         profileId,
         profile.unlockedAchievements,
+        profile.discoveredSecrets,
       );
       if (evalRes.newlyUnlocked.length > 0) {
         for (const ach of evalRes.newlyUnlocked) {
@@ -775,7 +787,7 @@ function renderModalHtml(): string {
 
   if (activeModal === 'rules') {
     titleIcon = 'book';
-    title = 'Reglas de ¡Tiradito!';
+    title = 'Reglas de Rancho Relajo';
     body = renderRulesHtml(state?.config.map ?? selectedMap);
   } else if (activeModal === 'tutorial') {
     titleIcon = 'lamp';

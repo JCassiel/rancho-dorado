@@ -33,7 +33,8 @@ export type AvatarId =
   | 'cat'
   | 'dog'
   | 'duck'
-  | 'luna' | 'brisa' | 'chile' | 'mielera' | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico';
+  | 'luna' | 'brisa' | 'chile' | 'mielera' | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico'
+  | 'pico_picoso' | 'nina_nimbo';
 
 export type AccessibleShape =
   | 'circle'
@@ -60,6 +61,7 @@ export interface AvatarDef {
   symbol: string;
   personality: string;
   quote: string;
+  perk?: string;
   unlockLevel?: number;
 }
 
@@ -319,6 +321,7 @@ export interface GameState {
   weather: WeatherType;
   marketMultiplier: number;
   activeEvent: ActiveEvent | null;
+  discoveries: Record<string, string[]>;
   turnDeadlineAt: number | null;
   rngState?: number;
   seq: number;

@@ -185,6 +185,18 @@ export class CharacterRig {
         hat.box(gold,0,1.12,0,.62,.045,.085,.15);
         gear.box('#fba92f',0,.54,-.22,.32,.37,.16);
         break;
+      case 'pico_picoso':
+        hat.add(new THREE.ConeGeometry(.17,.42,9),'#e54024',0,1.13,0,.12);
+        hat.ball('#299449',0,1.37,0,.065);
+        gear.box('#f2bd35',0,.46,.19,.28,.075,.045);
+        break;
+      case 'nina_nimbo':
+        hat.ball('#f7fdff',0,1.01,-.01,.19);
+        hat.ball('#f7fdff',-.14,.98,.015,.12);
+        hat.ball('#f7fdff',.14,.98,.015,.12);
+        hat.ball('#9ed8ef',.08,1.14,.025,.045);
+        gear.ball('#8bd8f1',.16,.43,.2,.045);
+        break;
       case 'chile':
         hat.add(new THREE.ConeGeometry(.31,.52,14),'#ee3521',0,1.12,0,.18);
         hat.box('#378543',-.06,1.4,0,.08,.19,.08,.35);
@@ -416,9 +428,12 @@ export class CharacterRig {
       if(this.avatar==='brisa'){
         this.leftArm.rotation.z=1.2+.35*Math.sin(t*5);
         this.rightArm.rotation.z=-this.leftArm.rotation.z;
-      } else if(this.avatar==='chile'){
+      } else if(this.avatar==='chile'||this.avatar==='pico_picoso'){
         this.bodyPivot.position.y=.12*Math.abs(Math.sin(t*4));
         this.bodyPivot.rotation.y=.46*Math.sin(t*4);
+      } else if(this.avatar==='nina_nimbo'){
+        this.bodyPivot.position.y=.04+Math.sin(t*1.7)*.035;
+        this.bodyPivot.rotation.z=.035*Math.sin(t*1.3);
       }
     } else if (this.mood === 'walk') {
       this.stride += dt * 16.5;
