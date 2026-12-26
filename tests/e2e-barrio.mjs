@@ -38,6 +38,9 @@ try {
           const gain = super.createGain();
           if (channels.length < 3) {
             const analyser = this.createAnalyser();
+            // Retain ~700 ms of audio: software WebGL may delay the timer
+            // beyond an entire 65 ms footstep, especially on the larger canvas.
+            analyser.fftSize = 32768;
             gain.connect(analyser);
             channels.push(analyser);
           }
@@ -45,12 +48,14 @@ try {
         }
       };
       window.peaks = [0, 0, 0];
+      const samples = new Float32Array(32768);
       setInterval(
         () =>
           channels.forEach((node, i) => {
-            const samples = new Float32Array(2048);
             node.getFloatTimeDomainData(samples);
-            peaks[i] = Math.max(peaks[i], ...samples);
+            let peak = peaks[i];
+            for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+            peaks[i] = peak;
           }),
         50,
       );
