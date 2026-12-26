@@ -1,6 +1,10 @@
 name = "rancho-dorado"
 main = "src/worker/index.ts"
 compatibility_date = "2025-05-01"
+workers_dev = true
+routes = [
+  { pattern = "juego.cassielrom.com", custom_domain = true }
+]
 
 [assets]
 directory = "./dist"
