@@ -1,3 +1,4 @@
+import { footprint } from '../src/client/scene3d/layout';
 import { describe, expect, it } from 'vitest';
 import { BOARD_SIZE, TILES } from '../src/shared/board';
 import { CAMERA_BOUNDS, computeFollowFrame } from '../src/client/scene3d/camera';
@@ -7,6 +8,7 @@ import {
   getPawnAnchorPos,
   getTileOrientation,
   getTileWorldPos,
+  walkSegment,
 } from '../src/client/scene3d/world';
 
 describe('Board layout & readable card geometry', () => {
@@ -14,19 +16,11 @@ describe('Board layout & readable card geometry', () => {
     expect(TILES).toHaveLength(BOARD_SIZE);
     const rects = TILES.map((t) => {
       const p = getTileWorldPos(t.id);
-      const o = getTileOrientation(t.id);
-      const w =
-        o === 'corner'
-          ? BOARD_LAYOUT.cornerSize
-          : o === 'vertical'
-            ? BOARD_LAYOUT.cardWidth
-            : BOARD_LAYOUT.cardDepth;
-      const d =
-        o === 'corner'
-          ? BOARD_LAYOUT.cornerSize
-          : o === 'vertical'
-            ? BOARD_LAYOUT.cardDepth
-            : BOARD_LAYOUT.cardWidth;
+      const {w,d} = footprint(t.id);
+      const half = BOARD_LAYOUT.plaza / 2;
+      expect(Math.max(Math.abs(p.x)-w/2, Math.abs(p.z)-d/2)).toBeGreaterThanOrEqual(half);
+      expect(Math.max(Math.abs(p.x)+w/2, Math.abs(p.z)+d/2)).toBeLessThan(BOARD_LAYOUT.span/2);
+      expect(BOARD_LAYOUT.plaza/BOARD_LAYOUT.span).toBeCloseTo(.375);
       return { id: t.id, minX: p.x - w / 2, maxX: p.x + w / 2, minZ: p.z - d / 2, maxZ: p.z + d / 2 };
     });
 
@@ -38,6 +32,22 @@ describe('Board layout & readable card geometry', () => {
         const overlapZ = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
         expect(overlapX > 0.001 && overlapZ > 0.001, `Tiles ${a.id} and ${b.id} overlap`).toBe(false);
       }
+    }
+  });
+
+  it('keeps the walk clear of the next shop on all four bends', () => {
+    for (const from of [9, 19, 29, 39]) {
+      const to = (from + 1) % BOARD_SIZE;
+      const start = getPawnAnchorPos(from), end = getPawnAnchorPos(to);
+      const shop = getTileWorldPos(to + 1);
+      const {w, d} = footprint(to + 1);
+      const foot = start.clone();
+      for (let i = 0; i <= 100; i++) {
+        walkSegment(foot, start, end, from, to, i/100);
+        const clearance = Math.max(Math.abs(foot.x-shop.x)-w/2, Math.abs(foot.z-shop.z)-d/2);
+        expect(clearance).toBeGreaterThan(.44);
+      }
+      expect(foot.distanceTo(end)).toBeLessThan(1e-8);
     }
   });
 
@@ -117,11 +127,9 @@ describe('Projection of the contact plane', () => {
     ]) {
       const camera = new PerspectiveCamera(w < h ? 44 : 42, w / h, 0.5, 240);
       for (const tile of TILES) {
-        const corner = tile.id % 10 === 0,
-          side = getTileOrientation(tile.id).startsWith('horizontal');
-        const mesh = new Mesh(
-          new BoxGeometry(corner || side ? BOARD_LAYOUT.cardDepth : BOARD_LAYOUT.cardWidth, corner ? 0.4 : 0.34, side ? BOARD_LAYOUT.cardWidth : BOARD_LAYOUT.cardDepth),
-        );
+        const corner = tile.id % 10 === 0;
+        const lot = footprint(tile.id);
+        const mesh = new Mesh(new BoxGeometry(lot.w, corner ? .4 : .34, lot.d));
         const center = getTileWorldPos(tile.id);
         mesh.position.copy(center).setY(corner ? 0.02 : -0.01);
         const top = mesh.localToWorld(new Vector3(0, mesh.geometry.parameters.height / 2, 0));

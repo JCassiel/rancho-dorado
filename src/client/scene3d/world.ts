@@ -1,3 +1,4 @@
+import { BOARD_LAYOUT, footprint } from './layout';
 import * as THREE from 'three';
 import { AVATARS, BOARD_SIZE, tilesFor } from '../../shared/board';
 import type { GameState, MoneyEvent, Season, WeatherType } from '../../shared/types';
@@ -34,13 +35,7 @@ interface MoveAnimTask {
   onDone?: () => void;
 }
 
-export const BOARD_LAYOUT = {
-  step: 2.4,
-  cardWidth: 2.32,
-  cardDepth: 7.12,
-  cornerSize: 7.12,
-  cornerPos: 14.4, // 4.5 pitches plus half a corner, including its gutter.
-} as const;
+export { BOARD_LAYOUT } from './layout';
 
 export function getTileOrientation(tileId: number): TileCardOrientation {
   const i = ((tileId % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
@@ -53,15 +48,16 @@ export function getTileOrientation(tileId: number): TileCardOrientation {
 
 export function getTileWorldPos(tileId: number): THREE.Vector3 {
   const i = ((tileId % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
-  const { step, cornerPos } = BOARD_LAYOUT;
-  if (i === 0) return new THREE.Vector3(cornerPos, 0, cornerPos);
-  if (i < 10) return new THREE.Vector3((5 - i) * step, 0, cornerPos);
-  if (i === 10) return new THREE.Vector3(-cornerPos, 0, cornerPos);
-  if (i < 20) return new THREE.Vector3(-cornerPos, 0, (15 - i) * step);
-  if (i === 20) return new THREE.Vector3(-cornerPos, 0, -cornerPos);
-  if (i < 30) return new THREE.Vector3((i - 25) * step, 0, -cornerPos);
-  if (i === 30) return new THREE.Vector3(cornerPos, 0, -cornerPos);
-  return new THREE.Vector3(cornerPos, 0, (i - 35) * step);
+  const { step } = BOARD_LAYOUT;
+  const offset = i % 10;
+  const x = (offset ? 6.5 - offset : 7) * step;
+  const z = 5.5 * step;
+  switch (Math.floor(i / 10)) {
+    case 0: return new THREE.Vector3(x, 0, z);
+    case 1: return new THREE.Vector3(-z, 0, x);
+    case 2: return new THREE.Vector3(-x, 0, -z);
+    default: return new THREE.Vector3(z, 0, -x);
+  }
 }
 
 // Use the same top plane for mesh construction, travel and resting poses.
@@ -76,6 +72,18 @@ export function getPawnAnchorPos(tileId: number, index = 0, count = 1) {
   const offset = ((index % firstRow) - (n - 1) / 2) * (count === 2 ? 0.96 : 0.66);
   const depth = count <= 3 ? 0 : ((second ? firstRow : -(count - firstRow)) * 0.72) / count;
   return p.add(new THREE.Vector3(offset, 0, depth));
+}
+
+// Round the end of a row before entering the next one. A straight diagonal
+// would cut through the first shop of the adjoining row at two corners.
+export function walkSegment(out: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3,
+  fromId: number, toId: number, t: number) {
+  out.lerpVectors(from, to, t);
+  if (fromId % 10 !== 9 || (fromId + 1) % BOARD_SIZE !== toId) return;
+  const along = Math.floor(fromId / 10) % 2 ? 'z' : 'x';
+  const across = along === 'x' ? 'z' : 'x';
+  out[along] = THREE.MathUtils.lerp(from[along], to[along], t ** 1.7);
+  out[across] = THREE.MathUtils.lerp(from[across], to[across], 1 - (1 - t) ** 2.5);
 }
 
 export class RanchoWorld3D {
@@ -179,7 +187,7 @@ export class RanchoWorld3D {
 
     // Clean walnut wooden board frame (no distracting giant meadow islands or corner cones)
     const outerFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(37, 0.85, 37),
+      new THREE.BoxGeometry(BOARD_LAYOUT.frame, 0.85, BOARD_LAYOUT.frame),
       new THREE.MeshStandardMaterial({ color: '#5C351B', roughness: 0.88 }),
     );
     outerFrame.position.y = -0.58;
@@ -187,7 +195,7 @@ export class RanchoWorld3D {
     this.scene.add(outerFrame);
 
     const skirt = new THREE.Mesh(
-      new THREE.BoxGeometry(36.3, 0.72, 36.3),
+      new THREE.BoxGeometry(BOARD_LAYOUT.span, 0.72, BOARD_LAYOUT.span),
       new THREE.MeshStandardMaterial({ color: '#7E4C2A', roughness: 0.85 }),
     );
     skirt.position.y = -0.46;
@@ -230,7 +238,7 @@ export class RanchoWorld3D {
     this.buildBoardTiles();
 
     this.village = new VillageCenter(this.maxAnisotropy, this.opts.map === 'mexico');
-    this.village.group.scale.set(.974, 1, .974);
+    this.village.group.scale.setScalar(BOARD_LAYOUT.plaza / 22.1);
     this.scene.add(this.village.group);
 
     this.effects = new DiceAndEffects();
@@ -250,14 +258,13 @@ export class RanchoWorld3D {
 
   private buildBoardTiles(): void {
     const sideMat = new THREE.MeshStandardMaterial({ color: '#9C6B3B', roughness: 0.86 });
-    const { cardWidth, cardDepth, cornerSize } = BOARD_LAYOUT;
+
 
     for (const tile of tilesFor(this.opts.map)) {
       const orientation = getTileOrientation(tile.id);
       const isCorner = orientation === 'corner';
       const isHoriz = orientation === 'horizontal-left' || orientation === 'horizontal-right';
-      const w = isCorner ? cornerSize : isHoriz ? cardDepth : cardWidth;
-      const d = isCorner ? cornerSize : isHoriz ? cardWidth : cardDepth;
+      const { w, d } = footprint(tile.id);
       const h = isCorner ? 0.4 : 0.34;
 
       const visualKey = `init|${this.colorblind}`;
@@ -292,8 +299,8 @@ export class RanchoWorld3D {
       if (tile.price != null) {
         const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.shortName : undefined);
         // Keep the centre lane free even while walking through unoccupied lots.
-        pv.group.position.set(isHoriz ? -2.12 : 0, .17, isHoriz ? .24 : -1.95);
-        pv.group.scale.set(isHoriz ? 1.26 : 1.03, 1.08, isHoriz ? 1.08 : 1.48);
+        pv.group.position.set(isHoriz ? -4.48 : 0, .17, isHoriz ? .08 : -4.48);
+        pv.group.scale.set(isHoriz ? 1.78 : 1.14, 1.32, isHoriz ? 1.12 : 1.88);
         mesh.add(pv.group);
         this.propertyVisuals.set(tile.id, pv);
       }
@@ -315,6 +322,7 @@ export class RanchoWorld3D {
     }
   }
 
+  private overview = false;
   private refreshTileTextures(state: GameState): void {
     const playerById = new Map(state.players.map((p) => [p.id, p]));
     const activePlayerId = state.turnOrder[state.currentTurnIndex];
@@ -344,7 +352,7 @@ export class RanchoWorld3D {
       const mortgaged = prop?.mortgaged ?? false;
 
       const occupied = state.players.some((p) => !p.bankrupt && p.position === tile.id);
-      const key = `${occupied}|${ownerName ?? ''}|${ownerColor ?? ''}|${ownerSymbol ?? ''}|${level}|${mortgaged}|${this.colorblind}|${orientation}|${highlighted}`;
+      const key = `${this.overview}|${occupied}|${ownerName ?? ''}|${ownerColor ?? ''}|${ownerSymbol ?? ''}|${level}|${mortgaged}|${this.colorblind}|${orientation}|${highlighted}`;
       if (key !== this.tileVisualKeys[tile.id]) {
         this.tileVisualKeys[tile.id] = key;
         if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
@@ -352,6 +360,7 @@ export class RanchoWorld3D {
         const newTex = createTileTexture(
           tile,
           {
+            overview: this.overview,
             occupied,
             ownerName,
             ownerColor,
@@ -388,7 +397,10 @@ export class RanchoWorld3D {
     this.raycaster.setFromCamera(this.pointer, this.cameraCtrl.camera);
     const hits = this.raycaster.intersectObjects(this.tileMeshes, true);
     if (hits.length > 0) {
-      const tileId = hits[0].object.userData.tileId;
+      // A roof or sign can be closer than the deed beneath it.
+      let hit = hits[0].object;
+      while (hit.parent && hit.userData.tileId == null) hit = hit.parent;
+      const tileId = hit.userData.tileId;
       if (typeof tileId === 'number') {
         this.opts.onTileClick(tileId);
       }
@@ -484,7 +496,7 @@ export class RanchoWorld3D {
 
       const occupants = tileOccupants.get(p.position) ?? [p.id];
       const idx = occupants.indexOf(p.id);
-      rig.group.scale.setScalar(occupants.length === 1 ? 1.42 : occupants.length === 2 ? 1.04 : 0.73);
+      rig.group.scale.setScalar(occupants.length === 1 ? 1.58 : occupants.length === 2 ? 1.16 : .84);
       rig.group.position.copy(getPawnAnchorPos(p.position, idx, occupants.length));
       rig.active = p.id === state.turnOrder[state.currentTurnIndex];
       rig.waiting = p.inJail;
@@ -612,7 +624,8 @@ export class RanchoWorld3D {
     this.trailSubject=rig;
     if (!this.activeMove) {
       const index = this.playerPositions.get(id) ?? 0;
-      rig.heading = (Math.floor(index/10)-1) * Math.PI/2;
+      const delta = getTileWorldPos(index + 1).sub(getTileWorldPos(index));
+      rig.heading = Math.atan2(delta.x, delta.z);
     }
     this.cameraCtrl.trail(rig.group.position, rig.heading, this.reducedMotion);
   }
@@ -661,7 +674,7 @@ export class RanchoWorld3D {
   }
 
   public focusTile(tileId: number): void {
-    this.cameraCtrl.focusOn(getTileWorldPos(tileId), 17.3);
+    this.cameraCtrl.focusOn(getTileWorldPos(tileId), 26);
   }
 
   private pixelRatio(quality: QualityLevel) {
@@ -743,8 +756,8 @@ export class RanchoWorld3D {
     let travel = u;
     if (m.stepIndex===0) travel -= .55*u*(1-u)**2;
     if (m.stepIndex===m.path.length-1) travel += .55*(1-u)*u*u;
-    rig.group.position.lerpVectors(fromPos, toPos, travel);
-    rig.group.scale.setScalar(1.42);
+    walkSegment(rig.group.position, fromPos, toPos, fromId, toId, travel);
+    rig.group.scale.setScalar(1.58);
     if (!this.reducedMotion) rig.group.position.y += Math.sin(u * Math.PI) ** 2 * 0.48;
 
     const dx = toPos.x - fromPos.x;
@@ -813,6 +826,11 @@ export class RanchoWorld3D {
       this.updateMoveAnimation(dt / steps);
       if(this.onTrail) this.followTrail();
       this.cameraCtrl.update(dt / steps, this.reducedMotion);
+    }
+    const overview = this.cameraCtrl.isWide();
+    if (overview !== this.overview && this.lastState) {
+      this.overview = overview;
+      this.refreshTileTextures(this.lastState);
     }
     this.village.update(dt, this.elapsed, this.reducedMotion);
     this.effects.update(dt, this.elapsed, this.reducedMotion);

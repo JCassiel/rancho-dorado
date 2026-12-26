@@ -8,6 +8,7 @@ export type TileHighlightKind = 'none' | 'active' | 'destination' | 'selected' |
 
 export interface TileCardVisualState {
   occupied?:boolean;
+  overview?:boolean;
   ownerName: string | null;
   ownerColor: string | null;
   ownerSymbol: string | null;
@@ -660,10 +661,52 @@ export function createTileTexture(
   visual: TileCardVisualState,
   maxAnisotropy = 8,
 ): THREE.CanvasTexture {
+  // In the map view, read along each lot's long axis. This leaves room
+  // for two lines even on phones where the narrow end is only 21px wide.
+  if (visual.overview) {
+    const vertical = Math.floor(tile.id / 10) % 2 === 0;
+    const w = 1024, h = tile.id % 10 ? 200 : 400;
+    const [canvas, ctx] = makeCanvas(vertical ? h : w, vertical ? w : h);
+    if (vertical) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
+    const {color} = getTileHeaderAccent(tile);
+    ctx.fillStyle = tile.group ? GROUP_META[tile.group].bg : '#fff1ca';
+    ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = color;
+    ctx.fillRect(0,0,w,18);
+    const priced = tile.price != null;
+    const left = visual.occupied ? 625 : priced ? 307 : 30;
+    // On occupied deeds, place the price between the roof and the pawn
+    // so the entire remaining half is available for the business name.
+    const end = priced && !visual.occupied ? 817 : 1010;
+    drawWrappedText(ctx,tile.name,(left+end)/2,h/2+7,end-left,h*.43,2,h*.41,32,'700');
+    if (priced) {
+      ctx.fillStyle = color;
+      const badgeX = visual.occupied ? 298 : 822;
+      const badgeWidth = visual.occupied ? 148 : 202;
+      const badgeCenter = badgeX + badgeWidth/2;
+      ctx.fillRect(badgeX,0,badgeWidth,h);
+      ctx.fillStyle = getContrastTextColor(color);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 82px sans-serif';
+      ctx.fillText(tile.group ? GROUP_MARK[tile.group] : tile.type==='station'?'↔':'⚡',badgeCenter,51);
+      ctx.font = '700 79px Fredoka, sans-serif';
+      ctx.fillText('$'+tile.price,badgeCenter,142,badgeWidth-12);
+    }
+    if (visual.ownerColor) {
+      ctx.fillStyle=visual.ownerColor;
+      ctx.fillRect(0,h-19,820,19);
+    }
+    ctx.strokeStyle='#56311e';
+    ctx.lineWidth=7;
+    ctx.strokeRect(3,3,w-6,h-6);
+    drawHighlightBorder(ctx,w,h,visual.highlighted);
+    return finalizeTexture(canvas,maxAnisotropy);
+  }
   if (tile.price != null) {
     const side = visual.orientation !== 'vertical';
     // The long edge has three zones: diorama, walking lane and deed.
-    const w = side ? 1080 : 360, h = side ? 360 : 1080;
+    const w = side ? 1800 : 360, h = side ? 360 : 1800;
     const [canvas, ctx] = makeCanvas(w, h);
     const { color } = getTileHeaderAccent(tile);
     const mark = tile.group ? GROUP_MARK[tile.group] : tile.type === 'station' ? '↔' : '⚡';
@@ -689,20 +732,40 @@ export function createTileTexture(
       drawColorblindStripes(ctx, 0, 0, w, 44, Object.keys(GROUP_META).indexOf(tile.group));
     ctx.fillStyle = '#68412033';
     ctx.beginPath();
-    ctx.ellipse(side ? 212 : 175, side ? 213 : 273, side ? 194 : 166, side ? 128 : 183, 0, 0, 2*Math.PI);
+    ctx.ellipse(side ? 286 : 175, side ? 195 : 285, side ? 239 : 166, side ? 140 : 218, 0, 0, 2*Math.PI);
     ctx.fill();
     ctx.strokeStyle = '#643a24';
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, w-10, h-10);
 
-    const x = side ? (visual.occupied ? 670 : 498) : 28;
-    const width = w - 28 - x;
-    const titleY = side ? 129 : 715;
-    const priceY = side ? 197 : 826;
-    const priceH = side ? 65 : 90;
-    const emblem = side ? 65 : 90;
-    drawWrappedText(ctx, tile.name, x + width/2, titleY, width, side ? 41 : 59,
-      3, side ? 42 : 58, 28, '700');
+    // Stepping stones and flower beds from the porch to the walking lane.
+    ctx.save();
+    if (side) ctx.transform(0,1,1,0,0,0);
+    for(let i=0;i<5;i++){
+      const y=500+i*68;
+      ctx.fillStyle=i%2?'#e6c08c':'#d9b783';
+      roundRect(ctx,112+(i%2)*30,y,108,51,15);
+      ctx.fill();
+      for (const x of [58,302]) {
+        ctx.fillStyle=i%2?'#769341':'#96b44a';
+        ctx.beginPath();
+        ctx.arc(x,y,29,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle=i%2?'#fff6ca':'#ff9b47';
+        ctx.beginPath();
+        ctx.arc(x+6,y-8,13,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    const x = side ? (visual.occupied ? 1060 : 864) : 20;
+    const width = w - 20 - x;
+    const titleY = side ? 128 : 1190;
+    const priceY = side ? 203 : 1390;
+    const priceH = side ? 72 : 132;
+    const emblem = priceH;
+    drawWrappedText(ctx, tile.name, x + width/2, titleY, width, side ? 63 : 79,
+      side ? 2 : 5, side ? 62 : 78, 39, '700');
     ctx.fillStyle = color;
     roundRect(ctx, x, priceY, width, priceH, 16);
     ctx.fill();
@@ -714,9 +777,9 @@ export function createTileTexture(
     ctx.fillText(mark, x + emblem/2, priceY + priceH/2 + 2);
     const label = '$' + tile.price + (visual.ownerName && tile.group ? ' · N' + visual.level : '');
     ctx.fillStyle = getContrastTextColor(color);
-    ctx.font = '700 ' + (side ? 49 : 59) + 'px Fredoka, sans-serif';
+    ctx.font = '700 ' + (side ? 67 : 78) + 'px Fredoka, sans-serif';
     ctx.fillText(label, x + (width + emblem)/2, priceY + priceH/2, width - emblem - 14);
-    drawOwnerPill(ctx, x, priceY + priceH + 10, width, side ? 58 : 119, visual, side ? 38 : 46);
+    drawOwnerPill(ctx, x, priceY + priceH + 10, width, side ? 58 : 193, visual, side ? 48 : 63);
     drawHighlightBorder(ctx, w, h, visual.highlighted);
     return finalizeTexture(canvas, maxAnisotropy);
   }

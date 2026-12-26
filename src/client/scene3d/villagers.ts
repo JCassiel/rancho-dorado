@@ -70,6 +70,24 @@ export class VillageCenter {
         border.box(c,x+n*.48-1,1.27+.04*(n-2)**2,side*8.48,.4,.33,.03);
       }
     }
+    // Crossed cobbled walks, twin reflecting pools and striped market stalls.
+    for (const k of [-1,1]) {
+      border.box('#f1d094',0,.045,k*5,3.8,.06,7);
+      border.box('#f1d094',k*5,.047,0,7,.06,3.8);
+      for (const [r,y,c] of [[2.45,.14,'#b47953'],[2.22,.25,'#ffdfab'],[1.92,.32,'#42cbd4'],[.68,.5,'#fff2ca']] as const)
+        border.add(new THREE.CylinderGeometry(r,r,.24,12),c,0,y,k*5.1);
+      border.ball('#83f7fa',0,.94,k*5.1,.52);
+      for (const j of [-1,1]) {
+        const x=4.72*k, z=4.5*j;
+        border.box('#88472f',x,.54,z,3.7,1.1,2.7);
+        for(let i=-3;i<=3;i++){
+          const color=i%2?'#fff0c8':j*k>0?'#de5641':'#149f94';
+          border.box(color,x+i*.57,1.86,z,.58,.32,3.4);
+          border.ball(color,x+i*.57,1.66,z+1.6,.32);
+        }
+        for(let i=0;i<4;i++) border.ball(i%2?'#f49027':'#ce3022',x-1+i*.64,1.12,z+1.46,.32);
+      }
+    }
     this.group.add(border.bake());
     const grass=document.createElement('canvas')
     grass.width=grass.height=512
@@ -132,7 +150,7 @@ export class VillageCenter {
     face.position.set(0, 0.168, 0);
     face.receiveShadow = true;
     this.group.add(face);
-    for(const part of [face,pad,plinth])part.scale.set(.48,part===face?.48:1,.48);
+    for(const part of [face,pad,plinth])part.scale.set(.94,part===face?.94:1,.94);
   }
 
   private buildEventDisplay(state: GameState, myPlayerId: string | null): CenterEventDisplay {

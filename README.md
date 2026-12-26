@@ -62,6 +62,12 @@ El dominio anterior `juego.cassielrom.com` se mantiene configurado para redirigi
 
 Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
 
+## Versión 2.6.1 · Plaza del mercado
+
+En **Centrar**, cada fila ocupa once módulos de largo por cinco de profundidad. Las cuatro filas rodean una plaza de seis módulos en un tablero de dieciséis. La plaza ocupa el 37,5 % del ancho jugable. Los letreros se orientan a lo largo de las propiedades en la vista general. Toca un edificio o su casilla para consultar su ficha.
+
+Con el Worker local activo, `npm run test:plaza` verifica la selección en ambos mapas y guarda vistas de Centrar, Seguir y Paseo en `test-results/` a 360, 390 y 1280 px.
+
 ## Versión 2.6 · Casillas y recibos
 
 Cada zona tiene un símbolo que se repite junto al precio, en la compra y en las fichas de propiedad. La cámara de seguimiento adapta la distancia al pasar por los costados en móvil. Activa Paseo desde la barra de cámara o desde Ajustes.
