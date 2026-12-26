@@ -44,6 +44,7 @@ npm run test:e2e
 npm run test:invite
 CHROMIUM_PATH=/usr/bin/chromium npm run test:mobile
 npm run test:release
+npm run test:grid
 npm run dev
 ```
 
@@ -64,6 +65,12 @@ curl -fsS https://rancho.cassielrom.com/ | grep app-version
 El dominio anterior `juego.cassielrom.com` se mantiene configurado para redirigir (301) a `rancho.cassielrom.com` conservando ruta y query string.
 
 Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
+
+## Versión 2.7.1 · Tablero cenital
+
+La cuadrícula ocupa 385 × 385 píxeles en la [captura local de 390 × 844](docs/capturas/2.7.1/tablero.png). Cada casilla incluye su mitad del separador compartido. La banda mide 35 píxeles y el centro 315 × 315.
+
+Con el Worker activo, `npm run test:grid` comprueba las [cajas en coordenadas de mundo](docs/capturas/2.7.1/mallas.json) después de renderizar y mide los [separadores del PNG](docs/capturas/2.7.1/pixeles.json) por separado. La prueba abre el mapa de México en Chromium a escala 1. Usa `E2E_HTTP` para seleccionar el servidor y `CAPTURES` para guardar los resultados.
 
 ## Versión 2.7.0 · ¡Tiradito!
 

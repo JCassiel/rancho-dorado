@@ -18,8 +18,8 @@ describe('Board layout & readable card geometry', () => {
       const p = getTileWorldPos(t.id);
       const {w,d} = footprint(t.id);
       const half = BOARD_LAYOUT.plaza / 2;
-      expect(Math.max(Math.abs(p.x)-w/2, Math.abs(p.z)-d/2)).toBeGreaterThanOrEqual(half);
-      expect(Math.max(Math.abs(p.x)+w/2, Math.abs(p.z)+d/2)).toBeLessThan(BOARD_LAYOUT.span/2);
+      expect(Math.max(Math.abs(p.x)-w/2, Math.abs(p.z)-d/2)).toBeCloseTo(half);
+      expect(Math.max(Math.abs(p.x)+w/2, Math.abs(p.z)+d/2)).toBeCloseTo(BOARD_LAYOUT.span/2);
       expect(w).toBe(d);
       expect(BOARD_LAYOUT.plaza/BOARD_LAYOUT.span).toBeCloseTo(9/11);
       expect(p.distanceTo(getTileWorldPos(t.id+1))).toBeCloseTo(BOARD_LAYOUT.step);
@@ -32,7 +32,7 @@ describe('Board layout & readable card geometry', () => {
         const b = rects[j];
         const overlapX = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
         const overlapZ = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
-        expect(overlapX > 0.001 && overlapZ > 0.001, `Tiles ${a.id} and ${b.id} overlap`).toBe(false);
+        expect(overlapX > 1e-6 && overlapZ > 1e-6, `Tiles ${a.id} and ${b.id} overlap`).toBe(false);
       }
     }
   });
@@ -68,7 +68,7 @@ describe('Board layout & readable card geometry', () => {
     for (let i = -40; i <= 80; i++) {
       const center = getTileWorldPos(i);
       const foot = getPawnAnchorPos(i);
-      expect(foot.toArray()).toEqual([center.x, i % 10 === 0 ? 0.22 : 0.16, center.z]);
+      expect(foot.toArray()).toEqual([center.x, BOARD_LAYOUT.top, center.z]);
     }
   });
 
@@ -129,11 +129,10 @@ describe('Projection of the contact plane', () => {
     ]) {
       const camera = new PerspectiveCamera(w < h ? 44 : 42, w / h, 0.5, 240);
       for (const tile of TILES) {
-        const corner = tile.id % 10 === 0;
         const lot = footprint(tile.id);
-        const mesh = new Mesh(new BoxGeometry(lot.w, corner ? .4 : .34, lot.d));
+        const mesh = new Mesh(new BoxGeometry(lot.w, BOARD_LAYOUT.thickness, lot.d));
         const center = getTileWorldPos(tile.id);
-        mesh.position.copy(center).setY(corner ? 0.02 : -0.01);
+        mesh.position.copy(center).setY(BOARD_LAYOUT.top-BOARD_LAYOUT.thickness/2);
         const top = mesh.localToWorld(new Vector3(0, mesh.geometry.parameters.height / 2, 0));
         for (const angle of [0, Math.PI / 2, Math.PI, 1.5 * Math.PI, 0.37]) {
           camera.position.copy(center).add(new Vector3(10 * Math.sin(angle), 15, 10 * Math.cos(angle)));
@@ -151,7 +150,7 @@ it.each([[390,844],[1280,800]])('encuadra las 40 casillas y sigue desde atrás a
   const {PerspectiveCamera,Vector3} = await import('three');
   vi.stubGlobal('window', new EventTarget());
   const camera = new PerspectiveCamera(44,width/height,.1,250);
-  const controls = new OrbitCameraController(camera,new EventTarget() as HTMLElement);
+  const controls = new OrbitCameraController(camera,Object.assign(new EventTarget(),{clientWidth:width,clientHeight:height}) as unknown as HTMLElement);
   try {
     controls.computeFramingForMode('overview',true);
     camera.updateMatrixWorld();
@@ -159,7 +158,7 @@ it.each([[390,844],[1280,800]])('encuadra las 40 casillas y sigue desde atrás a
       const {w,d}=footprint(tile.id);
       const points=[[0,0],[w,0],[0,d]].map(([x,z])=>{
         const p=getPawnAnchorPos(tile.id).add(new Vector3(x-w/2,0,z-d/2)).project(camera);
-        expect(Math.abs(p.x)).toBeLessThan(.98);
+        expect(Math.abs(p.x)).toBeLessThan(.995);
         expect(Math.abs(p.y)).toBeLessThan(1);
         return p.multiply(new Vector3(width,height,0));
       });

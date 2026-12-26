@@ -1,6 +1,6 @@
 {
   "name": "rancho-dorado",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "private": true,
   "type": "module",
   "packageManager": "npm@12.2.2",
@@ -19,6 +19,7 @@
     "deploy": "wrangler deploy",
     "test:barrio": "node tests/e2e-barrio.mjs",
     "test:plaza": "node tests/e2e-plaza.mjs",
+    "test:grid": "node tests/e2e-grid.mjs",
     "test:release": "node tests/e2e-release.mjs",
     "test:mobile": "node tests/e2e-mobile.mjs"
   },

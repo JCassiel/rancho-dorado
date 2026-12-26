@@ -209,14 +209,20 @@ export function createTileTexture(
   const name = visual.occupied && tile.price ? tile.shortName+' '+price : tile.shortName;
   let size = visual.occupied ? 40 : 54;
   do { ctx.font='700 '+size--+'px "Fredoka Variable", sans-serif'; }
-  while(ctx.measureText(name).width>232 && size>26);
-  ctx.fillText(name,128,visual.occupied ? 214 : tile.price ? 137 : 172,232);
+  while(ctx.measureText(name).width>218 && size>26);
+  ctx.fillText(name,128,visual.occupied ? 214 : tile.price ? 137 : 172,218);
   if(tile.price && !visual.occupied){
     ctx.font='800 47px "Nunito Variable", sans-serif';
     ctx.fillText(price,128,208,206);
   }
-  ctx.strokeStyle=visual.highlighted!=='none' ? '#ffbd18' : visual.ownerColor || '#694333';
-  ctx.lineWidth=visual.ownerColor || visual.highlighted!=='none' ? 19 : 6;
+  if (visual.ownerColor || visual.highlighted !== 'none') {
+    ctx.strokeStyle = visual.highlighted !== 'none' ? '#ffbd18' : visual.ownerColor!;
+    ctx.lineWidth = 9;
+    ctx.strokeRect(12,12,232,232);
+  }
+  // The separator is part of the tile, including at the inner and outer edges.
+  ctx.strokeStyle = '#49291d';
+  ctx.lineWidth = 16;
   ctx.strokeRect(0,0,256,256);
   return finalizeTexture(canvas,maxAnisotropy);
 }

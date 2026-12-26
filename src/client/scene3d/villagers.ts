@@ -99,21 +99,6 @@ export class VillageCenter {
     this.groundMat.map=new THREE.CanvasTexture(grass)
 
 
-    // Subtle recessed inner wooden frame around the calm center
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#6E4122', roughness: 0.88 });
-    const trimHGeo = new THREE.BoxGeometry(22.1, 0.14, 0.24);
-    const trimVGeo = new THREE.BoxGeometry(0.24, 0.14, 22.1);
-
-    const north = new THREE.Mesh(trimHGeo, trimMat);
-    north.position.set(0, 0.04, -10.95);
-    const south = new THREE.Mesh(trimHGeo, trimMat);
-    south.position.set(0, 0.04, 10.95);
-    const west = new THREE.Mesh(trimVGeo, trimMat);
-    west.position.set(-10.95, 0.04, 0);
-    const east = new THREE.Mesh(trimVGeo, trimMat);
-    east.position.set(10.95, 0.04, 0);
-    this.group.add(north, south, west, east);
-
     // Subtle warm path ring inside the felt to visually separate the tiny plaque from property cards
     const ringMat = new THREE.MeshStandardMaterial({ color: '#D6C49D', roughness: 0.95 });
     const pad = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.04, 5.4), ringMat);

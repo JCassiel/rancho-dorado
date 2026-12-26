@@ -164,47 +164,28 @@ export class OrbitCameraController {
 
     const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
     const tanHalfV = Math.tan(vFovRad / 2);
-    const tanHalfH = tanHalfV * aspect;
-    const halfBoard = BOARD_LAYOUT.frame / 2; // Full rectangular property card board including walnut frame
-
     if (mode === 'trail') {
       this.setAutoFollowState(true);
       return;
     }
-    if (mode === 'overview') {
+    if (mode === 'overview' || mode === 'top') {
       this.setAutoFollowState(false);
-      const az = 0;
-      const pol = 0.001;
-      const projHalfW = halfBoard;
-      const projHalfV = halfBoard * Math.cos(pol) + 1.2;
-      const frontDepthOffset = halfBoard * Math.sin(pol);
-      const distH = projHalfW / (tanHalfH * 0.95) + frontDepthOffset;
-      const distV = projHalfV / (tanHalfV * (portrait ? 0.64 : 0.61)) + frontDepthOffset;
-
-      this.targetAzimuth = az;
-      this.targetPolar = pol;
-      this.targetRadius = THREE.MathUtils.clamp(
-        Math.max(distH, distV),
-        CAMERA_BOUNDS.minRadius,
-        CAMERA_BOUNDS.maxRadius,
-      );
-      this.desiredTarget.set(0, 0, portrait ? 3.5 : 6.6);
-    } else if (mode === 'top') {
-      this.setAutoFollowState(false);
-      const az = 0;
-      const pol = .001;
-      const frontDepthOffset = halfBoard * Math.sin(pol);
-      const distH = halfBoard / (tanHalfH * 0.95) + frontDepthOffset;
-      const distV = halfBoard / (tanHalfV * (portrait ? 0.66 : 0.76)) + frontDepthOffset;
-
-      this.targetAzimuth = az;
-      this.targetPolar = pol;
-      this.targetRadius = THREE.MathUtils.clamp(
-        Math.max(distH, distV),
-        CAMERA_BOUNDS.minRadius,
-        CAMERA_BOUNDS.maxRadius,
-      );
-      this.desiredTarget.set(0, 0, portrait ? 1.6 : 0.6);
+      // Fit the whole 11 × 11 grid using ONE scale in CSS pixels. Snap the
+      // pitch and origin so thin dividers don't alternate in width on mobile.
+      const height = this.domElement.clientHeight || 844;
+      const width = this.domElement.clientWidth || height * aspect;
+      const count = BOARD_LAYOUT.edge + 1;
+      const available = Math.min(width - 5, height * (portrait ? .60 : .59));
+      const pitch = Math.max(1, Math.floor(available / count));
+      const scale = pitch / BOARD_LAYOUT.step;
+      const half = pitch * count / 2;
+      const left = Math.round(width / 2 - half);
+      const top = Math.round(height * (portrait ? .465 : .414) - half);
+      this.targetAzimuth = 0;
+      this.targetPolar = 0;
+      this.targetRadius = height / (2 * tanHalfV * scale);
+      this.desiredTarget.set((width / 2 - left - half) / scale, BOARD_LAYOUT.top,
+        (height / 2 - top - half) / scale);
     } else {
       this.enableFollow(immediate);
       return;
@@ -569,7 +550,8 @@ export class OrbitCameraController {
     const y = this.currentTarget.y + this.radius * Math.cos(this.polar);
     const z = this.currentTarget.z + this.radius * sinP * Math.cos(this.azimuth);
     this.camera.position.set(x, y, z);
-    this.camera.lookAt(this.currentTarget);
+    // lookAt perturbs the direction at the pole when up and view are parallel.
+    this.camera.rotation.set(this.polar - Math.PI / 2, this.azimuth, 0, 'YXZ');
   }
 
   public dispose(): void {

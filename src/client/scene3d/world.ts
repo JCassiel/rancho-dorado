@@ -63,7 +63,7 @@ export function getTileWorldPos(tileId: number): THREE.Vector3 {
 // Use the same top plane for mesh construction, travel and resting poses.
 export function getPawnAnchorPos(tileId: number, index = 0, count = 1) {
   const p = getTileWorldPos(tileId);
-  p.y = tileId % 10 === 0 ? 0.22 : 0.16;
+  p.y = BOARD_LAYOUT.top;
   if (count === 1) return p;
   const columns = Math.ceil(count / 2);
   const firstRow = count <= 3 ? count : columns;
@@ -155,7 +155,7 @@ export class RanchoWorld3D {
       this.renderer.shadowMap.needsUpdate = true;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.setPixelRatio(this.pixelRatio(opts.quality ?? 'auto'));
-      this.renderer.setSize(width, height);
+      this.renderer.setSize(width, height, false);
       this.maxAnisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy?.() || 4);
       container.innerHTML = '';
       container.appendChild(this.renderer.domElement);
@@ -184,15 +184,6 @@ export class RanchoWorld3D {
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
     this.scene.add(this.sunLight);
-
-    // Clean walnut wooden board frame (no distracting giant meadow islands or corner cones)
-    const outerFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_LAYOUT.frame, 0.85, BOARD_LAYOUT.frame),
-      new THREE.MeshStandardMaterial({ color: '#5C351B', roughness: 0.88 }),
-    );
-    outerFrame.position.y = -0.58;
-    outerFrame.receiveShadow = true;
-    this.scene.add(outerFrame);
 
     const skirt = new THREE.Mesh(
       new THREE.BoxGeometry(BOARD_LAYOUT.span, 0.72, BOARD_LAYOUT.span),
@@ -262,10 +253,10 @@ export class RanchoWorld3D {
 
     for (const tile of tilesFor(this.opts.map)) {
       const orientation = getTileOrientation(tile.id);
-      const isCorner = orientation === 'corner';
+
       const isHoriz = orientation === 'horizontal-left' || orientation === 'horizontal-right';
       const { w, d } = footprint(tile.id);
-      const h = isCorner ? 0.4 : 0.34;
+      const h = BOARD_LAYOUT.thickness;
 
       const visualKey = `init|${this.colorblind}`;
       const tex = createTileTexture(
@@ -299,7 +290,7 @@ export class RanchoWorld3D {
       if (tile.price != null) {
         const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.shortName : undefined);
         // Keep the centre lane free even while walking through unoccupied lots.
-        pv.group.position.set(isHoriz ? 1.19 : 0, .17, -1.07);
+        pv.group.position.set(isHoriz ? w * .31 : 0, h / 2, -d * .28);
         pv.group.scale.setScalar(isHoriz ? .51 : .63);
         mesh.add(pv.group);
         this.propertyVisuals.set(tile.id, pv);
@@ -413,7 +404,7 @@ export class RanchoWorld3D {
     const height = Math.max(this.container.clientHeight, 1);
     this.cameraCtrl.camera.aspect = width / height;
     this.cameraCtrl.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
+    this.renderer.setSize(width, height, false);
     this.cameraCtrl.onViewportResize();
   }
 
