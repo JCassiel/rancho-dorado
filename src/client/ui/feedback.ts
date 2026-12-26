@@ -1,30 +1,138 @@
-import type { GameState, MoneyEvent } from '../../shared/types';
+import type { GameState, MoneyEvent, MoneyEventKind } from '../../shared/types';
+import { tilesFor } from '../../shared/board';
 
-// A transfer has two consecutive ledger entries, one per account.
-export function transactions(events: MoneyEvent[]) {
-  return events.filter((e,i) => {
-    const previous=events[i-1];
-    return !previous || !e.otherPlayerId || e.otherPlayerId!==previous.playerId ||
-      previous.otherPlayerId!==e.playerId || e.delta!==-previous.delta || e.kind!==previous.kind;
-  });
+export interface Receipt {
+  seq: number;
+  title: string;
+  concept: string;
+  amount: number;
+  route: string;
+  balances: string;
+  debit: boolean;
 }
 
-export function receipt(state: GameState, event: MoneyEvent) {
-  const name = (id?: string) => state.players.find(p => p.id === id)?.name ?? 'Banco';
-  const {delta, reason, playerId, otherPlayerId, kind} = event;
-  if (kind === 'coop') return 'Fondo común +$' + delta + ' · ' + reason;
-  const amount = '$' + Math.abs(delta);
-  if (otherPlayerId) {
-    const [from,to] = delta<0 ? [playerId,otherPlayerId] : [otherPlayerId,playerId];
-    const split = kind==='rent' && state.config.mode==='coop' && delta<0;
-    return name(from)+' → '+name(to)+(split?' y fondo común':'')+' · '+amount+' · '+reason;
+const labels: Record<MoneyEventKind,string> = {
+  buy:'Compra', auction:'Subasta', rent:'Renta', card:'Carta', trade:'Trueque',
+  sell:'Venta', build:'Mejora', mortgage:'Hipoteca', coop:'Fondo común',
+  festival:'Bono', tax:'Pago', start:'Vuelta completa',
+};
+
+// Replay backwards from the authoritative balances. This also works for old
+// local saves, and separates the purchase price from a bonus in the same turn.
+export function receipts(state: GameState): Receipt[] {
+  const players = new Map(state.players.map(p => [p.id,p]));
+  const name = (id: string) => players.get(id)?.name ?? 'Vecino';
+  const cash = new Map(state.players.map(p => [p.id,p.money]));
+  let fund = state.coopFund;
+  const entries = state.recentMoneyEvents.slice().reverse().map(event => {
+    const balance = event.kind==='coop' ? fund : cash.get(event.playerId) ?? 0;
+    if (event.kind==='coop') fund -= event.delta;
+    else cash.set(event.playerId, balance-event.delta);
+    return {event,balance};
+  }).reverse();
+  const list: Receipt[] = [];
+  for (let i=0; i<entries.length; i++) {
+    const {event:e,balance} = entries[i];
+    const {kind,delta,playerId:id,otherPlayerId:other,reason} = e;
+    const next = entries[i+1];
+    const amount = Math.abs(delta);
+    const debit = delta < 0;
+    const title = kind==='mortgage' && debit ? 'Fin de hipoteca'
+      : reason==='Liquidación' ? reason : kind==='festival' && reason.includes('Cosecha') ? 'Cosecha' : labels[kind];
+    const tile = e.tileId != null ? tilesFor(state.config.map)[e.tileId] : null;
+    const concept = tile && ['buy','rent','auction','build','sell','mortgage'].includes(kind) ? tile.name : reason;
+    const party = other ? name(other) : kind==='card' && state.players.some(p =>
+      p.id!==id && entries.some(({event}) => event.otherPlayerId===id && event.playerId===p.id &&
+      event.kind==='card' && event.reason===reason)) ? 'Vecinos' : 'Banco';
+    let route = debit ? name(id)+' → '+party : party+' → '+name(id);
+    const balances = [name(id)+' $'+balance];
+    if (other && next && next.event.playerId===other && next.event.otherPlayerId===id &&
+        next.event.kind===kind && (next.event.delta===-delta || kind==='rent')) {
+      balances.push(name(other)+' $'+next.balance);
+      i++;
+    }
+    const contribution = entries[i+1];
+    if (kind==='coop') {
+      route = name(id)+' → Fondo común';
+      balances[0]='Fondo $'+balance;
+    } else if (debit && contribution?.event.kind==='coop' && contribution.event.playerId===id) {
+      const share = contribution.event.delta;
+      route = name(id)+' → '+(other ? name(other)+' $'+(amount-share)+' + ' : '')+'Fondo común $'+share;
+      balances.push('Fondo $'+contribution.balance);
+      i++;
+    }
+    list.push({seq:e.seq,title,concept,amount,route,balances:balances.join(' · '),debit});
   }
-  return name(playerId) + (delta<0?' −': ' +') + amount + ' · ' + reason;
+  return list;
+}
+
+// Keep the same live region through HUD redraws. Dice and modal navigation
+// suspend the queue instead of discarding a transaction.
+export class ReceiptQueue {
+  private pending: Receipt[] = [];
+  private active?: HTMLElement;
+  private timer?: number;
+  private host?: HTMLElement;
+
+  get busy() { return this.pending.length > 0; }
+
+  add(items: Receipt[]) {
+    this.pending.push(...items);
+  }
+
+  attach(host?: HTMLElement) {
+    this.host = host;
+    if (!host) {
+      window.clearTimeout(this.timer);
+      this.timer=undefined;
+      this.active?.remove();
+      return;
+    }
+    if (!this.active && this.pending.length) {
+      const item = this.pending[0];
+      const panel = document.createElement('section');
+      panel.className = 'receipt '+(item.debit?'debit':'credit');
+      panel.role='status';
+      const line = (tag:string, value:string) => {
+        const el=document.createElement(tag);
+        el.textContent=value;
+        panel.appendChild(el);
+        return el;
+      };
+      line('b',item.title);
+      line('strong','$'+item.amount);
+      line('h3',item.concept);
+      line('p',item.route);
+      line('small','Saldo · '+item.balances);
+      const close=line('button','×');
+      close.setAttribute('aria-label','Cerrar recibo');
+      close.addEventListener('click',this.advance);
+      this.active=panel;
+    }
+    if (this.active) {
+      host.insertBefore(this.active,host.firstChild);
+      if (this.timer===undefined) this.timer=window.setTimeout(this.advance,5200);
+    }
+  }
+
+  private advance = () => {
+    this.active?.remove();
+    this.active=undefined;
+    this.pending.shift();
+    window.clearTimeout(this.timer);
+    this.timer=undefined;
+    this.attach(this.host);
+  };
+
+  clear() {
+    this.attach();
+    this.active=undefined;
+    this.pending=[];
+  }
 }
 
 export function showRoll(layer: HTMLElement, dice: [number,number]) {
   layer.querySelector('.roll-result')?.remove();
-  layer.querySelector('.receipt')?.remove();
   const result = document.createElement('div');
   const [a,b] = dice;
   result.className = 'roll-result' + (a===b?' pair':'');

@@ -1,5 +1,6 @@
 export type GraphicsQuality = 'auto' | 'high' | 'medium' | 'low';
-export type CameraMode = 'follow' | 'overview' | 'top';
+import type { CameraMode } from './scene3d/camera';
+export type { CameraMode };
 
 export interface ProfileStats {
   propertiesBought: number;

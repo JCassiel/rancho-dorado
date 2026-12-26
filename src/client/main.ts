@@ -1,5 +1,5 @@
 import './style.css';
-import { receipt, showRoll, transactions } from './ui/feedback';
+import { receipts, showRoll, ReceiptQueue } from './ui/feedback';
 import { tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions } from '../shared/achievements';
 import { MODE_DESCRIPTIONS, SEASON_META } from '../shared/content';
@@ -141,8 +141,16 @@ function showToast(msg: string, tone: 'info' | 'achievement' | 'good' = 'info', 
   el.className = `toast ${tone === 'achievement' ? 'toast-ach' : tone === 'good' ? 'toast-good' : ''}`;
   el.innerHTML = `${pxIcon(tone === 'achievement' ? 'trophy' : icon, 18)} <span>${esc(msg)}</span>`;
   el.role = icon==='warning'?'alert':'status';
-  container.appendChild(el);
-  window.setTimeout(() => el.remove(), tone === 'achievement' ? 3800 : 2800);
+  const deliver = () => {
+    if (!container.isConnected) return;
+    if (icon!=='warning' && (payments.busy || moving)) {
+      window.setTimeout(deliver, 500);
+      return;
+    }
+    container.appendChild(el);
+    window.setTimeout(() => el.remove(), tone === 'achievement' ? 3800 : 2800);
+  };
+  deliver();
 }
 
 function showFloatingMoney(ev: MoneyEvent): void {
@@ -222,19 +230,11 @@ function copyOrShareInvite(): void {
   }
 }
 
+const payments = new ReceiptQueue();
+
 function processMoneyEvents(nextState: GameState): void {
   const events = nextState.recentMoneyEvents ?? [];
-  const fresh = events.filter(e=>e.seq>lastProcessedMoneySeq);
-  if(fresh.length && fxLayerEl){
-    const bill = document.createElement('div');
-    bill.className='receipt';
-    bill.role='status';
-    const lines = transactions(fresh);
-    bill.textContent=lines.slice(0,2).map(e=>receipt(nextState,e)).join('\n') + (lines.length>2?' · Más en Diario':'');
-    fxLayerEl.querySelector('.receipt')?.remove();
-    fxLayerEl.appendChild(bill);
-    setTimeout(()=>bill.remove(),3400);
-  }
+  payments.add(receipts(nextState).filter(item=>item.seq>lastProcessedMoneySeq));
   for (const ev of events) {
     if (ev.seq <= lastProcessedMoneySeq) continue;
     lastProcessedMoneySeq = ev.seq;
@@ -242,8 +242,8 @@ function processMoneyEvents(nextState: GameState): void {
     showFloatingMoney(ev);
     world3d?.spawnMoneyEvent(ev, nextState);
     if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta<0) world3d?.celebratePlayer(ev.playerId);
-    else if (ev.delta < 0) world3d?.setPlayerMood(ev.playerId, 'sad');
-    if(ev.kind==='festival' && nextState.config.map==='mexico' && ev.delta===75) showToast('¡Tres adquisiciones! +$75','good','coin');
+    else if (ev.kind!=='festival') world3d?.setPlayerMood(ev.playerId, ev.delta < 0 ? 'sad' : 'wave');
+
     if (ev.kind === 'start') {
       audio.playStartCelebration();
     } else if (ev.kind === 'buy' && ev.delta < 0) {
@@ -455,7 +455,9 @@ function mountGameShell(): void {
   });
   world3d.effectsColor(DICE[profile.dice].color);
   isAutoFollowing = true;
-  if (profile.settings.cameraMode === 'top') {
+  if (profile.settings.cameraMode === 'trail') {
+    world3d.setCameraMode('trail');
+  } else if (profile.settings.cameraMode === 'top') {
     world3d.setCameraMode('top');
   } else if (profile.settings.cameraMode === 'overview') {
     world3d.setCameraMode('overview');
@@ -487,6 +489,7 @@ function syncFollowButtonInPlace(): void {
 }
 
 function unmountGameShell(): void {
+  payments.clear();
   if (world3d) {
     world3d.dispose();
     world3d = null;
@@ -820,7 +823,7 @@ function renderModalHtml(): string {
     body = `
       ${lastCardBanner}
       <details class="ledger"><summary>Movimientos de dinero</summary>
-      ${transactions(state.recentMoneyEvents).reverse().map(e=>`<p>${esc(receipt(state!,e))}</p>`).join('') || 'Todavía no hay pagos.'}</details>
+      ${receipts(state).reverse().map(r=>`<p><b>${esc(r.title)} · $${r.amount}</b><br>${esc(r.concept)}<br>${esc(r.route)}<br>Saldo · ${esc(r.balances)}</p>`).join('') || 'Todavía no hay pagos.'}</details>
       <div class="log-list">
         ${state.log
           .slice(0, 40)
@@ -1334,6 +1337,7 @@ function renderHudAndModal(): void {
         <span aria-label="Progreso del bono">${[0,1,2].map(i=>i<(me?.stats.propertiesBought??0)%3?'◆':'◇').join('')}</span> +$75
       </div></div>`:''}
       ${state.config.mode==='sprint'? `<div class="hud-sub-ribbons"><div class="hud-event-chip">Hora pico · ${state.roundNumber>=5?'Rentas ×2':'Rentas ×2 desde R5'}</div></div>`:''}
+      <div class="payment-slot"></div>
     </header>
 
     <aside class="desktop-villagers-rail"  aria-label="Vecinos">
@@ -1443,14 +1447,11 @@ function renderHudAndModal(): void {
     });
     modalLayerEl.querySelector('.modal-body')?.scrollTo(0,previousScroll);
   }
-  const payment=fxLayerEl?.querySelector('.receipt');
-  const sheet=modalLayerEl.querySelector('.modal-body');
-  if(payment && sheet && ['tile','card','props'].includes(activeModal ?? '')){
-    const note=document.createElement('div');
-    note.className='harvest';
-    note.textContent=payment.textContent;
-    sheet.insertBefore(note,sheet.firstChild);
-  }
+  const receiptHost = hasModal
+    ? (['tile','card','props'].includes(activeModal ?? '') || state.phase==='finished'
+      ? modalLayerEl.querySelector<HTMLElement>('.modal-body') : null)
+    : hudLayerEl.querySelector<HTMLElement>('.payment-slot');
+  payments.attach(!moving && !handoff && receiptHost ? receiptHost : undefined);
 
   // Top HUD actions
   hudLayerEl.querySelector('#btn-hud-players')?.addEventListener('click', () => {
@@ -1477,8 +1478,9 @@ function renderHudAndModal(): void {
   });
 
   hudLayerEl.querySelector('#trail')?.addEventListener('click',()=>{
-    if(world3d?.onTrail) world3d.enableAutoFollow();
-    else world3d?.setCameraMode('trail');
+    profile.settings.cameraMode = world3d?.onTrail ? 'follow' : 'trail';
+    saveProfile(profile);
+    world3d?.setCameraMode(profile.settings.cameraMode);
     renderHudAndModal();
   });
   // Accessible camera toolbar actions

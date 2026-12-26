@@ -1,5 +1,5 @@
 import { DICE } from '../progression';
-import { GROUP_META, tilesFor } from '../../shared/board';
+import { GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
 import { ACHIEVEMENTS, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
 import type { GameState } from '../../shared/types';
@@ -91,7 +91,7 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
           ? `<div class="field-group">
               <div class="field-label">Entregas · sin mejoras</div>
               <div class="trade-chips">
-                ${myTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="offerTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
+                ${myTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="offerTiles" value="${tid}" /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
@@ -102,7 +102,7 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
           ? `<div class="field-group">
               <div class="field-label">Recibes de ${esc(partner.name)}</div>
               <div class="trade-chips">
-                ${partnerTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="reqTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
+                ${partnerTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="reqTiles" value="${tid}" /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
@@ -198,6 +198,7 @@ export function renderSettingsModalHtml(
   const s = profile.settings;
   return `
     <div class="settings-shell">
+      <strong class="setting-section">Sonido</strong>
       <div class="kv-row">
         <span class="setting-lbl">${pxIcon('soundOn', 18)} Música del pueblo</span>
         <input class="wood-range" type="range" aria-label="Volumen de música" id="rng-music" min="0" max="1" step="0.05" value="${audioSettings.musicVolume}" />
@@ -214,8 +215,9 @@ export function renderSettingsModalHtml(
       ${
         inGame
           ? `<div class="field-group">
-              <div class="field-label">Cámara del tablero 3D</div>
-              <div class="three-col-actions">
+              <div class="field-label">Cámara · Paseo sigue a tu ficha desde atrás</div>
+              <div class="two-col-actions">
+                <button type="button" class="btn ${s.cameraMode === 'trail' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="trail">${pxIcon('camera',16)} Paseo</button>
                 <button type="button" class="btn ${s.cameraMode === 'overview' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="overview">${pxIcon('cameraOverview', 16)} Completa</button>
                 <button type="button" class="btn ${s.cameraMode === 'follow' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="follow">${pxIcon('camera', 16)} Seguir</button>
                 <button type="button" class="btn ${s.cameraMode === 'top' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="top">${pxIcon('cameraTop', 16)} Cenital</button>

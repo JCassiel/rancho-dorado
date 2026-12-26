@@ -191,6 +191,7 @@ export function renderLobby(
   }
 
   const localModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
+  const choice = localModes.find(m=>m.id===opts.selectedMode) ?? localModes[0];
 
   root.innerHTML = `
     <div class="lobby-viewport">
@@ -305,7 +306,7 @@ export function renderLobby(
                 ${localModes.filter(m=>!opts.shared || m.id!=="solo_bots")
                   .map(
                     (m) => `
-                  <button type="button" class="mode-tile ${m.id === opts.selectedMode ? 'selected' : ''}" data-mode="${m.id}">
+                  <button type="button" class="mode-tile ${m.id === opts.selectedMode ? 'selected' : ''}" data-mode="${m.id}" aria-pressed="${m.id===opts.selectedMode}">
                     <span class="mt-head">
                       <span class="mt-ico">${pxIcon(getModeIconName(m.id), 20)}</span>
                       <span class="mt-name">${esc(m.name)}</span>
@@ -336,8 +337,13 @@ export function renderLobby(
               </div>
             </div>
 
+            <div class="mode-summary" aria-live="polite">
+              ${pxIcon(getModeIconName(choice.id),32)}
+              <div><strong>${esc(choice.name)} · $${choice.preset.startingMoney} por persona</strong>
+              <span>${choice.preset.maxRounds ? choice.preset.maxRounds+' rondas' : 'Sin límite de rondas'} · ${!opts.shared && choice.preset.auctionEnabled ? 'Con subastas' : 'Sin subastas'}</span></div>
+            </div>
             <button type="button" class="btn btn-primary btn-hero" id="btn-start-local">
-              ${pxIcon('wheat', 22)} <span>Entrar al Valle 3D</span>
+              ${pxIcon('wheat', 22)} <span>${opts.map==='mexico'?'Entrar al barrio 3D':'Entrar al Valle 3D'}</span>
             </button>
           `
               : `

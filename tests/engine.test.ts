@@ -1,3 +1,4 @@
+import { receipts } from "../src/client/ui/feedback";
 import { describe, expect, it } from 'vitest';
 import { JAIL_FINE, JAIL_TILE_ID, PASS_START_REWARD, STARTING_MONEY } from '../src/shared/board';
 import { evaluateAchievements, getDailyMissions, getLevelFromXp } from '../src/shared/achievements';
@@ -372,4 +373,35 @@ it('keeps all 32 characters of a player name in the public room state', () => {
   expect(name.length).toBe(32);
   const joined = addOrReconnectPlayer(createInitialState('NAMES'), {name, avatar:'fox'});
   expect(sanitizeStateForClient(joined.state).players[0].name).toBe(name);
+});
+
+describe('Recibos', () => {
+  it('separa la compra y el bono incluso después de otras operaciones', () => {
+    const {state,p1} = setupTwoPlayerGame({map:'mexico'});
+    state.players[0].stats.propertiesBought=2;
+    state.phase='awaiting_buy';
+    state.pendingTileId=9;
+    const bought=buyProperty(state,p1.playerId).state;
+    const pledged=mortgageProperty(bought,p1.playerId,9).state;
+    const [sale, bonus, mortgage] = receipts(pledged);
+    expect(sale).toMatchObject({title:'Compra',concept:'Taquería El Cometa al Pastor',amount:120,balances:'Mateo $1380'});
+    expect(bonus.balances).toBe('Mateo $1455');
+    expect(mortgage.route).toBe('Banco → Mateo');
+    expect(mortgage.balances).toBe('Mateo $'+pledged.players[0].money);
+  });
+
+  for(const mode of ['classic','coop'] as const) {
+    it('agrupa los dos asientos de renta y muestra cada saldo en '+mode,()=>{
+      const {state,p1,p2}=setupTwoPlayerGame({mode});
+      state.phase='resolving_debt';
+      state.pendingDebt={debtorId:p1.playerId,creditorId:p2.playerId,amount:51,reason:'Renta',kind:'rent',tileId:9};
+      const paid=resolveDebt(state,p1.playerId).state;
+      const bills=receipts(paid);
+      expect(bills).toHaveLength(1);
+      expect(bills[0].amount).toBe(51);
+      expect(bills[0].route).toContain('Mateo → Elena');
+      expect(bills[0].balances).toContain('Mateo $1449');
+      expect(bills[0].balances).toContain(mode==='coop'?'Elena $1526 · Fondo $25':'Elena $1551');
+    });
+  }
 });

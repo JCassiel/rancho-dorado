@@ -168,6 +168,12 @@ const FARMERS: AvatarDef[] = [
   },
 ];
 
+// High-contrast emblems shared by the printed board and the HTML panels.
+export const GROUP_MARK: Record<ColorGroup, string> = {
+  huertos:'♥', ribera:'◆', invernaderos:'✿', miel:'⬢',
+  mercado:'★', bosque:'▲', lago:'●', hacienda:'♛',
+};
+
 export const GROUP_META: Record<ColorGroup, { name: string; color: string; bg: string; tiles: number[] }> = {
   huertos: { name: 'Huerta Baja', color: '#8A5A32', bg: '#EAD9C7', tiles: [1, 3] },
   ribera: { name: 'Ribera y Muelle', color: '#3F9BB5', bg: '#D2EEF6', tiles: [6, 8, 9] },

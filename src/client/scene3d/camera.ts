@@ -13,7 +13,7 @@ export interface FollowFrameResult {
 }
 
 export const CAMERA_BOUNDS = {
-  panLimit: 15.5,
+  panLimit: 17.9,
   followTargetLimit: 14.5,
   minRadius: 10.5,
   maxRadius: 144,
@@ -126,7 +126,7 @@ export class OrbitCameraController {
       this.camera.fov = nextFov;
       this.camera.updateProjectionMatrix();
     }
-    this.preferredFollowRadius = portrait ? Math.max(17,9/this.camera.aspect) : 17.5;
+    this.preferredFollowRadius = portrait ? Math.max(16.4, 7.3/this.camera.aspect) : 17.3;
   }
 
   private setAutoFollowState(next: boolean): void {
@@ -152,7 +152,6 @@ export class OrbitCameraController {
    * Computes comfortable framing for overview, top, or follow mode.
    */
   public computeFramingForMode(mode: CameraMode, immediate = false): void {
-    this.azimuth=Math.atan2(Math.sin(this.azimuth),Math.cos(this.azimuth));
     this.mode = mode;
     const aspect = Math.max(this.camera.aspect || 1, 0.32);
     const portrait = aspect < 0.85;
@@ -165,7 +164,7 @@ export class OrbitCameraController {
     const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
     const tanHalfV = Math.tan(vFovRad / 2);
     const tanHalfH = tanHalfV * aspect;
-    const halfBoard = 15.8; // Full rectangular property card board including walnut frame
+    const halfBoard = 18.5; // Full rectangular property card board including walnut frame
 
     if (mode === 'trail') {
       this.setAutoFollowState(true);
@@ -219,9 +218,8 @@ export class OrbitCameraController {
     this.mode = 'follow';
     this.setAutoFollowState(true);
     this.syncDefaultFollowProfile();
-    this.azimuth = Math.atan2(Math.sin(this.azimuth),Math.cos(this.azimuth));
     this.targetAzimuth = 0;
-    this.targetPolar = this.isPortrait() ? 0.63 : 0.59;
+    this.targetPolar = this.isPortrait() ? 0.49 : 0.52;
     const frame = computeFollowFrame(this.followTarget, null, this.preferredFollowRadius);
     this.desiredTarget.set(frame.targetX, 0, frame.targetZ);
     this.targetRadius = frame.radius;
@@ -240,16 +238,17 @@ export class OrbitCameraController {
     // NEVER fight the player when auto-follow is paused or they are touching/dragging
     if (!this.autoFollow || this.isUserInteracting) return;
 
-    const wideCorner =
-      this.isPortrait() && !destinationPos && Math.abs(playerPos.x) > 12 && Math.abs(playerPos.z) > 12;
+    // Leave room for the landscape deeds when following either vertical edge.
+    const edge = this.isPortrait() && !destinationPos && Math.abs(playerPos.x) > 12;
+    const scale = edge ? (Math.abs(playerPos.z) > 12 ? 1.14 : 1.23) : 1;
     const frame = computeFollowFrame(
       playerPos,
       destinationPos,
-      this.preferredFollowRadius * (wideCorner ? 1.12 : 1),
+      this.preferredFollowRadius * scale,
     );
-    const portraitSouthOffset = this.isPortrait() ? 1.55 : 0.75;
+    const portraitSouthOffset = this.isPortrait() ? 1.38 : 1.24;
     this.desiredTarget.set(
-      frame.targetX,
+      edge ? playerPos.x : frame.targetX,
       0,
       THREE.MathUtils.clamp(frame.targetZ + portraitSouthOffset, -CAMERA_BOUNDS.panLimit, CAMERA_BOUNDS.panLimit),
     );
@@ -519,7 +518,12 @@ export class OrbitCameraController {
     };
   }
 
+  // Two low-pass stages give starts and stops a gentle ramp, even on slow devices.
+  private aim = new THREE.Vector3();
+  private orbit = new THREE.Vector3();
   private applyImmediate(): void {
+    this.aim.copy(this.desiredTarget);
+    this.orbit.set(this.targetAzimuth,this.targetPolar,this.targetRadius);
     this.azimuth = this.targetAzimuth;
     this.polar = this.targetPolar;
     this.radius = this.targetRadius;
@@ -528,17 +532,24 @@ export class OrbitCameraController {
   }
 
   private idleTime=0;
-  public update(dt: number): void {
+  public update(dt: number, reduced = false): void {
     if (this.mode === 'follow' && !this.autoFollow && !this.isUserInteracting) {
       this.idleTime += dt;
       if (this.idleTime > 4) this.enableFollow();
     } else this.idleTime = 0;
 
-    const k = 1 - Math.exp(-dt * 7.5);
-    this.azimuth += (this.targetAzimuth - this.azimuth) * k;
-    this.polar += (this.targetPolar - this.polar) * k;
-    this.radius += (this.targetRadius - this.radius) * k;
-    this.currentTarget.lerp(this.desiredTarget, k);
+    if (reduced) return this.applyImmediate();
+    const k = 1 - Math.exp(-dt * (this.isUserInteracting ? 32 : 13));
+    const follow = 1 - Math.exp(-dt * (this.mode==='trail' ? 26 : 17));
+    const angle = this.targetAzimuth - this.orbit.x;
+    this.orbit.x += Math.atan2(Math.sin(angle),Math.cos(angle))*k;
+    this.orbit.y += (this.targetPolar-this.orbit.y)*k;
+    this.orbit.z += (this.targetRadius-this.orbit.z)*k;
+    this.azimuth += (this.orbit.x-this.azimuth)*k;
+    this.polar += (this.orbit.y-this.polar)*k;
+    this.radius += (this.orbit.z-this.radius)*k;
+    this.aim.lerp(this.desiredTarget,follow);
+    this.currentTarget.lerp(this.aim,follow);
     this.syncCamera();
   }
 

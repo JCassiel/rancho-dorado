@@ -120,7 +120,7 @@ describe('Projection of the contact plane', () => {
         const corner = tile.id % 10 === 0,
           side = getTileOrientation(tile.id).startsWith('horizontal');
         const mesh = new Mesh(
-          new BoxGeometry(corner || side ? 4.52 : 2.36, corner ? 0.4 : 0.34, side ? 2.36 : 4.52),
+          new BoxGeometry(corner || side ? BOARD_LAYOUT.cardDepth : BOARD_LAYOUT.cardWidth, corner ? 0.4 : 0.34, side ? BOARD_LAYOUT.cardWidth : BOARD_LAYOUT.cardDepth),
         );
         const center = getTileWorldPos(tile.id);
         mesh.position.copy(center).setY(corner ? 0.02 : -0.01);

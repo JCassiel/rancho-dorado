@@ -18,6 +18,7 @@ export class CharacterRig {
   private mood: CharacterMood = 'idle';
   private moodTimer = 0;
   private seed: number;
+  heading = -.23;
   active = false;
   waiting = false;
   private eyes: THREE.Mesh[];
@@ -161,6 +162,18 @@ export class CharacterRig {
     }
     gear.box(ink, 0, 0.337, 0.104, 0.292, 0.055, 0.09);
     gear.box(gold, 0, 0.337, 0.164, 0.071, 0.06, 0.04);
+    // Rolled picnic blanket and stitched satchel face the trail camera.
+    gear.box('#824532',0,.466,-.148,.31,.29,.13);
+    gear.box('#b86b3c',0,.531,-.22,.325,.12,.043);
+    gear.box(gold,0,.488,-.25,.058,.067,.018);
+    gear.add(new THREE.CylinderGeometry(.063,.063,.375,10).rotateZ(Math.PI/2),colorHex,0,.64,-.175);
+    for (const k of [-1,1]) {
+      gear.add(new THREE.CylinderGeometry(.067,.067,.031,10).rotateZ(Math.PI/2),white,k*.113,.64,-.175);
+      gear.box('#603729',k*.102,.405,-.217,.025,.132,.018);
+      hat.box(ink,k*.071,.843,.183,.054,.012,.016,k*.13);
+      gear.ball(gold,k*.085,.533,.15,.019);
+    }
+    gear.box(colorHex,0,.605,.175,.1,.08,.032,.74);
     const glasses = () => {
       for (const k of [-1, 1])
         hat.add(new THREE.TorusGeometry(0.057, 0.009, 5, 12), ink, k * 0.069, 0.795, 0.217);
@@ -351,6 +364,8 @@ export class CharacterRig {
   }
 
   public update(dt: number, elapsed: number, reducedMotion: boolean): void {
+    const turn = this.heading-this.group.rotation.y;
+    this.group.rotation.y += Math.atan2(Math.sin(turn),Math.cos(turn)) * (reducedMotion ? 1 : 1-Math.exp(-dt*18));
     if (this.moodTimer > 0) {
       this.moodTimer -= dt;
       if (this.moodTimer <= 0) {
@@ -383,28 +398,34 @@ export class CharacterRig {
       this.bodyPivot.rotation.y = 0.24 * Math.sin(t * 2);
     } else if (this.mood === 'idle') {
       this.bodyPivot.position.y = Math.sin(t * 2.4) * 0.03;
-      this.bodyPivot.rotation.set(0, 0, 0);
+      this.bodyPivot.rotation.y = this.active ? .11*Math.sin(t*1.7) : .22*Math.sin(t*.87);
       this.leftArm.rotation.x = this.rightArm.rotation.x = 0;
       this.leftLeg.rotation.x = 0;
       this.rightLeg.rotation.x = 0;
       this.leftArm.rotation.z = 0.3 + Math.sin(t * 2.0) * 0.06;
       this.rightArm.rotation.z = -0.3 - Math.sin(t * 2.0) * 0.06;
     } else if (this.mood === 'walk') {
-      this.stride += dt * 17;
+      this.stride += dt * 16.5;
+      this.bodyPivot.rotation.x=.1;
+      this.bodyPivot.rotation.y=.14*Math.cos(this.stride);
       this.leftLeg.rotation.x = Math.sin(this.stride) * 0.65;
       this.rightLeg.rotation.x = -Math.sin(this.stride) * 0.65;
       this.leftArm.rotation.x = -Math.sin(this.stride) * 0.55;
       this.rightArm.rotation.x = Math.sin(this.stride) * 0.55;
       this.bodyPivot.rotation.z = Math.sin(this.stride) * 0.08;
     } else if (this.mood === 'celebrate') {
-      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 9)) * 0.42;
-      this.bodyPivot.rotation.y = Math.sin(elapsed * 9) * 0.46;
-      this.leftArm.rotation.z = 2.4;
-      this.rightArm.rotation.z = -2.4;
+      const u = 1 - this.moodTimer/1.32;
+      const lift = Math.sin(Math.PI*u);
+      this.bodyPivot.position.y = Math.abs(Math.sin(u*Math.PI*3))*.36*lift;
+      this.bodyPivot.rotation.y = Math.sin(u*12)*.64*lift;
+      this.leftArm.rotation.z = .3+2.25*lift;
+      this.rightArm.rotation.z = -.3-2.25*lift;
     } else if (this.mood === 'sad') {
-      this.bodyPivot.position.y = -0.04;
-      this.bodyPivot.rotation.x = 0.22;
-      this.bodyPivot.rotation.z = Math.sin(elapsed * 3.5) * 0.06;
+      const bow = Math.sin(Math.PI*this.moodTimer/1.32);
+      this.bodyPivot.position.y = -.075*bow;
+      this.bodyPivot.rotation.x = .36*bow;
+      this.rightArm.rotation.x = -1.34*bow;
+      this.leftArm.rotation.z = .3+.42*bow;
     } else if (this.mood === 'wave') {
       this.bodyPivot.position.y = Math.sin(t * 3) * 0.03;
       this.rightArm.rotation.z = -2.1 + Math.sin(elapsed * 10) * 0.4;

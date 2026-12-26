@@ -172,8 +172,171 @@ function landmark(id: number) {
       ball(id === 39 ? red : dark, 0, 1.56, 0.25, 0.12);
     }
   }
+  // Detail the roofs and foreground of the valley lots.
+  if ([3,9,11,14,16,18,19,23,37,39].includes(id)) {
+    const ridge = id>=37 ? 1.32 : 1.01;
+    for (const k of pair) {
+      for(let i=-2;i<=2;i++)
+        box(id===23?white:'#5f3337', k*.365,ridge+.062,i*.21,.87,.025,.024,-k*.54);
+      box(wood,k*.39,.37,.52,.35,.09,.14);
+      for(let i=-1;i<=1;i++) ball(i===0?white:'#ff8070',k*.39+i*.11,.46,.55,.062);
+    }
+  }
+  if(id===3) {
+    for(const k of pair) art.add(new T.CylinderGeometry(.17,.17,.33,9),honey,k*.67,.29,.54);
+  } else if(id===9) {
+    box(water,0,.12,.65,1.59,.035,.3);
+    for(let i=-2;i<=2;i++) box(wood,i*.13,.17,.64,.11,.05,.34);
+  } else if(id===18) {
+    art.add(new T.CylinderGeometry(.23,.23,1.08,9),'#bfcac7',.69,.64,-.22);
+    art.add(new T.ConeGeometry(.28,.3,9),red,.69,1.32,-.22);
+  } else if(id===34) {
+    for(const k of pair) art.add(new T.OctahedronGeometry(.22).scale(.7,2,1),'#af8eee',k*.59,.58,.43,k*.25);
+  } else if(id===37) {
+    box(dark,0,2.33,0,.05,.57,.05);
+    box(red,.2,2.5,0,.37,.21,.05);
+  } else if(id===39) {
+    for(const k of pair) tree(k*.75,.37,.77);
+  }
+  if(wet) {
+    for(let i=-2;i<=2;i++) box(white,i*.31,.131,.53-.09*(i%2),.21,.026,.035);
+  } else {
+    for(let i=-2;i<=2;i++) box('#ffe6ac',i*.18,.129,.56,.16,.04,.16,0,.13*i);
+  }
   for (const k of pair) ball(wet ? white : leaf, 0.75 * k, 0.17, 0.46, 0.14);
   return art.bake();
+}
+
+// Oversized rooftop objects double as wayfinding signs in the bird's-eye view.
+// Bake them with the shop: no per-frame material switches or extra draw calls.
+function roofSign(art: Diorama, id: number) {
+  const box = art.box.bind(art), ball = art.ball.bind(art);
+  const porcelain = '#fff9ec', mint = '#4ccba1', plum = '#533965';
+  const drum = (x:number, y:number, radius:number, height:number, color:string) =>
+    art.add(new T.CylinderGeometry(radius, radius, height, 12), color, x, y, -.14);
+  const ring = (x:number, y:number, radius:number, color:string) =>
+    art.add(new T.TorusGeometry(radius, .055, 6, 16).rotateX(-.95), color, x, y, -.12);
+  const pair = [-1,1];
+  switch(id) {
+    case 1: // Basket of groceries
+      box(wood,0,1.3,-.18,1.07,.24,.48);
+      for (let i=-2;i<=2;i++) ball([red,leaf,honey,red,mint][i+2],i*.19,1.49,-.14,.15);
+      break;
+    case 3:
+      for(let i=0;i<5;i++) drum(0,1.22+i*.08,.49,.078,i%2?honey:white);
+      for(let i=-1;i<=1;i++) ball(wood,i*.24,1.62,i*.12-.14,.044);
+      break;
+    case 6:
+      for(const k of pair) {
+        box(k<0?red:teal,k*.32,1.26,-.18,.62,.11,.72,k*.17);
+        for(let i=-1;i<=1;i++) box(white,k*.32,1.34,-.17+i*.16,.43,.035,.05,k*.17);
+      }
+      break;
+    case 8:
+      ball('#f77ab1',0,1.5,-.2,.36);
+      for(const k of pair) art.add(new T.ConeGeometry(.28,.44,6),mint,k*.5,1.5,-.2,k*1.57);
+      break;
+    case 9: // Open taco and chopped coriander
+      for(const k of pair) art.add(new T.CylinderGeometry(.48,.48,.09,16).rotateX(k*.98),honey,0,1.45,-.15+k*.2);
+      for(let i=-2;i<=2;i++) ball(i%2?leaf:red,i*.18,1.67,-.15,.13);
+      break;
+    case 11:
+      for (const a of [0,Math.PI/2]) box(mint,0,1.56,-.22,.24,.85,.3,a);
+      break;
+    case 13:
+      for(const k of pair) {
+        drum(k*.29,1.41,.24,.48,k<0?porcelain:mint);
+        drum(k*.29,1.7,.19,.1,plum);
+      }
+      break;
+    case 14:
+      art.add(new T.SphereGeometry(.45,12,8).scale(1.55,.65,.85), '#ce712c',0,1.36,-.19);
+      for(let i=-1;i<=1;i++) box(white,i*.29,1.63,-.19,.085,.04,.43,0,.3);
+      break;
+    case 16:
+      box(wood,0,1.31,0,1.36,.15,.16,.17);
+      box('#49586e',.5,1.39,0,.32,.26,.8,.17);
+      break;
+    case 18:
+      for(const k of pair) {
+        ring(-.44,1.34+k*.13,.16,red);
+        box('#deeee7',.23,1.37,-.14,.97,.12,.1,-k*.32);
+      }
+      ball(honey,0,1.4,-.11,.09);
+      break;
+    case 19:
+      drum(0,1.34,.44,.37,'#b64d28');
+      drum(0,1.55,.47,.09,teal);
+      ball(wood,0,1.66,-.14,.13);
+      for(const k of pair) box(wood,k*.5,1.45,-.14,.28,.1,.16);
+      break;
+    case 21:
+      ball('#ff9335',0,1.52,-.2,.39);
+      box(leaf,.2,1.88,-.2,.43,.09,.23,.34);
+      break;
+    case 23:
+      art.add(new T.ConeGeometry(.24,.48,8).rotateZ(Math.PI),honey,0,1.39,-.13);
+      for(const k of pair) ball(k<0?mint:'#ff93b2',k*.18,1.68,-.13,.23);
+      ball(white,0,1.95,-.13,.2);
+      break;
+    case 24:
+      for(let i=-3;i<=3;i++) box(i%2?white:red,i*.22,1.63,-.15,.22,.12,.84);
+      for(const k of pair) box(wood,k*.66,1.4,-.15,.08,.5,.08);
+      break;
+    case 26:
+      ring(0,1.49,.37,plum);
+      drum(0,1.42,.23,.2,'#a3acbd');
+      break;
+    case 27:
+      for(const k of pair) {
+        ring(k*.4,1.47,.28,dark);
+        box(red,k*.18,1.49,-.13,.54,.08,.09,k*.61);
+      }
+      break;
+    case 29:
+      box(teal,0,1.39,-.38,1.26,.48,.22);
+      for(const k of pair) {
+        box(mint,k*.3,1.26,-.02,.57,.21,.48);
+        box(teal,k*.64,1.37,-.12,.15,.32,.56);
+      }
+      break;
+    case 31:
+      ring(.38,1.44,.19,porcelain);
+      drum(0,1.4,.36,.43,porcelain);
+      drum(0,1.62,.3,.03,dark);
+      break;
+    case 32:
+      for(let i=0;i<8;i++) ball('#ff789d',.29*Math.cos(i*.785),1.42,-.15+.29*Math.sin(i*.785),.16);
+      ball(honey,0,1.5,-.15,.2);
+      break;
+    case 34:
+      box(wood,-.22,1.51,-.18,.52,.66,.44);
+      box(wood,.13,1.32,-.18,1.02,.31,.45);
+      box(dark,.13,1.21,-.18,1.1,.09,.49);
+      break;
+    case 37:
+      drum(0,1.31,.48,.23,plum);
+      for(let i=0;i<5;i++) ball(white,.31*Math.cos(i*1.257),1.43,-.14+.31*Math.sin(i*1.257),.094);
+      break;
+    case 39:
+      for(const k of pair) {
+        ball(k<0?'#ad4830':teal,k*.32,1.44,-.14,.29);
+        drum(k*.32,1.71,.18,.14,honey);
+        drum(k*.32,1.79,.12,.02,dark);
+      }
+      break;
+    case 12:
+      drum(0,1.45,.47,.56,water);
+      drum(0,1.75,.5,.06,teal);
+      break;
+    case 28:
+      for(const k of pair) box(honey,k*.08,1.57+k*.16,-.2,.19,.57,.18,-.55);
+      break;
+    default: // Route stops
+      box(teal,0,1.38,-.17,1.43,.36,.52);
+      for(let i=-2;i<=2;i++) box(white,i*.24,1.42,.1,.17,.17,.04);
+      for(const k of pair) ball(dark,k*.42,1.24,.1,.13);
+  }
 }
 
 function storefront(id: number, label: string) {
@@ -220,6 +383,14 @@ function storefront(id: number, label: string) {
     ball(leaf, -0.82, 0.64, 0.44, 0.22);
     ball('#9bd244', -0.86, 0.79, 0.42, 0.15);
   }
+  roofSign(art,id);
+  // Glazed cornice, brass fittings and a pair of planters at the entrance.
+  for(const k of [-1,1]){
+    box(white,k*.78,.64,.3,.08,.89,.09);
+    box(wood,k*.69,.23,.58,.25,.21,.24);
+    ball(leaf,k*.69,.39,.58,.14);
+    ball(k<0?honey:'#fa8293',k*.69,.5,.58,.082);
+  }
   const building = art.bake();
   const canvas = document.createElement('canvas');
   canvas.width = 384;
@@ -237,7 +408,7 @@ function storefront(id: number, label: string) {
   map.colorSpace = T.SRGBColorSpace;
   const sign = new T.Mesh(new T.PlaneGeometry(1.74, 0.44), new T.MeshBasicMaterial({ map }));
   sign.rotation.x = -0.78;
-  sign.position.set(0, 1.28, 0.31);
+  sign.position.set(0, 1.21, 0.53);
   sign.userData.tileId = id;
   building.add(sign);
   return building;
@@ -251,7 +422,7 @@ export class PropertyVisualizer {
   private pop = 0;
   constructor(id: number, label?: string) {
     this.house = label ? storefront(id, label) : landmark(id);
-    this.house.rotation.y = label ? -0.09 : -0.28;
+    this.house.rotation.y = label ? -0.045 : -0.12;
     this.house.userData.tileId = id;
     this.group.add(this.house);
     if (!label) {
@@ -284,7 +455,7 @@ export class PropertyVisualizer {
   update(dt: number, reduced: boolean) {
     if (!this.pop) return;
     this.pop = reduced ? 0 : Math.max(0, this.pop - dt);
-    this.group.scale.y = 1 + Math.sin(this.pop * 11) * this.pop;
+    this.group.scale.y = 1.08 + Math.sin(this.pop * 11) * this.pop * .46;
   }
   dispose() {
     for (const sign of this.house.children) if (sign instanceof T.Mesh) sign.material.map?.dispose();

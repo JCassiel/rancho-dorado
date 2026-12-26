@@ -1,7 +1,7 @@
 import { postcard } from './postcard';
 import {
   AVATARS,
-  GROUP_META,
+  GROUP_META, GROUP_MARK,
   JAIL_FINE,
   tilesFor,
   stagesFor,
@@ -16,6 +16,11 @@ import {
 } from '../../shared/engine';
 import type { GameState, LastCardDrawn } from '../../shared/types';
 import { getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
+
+function groupSeal(tile: ReturnType<typeof tilesFor>[number]) {
+  if (!tile.group) return '';
+  return `<span class="group-seal" style="--band:${GROUP_META[tile.group].color}" title="${esc(tile.zone)}">${GROUP_MARK[tile.group]}</span>`;
+}
 
 function esc(str: string): string {
   return str
@@ -167,7 +172,7 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
       <div class="action-parchment accent-meadow" style="border-top:8px solid ${groupColor}">
         <div class="ap-header">
           <span class="ap-title">
-            <span class="tile-dot" style="background:${groupColor};"></span>
+            ${groupSeal(tile)}
             ${pxIcon(getTileIconName(tile.id, tile.type,state.config.map), 22)}
             <span>${esc(tile.name)}</span>
           </span>
@@ -373,7 +378,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
         <div class="ti-zone">Zona: ${esc(tile.zone)}</div>
         ${
           groupMeta
-            ? `<div class="ti-group-pill" style="background:${groupMeta.color};">Grupo ${esc(state.config.map==='mexico' ? tile.zone : groupMeta.name)}</div>`
+            ? `<div class="ti-group-pill" style="background:${groupMeta.color};">${groupSeal(tile)} Grupo ${esc(state.config.map==='mexico' ? tile.zone : groupMeta.name)}</div>`
             : ''
         }
       </div>
@@ -446,7 +451,7 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
             <div class="prop-card" style="border-left:10px solid ${groupColor}">
               <div class="prop-card-head">
                 <span class="prop-card-name">
-                  <span class="tile-dot" style="background:${groupColor};"></span>
+                  ${groupSeal(tile)}
                   ${pxIcon(getTileIconName(tile.id, tile.type,state.config.map), 20)}
                   <strong>${esc(tile.name)}</strong>
                 </span>

@@ -35,11 +35,11 @@ interface MoveAnimTask {
 }
 
 export const BOARD_LAYOUT = {
-  step: 2.44,
-  cardWidth: 2.36,
-  cardDepth: 4.52,
-  cornerSize: 4.52,
-  cornerPos: 13.28, // 5 * 2.44 = 12.20 center-to-outer edge? Wait: (9*2.44)/2 + 2.30 = 10.98 + 2.30 = 13.28
+  step: 2.4,
+  cardWidth: 2.32,
+  cardDepth: 7.12,
+  cornerSize: 7.12,
+  cornerPos: 14.4, // 4.5 pitches plus half a corner, including its gutter.
 } as const;
 
 export function getTileOrientation(tileId: number): TileCardOrientation {
@@ -179,7 +179,7 @@ export class RanchoWorld3D {
 
     // Clean walnut wooden board frame (no distracting giant meadow islands or corner cones)
     const outerFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(32.2, 0.85, 32.2),
+      new THREE.BoxGeometry(37, 0.85, 37),
       new THREE.MeshStandardMaterial({ color: '#5C351B', roughness: 0.88 }),
     );
     outerFrame.position.y = -0.58;
@@ -187,7 +187,7 @@ export class RanchoWorld3D {
     this.scene.add(outerFrame);
 
     const skirt = new THREE.Mesh(
-      new THREE.BoxGeometry(31.4, 0.72, 31.4),
+      new THREE.BoxGeometry(36.3, 0.72, 36.3),
       new THREE.MeshStandardMaterial({ color: '#7E4C2A', roughness: 0.85 }),
     );
     skirt.position.y = -0.46;
@@ -230,6 +230,7 @@ export class RanchoWorld3D {
     this.buildBoardTiles();
 
     this.village = new VillageCenter(this.maxAnisotropy, this.opts.map === 'mexico');
+    this.village.group.scale.set(.974, 1, .974);
     this.scene.add(this.village.group);
 
     this.effects = new DiceAndEffects();
@@ -290,8 +291,9 @@ export class RanchoWorld3D {
 
       if (tile.price != null) {
         const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.shortName : undefined);
-        pv.group.position.set(isHoriz ? -1.14 : 0, 0.17, isHoriz ? 0.23 : -0.83);
-        if (isHoriz) pv.group.scale.setScalar(tile.id >= 37 ? 0.72 : 0.84);
+        // Keep the centre lane free even while walking through unoccupied lots.
+        pv.group.position.set(isHoriz ? -2.12 : 0, .17, isHoriz ? .24 : -1.95);
+        pv.group.scale.set(isHoriz ? 1.26 : 1.03, 1.08, isHoriz ? 1.08 : 1.48);
         mesh.add(pv.group);
         this.propertyVisuals.set(tile.id, pv);
       }
@@ -372,10 +374,7 @@ export class RanchoWorld3D {
       const building = this.propertyVisuals.get(tile.id);
       if (building) {
         building.updateState(level, mortgaged);
-        const side = orientation !== 'vertical';
-        building.group.position.set(side ? -1.43 : 0, 0.17, side ? 0.1 : -1.42);
-        building.group.visible = !occupied;
-        building.group.scale.setScalar(side ? 0.91 : 1.04);
+
       }
     }
   }
@@ -489,7 +488,7 @@ export class RanchoWorld3D {
       rig.group.position.copy(getPawnAnchorPos(p.position, idx, occupants.length));
       rig.active = p.id === state.turnOrder[state.currentTurnIndex];
       rig.waiting = p.inJail;
-      rig.group.rotation.y = -0.23;
+      if(!this.onTrail) rig.heading = -.23;
       this.playerPositions.set(p.id, p.position);
     }
 
@@ -590,7 +589,7 @@ export class RanchoWorld3D {
 
   public setPlayerMood(playerId: string, mood: CharacterMood): void {
     const rig = this.playerRigs.get(playerId);
-    rig?.setMood(mood, 2.0);
+    rig?.setMood(mood, 1.32);
   }
 
   public setSelectedTile(tileId: number | null): void {
@@ -613,9 +612,9 @@ export class RanchoWorld3D {
     this.trailSubject=rig;
     if (!this.activeMove) {
       const index = this.playerPositions.get(id) ?? 0;
-      rig.group.rotation.y = (Math.floor(index/10)-1) * Math.PI/2;
+      rig.heading = (Math.floor(index/10)-1) * Math.PI/2;
     }
-    this.cameraCtrl.trail(rig.group.position, rig.group.rotation.y, this.reducedMotion);
+    this.cameraCtrl.trail(rig.group.position, rig.heading, this.reducedMotion);
   }
 
   public setCameraMode(mode: CameraMode): void {
@@ -662,7 +661,7 @@ export class RanchoWorld3D {
   }
 
   public focusTile(tileId: number): void {
-    this.cameraCtrl.focusOn(getTileWorldPos(tileId), 19);
+    this.cameraCtrl.focusOn(getTileWorldPos(tileId), 17.3);
   }
 
   private pixelRatio(quality: QualityLevel) {
@@ -740,14 +739,18 @@ export class RanchoWorld3D {
     const duration = this.reducedMotion ? m.stepDuration : Math.max(m.stepDuration, distance / 17);
     const u = Math.min(m.stepT / duration, 1);
 
-    rig.group.position.lerpVectors(fromPos, toPos, u);
+    // Ease only at departure and final landing, never stop between steps.
+    let travel = u;
+    if (m.stepIndex===0) travel -= .55*u*(1-u)**2;
+    if (m.stepIndex===m.path.length-1) travel += .55*(1-u)*u*u;
+    rig.group.position.lerpVectors(fromPos, toPos, travel);
     rig.group.scale.setScalar(1.42);
-    if (!this.reducedMotion) rig.group.position.y += Math.sin(u * Math.PI) * 0.72;
+    if (!this.reducedMotion) rig.group.position.y += Math.sin(u * Math.PI) ** 2 * 0.48;
 
     const dx = toPos.x - fromPos.x;
     const dz = toPos.z - fromPos.z;
     if (Math.abs(dx) + Math.abs(dz) > 0.01) {
-      rig.group.rotation.y = Math.atan2(dx, dz);
+      rig.heading = Math.atan2(dx, dz);
     }
 
     // Smoothly frame both active pawn and its destination card
@@ -765,7 +768,7 @@ export class RanchoWorld3D {
         this.effects.spawnStartCelebration(getTileWorldPos(0), 24);
       }
       m.stepIndex += 1;
-      m.stepT = 0;
+      m.stepT = Math.min(.04, m.stepT-duration);
       if (m.stepIndex >= m.path.length) {
         rig.setMood('idle');
         const cb = m.onDone;
@@ -806,11 +809,10 @@ export class RanchoWorld3D {
     this.elapsed += dt;
 
     const steps = Math.max(1, Math.ceil(dt / 0.04));
-    const stepIndex = this.activeMove?.stepIndex;
     for (let i = 0; i < steps; i++) {
-      if (this.activeMove?.stepIndex === stepIndex) this.updateMoveAnimation(dt / steps);
+      this.updateMoveAnimation(dt / steps);
       if(this.onTrail) this.followTrail();
-      this.cameraCtrl.update(dt / steps);
+      this.cameraCtrl.update(dt / steps, this.reducedMotion);
     }
     this.village.update(dt, this.elapsed, this.reducedMotion);
     this.effects.update(dt, this.elapsed, this.reducedMotion);
@@ -837,7 +839,7 @@ export class RanchoWorld3D {
       this.renderer?.render(this.scene,this.cameraCtrl.camera);
       for(const rig of hidden) rig.group.visible=true;
     } else {
-      if(subject && !this.activeMove) subject.group.rotation.y=-.23;
+      if(subject && !this.activeMove) subject.heading=-.23;
       this.trailSubject=undefined;
       this.renderer?.render(this.scene, this.cameraCtrl.camera);
     }

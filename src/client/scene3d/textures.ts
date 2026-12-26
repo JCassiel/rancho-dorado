@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GROUP_META } from '../../shared/board';
+import { GROUP_META, GROUP_MARK } from '../../shared/board';
 import type { Tile } from '../../shared/types';
 import { getTileIconName, pxIcon } from '../ui/pixelArt';
 
@@ -82,7 +82,7 @@ export function getContrastTextColor(hex: string): string {
   const b = parseInt(full.slice(4, 6), 16) / 255;
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
   const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  return lum > 0.42 ? '#2B1508' : '#FFFDF7';
+  return lum > 0.21 ? '#2B1508' : '#FFFDF7';
 }
 
 
@@ -316,7 +316,12 @@ function drawOwnerPill(
 
   const textColor = getContrastTextColor(visual.ownerColor);
   const symbol = visual.ownerSymbol ?? '●';
-  const shortOwner = visual.ownerName;
+  const owner = symbol + ' ' + visual.ownerName;
+  const drawName = (top: number, height: number) => {
+    const size = owner.length > 11 ? Math.min(fontPx, Math.floor(height * .44)) : fontPx;
+    drawWrappedText(ctx, owner, x + w/2, top + height/2 + 1, w - 24,
+      size * 1.05, owner.length > 11 ? 2 : 1, size, Math.min(22, size), '700', undefined, textColor);
+  };
 
   if (visual.mortgaged) {
     // Mortgaged ribbon above owner name
@@ -330,15 +335,9 @@ function drawOwnerPill(
     ctx.font = `900 ${Math.round(fontPx * 0.62)}px Nunito, system-ui, sans-serif`;
     ctx.fillText('HIPOTECA', x + w / 2, y + 6 + tagH / 2 + 1, w - 26);
 
-    ctx.fillStyle = textColor;
-    ctx.font = `700 ${Math.round(fontPx * 0.78)}px Fredoka, Nunito, system-ui, sans-serif`;
-    ctx.fillText(`${symbol} ${shortOwner}`, x + w / 2, y + tagH + (h - tagH) / 2 + 2, w - 24);
+    drawName(y + tagH + 6, h - tagH - 6);
   } else {
-    ctx.fillStyle = textColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 ${fontPx}px Fredoka, Nunito, system-ui, sans-serif`;
-    ctx.fillText(`${symbol} ${shortOwner}`, x + w / 2, y + h / 2 + 2, w - 24);
+    drawName(y, h);
   }
 }
 
@@ -663,30 +662,61 @@ export function createTileTexture(
 ): THREE.CanvasTexture {
   if (tile.price != null) {
     const side = visual.orientation !== 'vertical';
-    const w = side ? 736 : 384,
-      h = side ? 384 : 736;
+    // The long edge has three zones: diorama, walking lane and deed.
+    const w = side ? 1080 : 360, h = side ? 360 : 1080;
     const [canvas, ctx] = makeCanvas(w, h);
-    const accent = getTileHeaderAccent(tile);
-    ctx.fillStyle = '#fff2d1';
+    const { color } = getTileHeaderAccent(tile);
+    const mark = tile.group ? GROUP_MARK[tile.group] : tile.type === 'station' ? '↔' : '⚡';
+    const paper = ctx.createLinearGradient(0, 0, side ? w : 0, side ? 0 : h);
+    paper.addColorStop(0, tile.group ? GROUP_META[tile.group].bg : '#ecd6a2');
+    paper.addColorStop(.58, '#fff7dc');
+    paper.addColorStop(1, '#ffedc8');
+    ctx.fillStyle = paper;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = accent.color;
-    ctx.fillRect(0, 0, w, side ? 38 : 56);
-    if (visual.colorblind && tile.group)
-      drawColorblindStripes(ctx, 0, 0, w, 38, Object.keys(GROUP_META).indexOf(tile.group));
-    ctx.strokeStyle = '#62371c';
-    ctx.lineWidth = 12;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
-    const x = side ? (visual.occupied?465:355) : 28,
-      width = w - 28 - x;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#422318';
-    ctx.font = '700 58px Fredoka, sans-serif';
-    ctx.fillText(tile.shortName, x + width / 2, side ? 96 : (visual.occupied?478:404), width);
-    const priceLabel = '$' + tile.price + (visual.ownerName && tile.group ? ' · N' + visual.level : '');
-    drawPricePill(ctx, x, side ? 143 : (visual.occupied?522:459), width, 86, priceLabel, '#53301d', '#ce8830', '#ffe592', 54);
-    drawOwnerPill(ctx, x, side ? 248 : (visual.occupied?615:572), width, side ? 103 : (visual.occupied?92:121), visual, 50);
 
+    // Stitched binding and a soft contact shadow also work without WebGL shadows.
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, w, 64);
+    ctx.strokeStyle = '#fff9de';
+    ctx.setLineDash([12, 9]);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 49);
+    ctx.lineTo(w, 49);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (visual.colorblind && tile.group)
+      drawColorblindStripes(ctx, 0, 0, w, 44, Object.keys(GROUP_META).indexOf(tile.group));
+    ctx.fillStyle = '#68412033';
+    ctx.beginPath();
+    ctx.ellipse(side ? 212 : 175, side ? 213 : 273, side ? 194 : 166, side ? 128 : 183, 0, 0, 2*Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = '#643a24';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, w-10, h-10);
+
+    const x = side ? (visual.occupied ? 670 : 498) : 28;
+    const width = w - 28 - x;
+    const titleY = side ? 129 : 715;
+    const priceY = side ? 197 : 826;
+    const priceH = side ? 65 : 90;
+    const emblem = side ? 65 : 90;
+    drawWrappedText(ctx, tile.name, x + width/2, titleY, width, side ? 41 : 59,
+      3, side ? 42 : 58, 28, '700');
+    ctx.fillStyle = color;
+    roundRect(ctx, x, priceY, width, priceH, 16);
+    ctx.fill();
+    ctx.fillStyle = '#fffbed';
+    roundRect(ctx, x+6, priceY+6, emblem-12, emblem-12, 11);
+    ctx.fill();
+    ctx.fillStyle = '#321e15';
+    ctx.font = 'bold ' + Math.round(emblem*.61) + 'px sans-serif';
+    ctx.fillText(mark, x + emblem/2, priceY + priceH/2 + 2);
+    const label = '$' + tile.price + (visual.ownerName && tile.group ? ' · N' + visual.level : '');
+    ctx.fillStyle = getContrastTextColor(color);
+    ctx.font = '700 ' + (side ? 49 : 59) + 'px Fredoka, sans-serif';
+    ctx.fillText(label, x + (width + emblem)/2, priceY + priceH/2, width - emblem - 14);
+    drawOwnerPill(ctx, x, priceY + priceH + 10, width, side ? 58 : 119, visual, side ? 38 : 46);
     drawHighlightBorder(ctx, w, h, visual.highlighted);
     return finalizeTexture(canvas, maxAnisotropy);
   }

@@ -62,6 +62,12 @@ El dominio anterior `juego.cassielrom.com` se mantiene configurado para redirigi
 
 Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
 
+## Versión 2.6 · Casillas y recibos
+
+Cada zona tiene un símbolo que se repite junto al precio, en la compra y en las fichas de propiedad. La cámara de seguimiento adapta la distancia al pasar por los costados en móvil. Activa Paseo desde la barra de cámara o desde Ajustes.
+
+Si una compra también da un bono, verás los dos recibos en orden, cada uno con el saldo de ese momento. Pulsa × para avanzar al siguiente. Puedes volver a consultar los movimientos recientes en Diario.
+
 ## Versión 2.4 · Negocios de México
 
 En el selector de mapa puedes jugar en el valle o elegir el barrio y uno de sus nueve personajes. El anfitrión elige el mapa al crear una sala. Las partidas anteriores siguen usando el valle. Cada tercera adquisición del barrio otorga $75, incluidas subastas y las dos propiedades del reparto rápido. Cada mapa conserva sus propias cartas, nombres y etapas de mejora.

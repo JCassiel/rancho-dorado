@@ -9,13 +9,13 @@ const browser = await chromium.launch({
 const output = process.env.CAPTURES || 'test-results';
 await mkdir(output, { recursive: true });
 try {
-  for (const width of [390, 1280]) {
-    const mobile = width === 390;
+  for (const width of [360, 390, 1280]) {
+    const mobile = width <= 390;
     const page = await browser.newPage({
-      viewport: { width, height: mobile ? 844 : 800 },
+      viewport: { width, height: width===360 ? 740 : mobile ? 844 : 800 },
       isMobile: mobile,
       hasTouch: mobile,
-      deviceScaleFactor: mobile ? 2 : 1,
+      deviceScaleFactor: width===390 ? 2 : 1,
     });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -28,7 +28,10 @@ try {
       crypto.getRandomValues = (a) => (a instanceof Uint32Array ? a.fill(78847) : get(a));
       window.steps = [];
       window.coins = 0;
+      window.bills = new Set();
       new MutationObserver(() => {
+        const bill = document.querySelector('.receipt');
+        if (bill) window.bills.add(bill.innerText);
         window.coins = Math.max(window.coins, document.querySelectorAll('.edge-flash i').length);
       }).observe(document, { childList: true, subtree: true });
       addEventListener('rancho:step', (e) => window.steps.push(e.detail));
@@ -88,7 +91,15 @@ try {
     assert(data.steps.every((s) => s.error < 0.00001));
     assert(data.peaks.every((p) => p > 0.0001));
     assert.match(await page.locator('body').innerText(), /Taquería/i);
+    assert.match(await page.innerText('.ap-title'), /Taquería El Cometa al Pastor/);
+    assert.equal(await page.textContent('.ap-title .group-seal'),'◆');
     await page.click('#btn-buy');
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: output + '/compra-' + width + '.png' });
+    await page.waitForFunction(() => Array.from(window.bills).some(b => b.includes('$1155')));
+    const bills = await page.evaluate(() => Array.from(window.bills));
+    assert(bills.some(b => b.includes('Taquería El Cometa al Pastor') && b.includes('$120') && b.includes('$1080')));
+    assert(bills.some(b => b.includes('$75') && b.includes('$1155')));
     await page.waitForSelector('#btn-end-turn');
     assert.equal(
       await page.evaluate(() => JSON.parse(localStorage['rancho.local.v1']).state.players[0].money),
