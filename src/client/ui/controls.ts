@@ -1,3 +1,4 @@
+import { postcard } from './postcard';
 import {
   AVATARS,
   GROUP_META,
@@ -8,7 +9,7 @@ import {
   getUnmortgageCost,
 } from '../../shared/board';
 import {
-  calculateNetWorth,
+  calculateNetWorth, harvestIncome, HARVEST_PER_LEVEL, calculateRent,
   groupHasImprovements,
   groupHasMortgaged,
   ownsFullGroup,
@@ -163,7 +164,7 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
     const canBuy = me.money >= price;
     const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
     return `
-      <div class="action-parchment accent-meadow">
+      <div class="action-parchment accent-meadow" style="border-top:8px solid ${groupColor}">
         <div class="ap-header">
           <span class="ap-title">
             <span class="tile-dot" style="background:${groupColor};"></span>
@@ -228,7 +229,11 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
                 ${p.team ? `<span class="vc-stat">${pxIcon(p.team === 'sol' ? 'sun' : 'water', 14)} Equipo ${p.team === 'sol' ? 'Sol' : 'Río'}</span>` : ''}
               </div>
             </div>
-          </div>`;
+          </div>
+          <details class="portfolio" data-owner="${p.id}"><summary>Ver propiedades (${propsCount})</summary>
+            ${propsCount ? renderMyPropertiesHtml(state,p.id,p.id!==myPlayerId) : '<small>Sin propiedades todavía</small>'}
+            ${p.id!==myPlayerId && !p.bankrupt ? `<button class="btn btn-primary" data-trade-owner="${p.id}">Negociar con ${esc(p.name)}</button>` : ''}
+          </details>`;
         })
         .join('')}
     </div>
@@ -322,6 +327,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       !prop.mortgaged && (!tile.group || !groupHasImprovements(state, tile.group));
 
     actions = `
+      ${tile.rents && prop.level<5 ? `<p class="harvest">Renta actual $${calculateRent(state,tileId,7)} → $${calculateRent({...state,properties:{...state.properties,[tileId]:{...prop,level:prop.level+1}}},tileId,7)} al mejorar${state.config.map!=='mexico' ? ' · +$'+HARVEST_PER_LEVEL+' de cosecha por vuelta' : ''}</p>` : ''}
       ${buildHint ? `<div class="ti-hint">${pxIcon('lamp', 15)} <span>${esc(buildHint)}</span></div>` : ''}
       <div class="ap-buttons" style="margin-top:8px;">
         ${
@@ -362,10 +368,8 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
 
   return `
     <div class="tile-inspector">
-      <div class="ti-hero">
-        <div class="ti-badge" style="border-color:${groupMeta?.color ?? '#7A4E2D'};">
-          ${pxIcon(getTileIconName(tile.id, tile.type,state.config.map), 42)}
-        </div>
+      <div class="ti-hero" style="border-top:14px solid ${groupMeta?.color ?? '#865138'}">
+        ${postcard(tile,state.config.map,prop?.level ?? 0)}
         <div class="ti-zone">Zona: ${esc(tile.zone)}</div>
         ${
           groupMeta
@@ -412,7 +416,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
   `;
 }
 
-export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): string {
+export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, visiting=false): string {
   const ownedIds = Object.entries(state.properties)
     .filter(([, p]) => p.ownerId === myPlayerId)
     .map(([id]) => Number(id))
@@ -423,6 +427,7 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): st
   }
 
   return `
+    ${state.config.map!=='mexico' ? `<p class="harvest">🌻 Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
     <div class="prop-list">
       ${ownedIds
         .map((tid) => {
@@ -438,7 +443,7 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): st
                 : 'Servicio';
 
           return `
-            <div class="prop-card">
+            <div class="prop-card" style="border-left:10px solid ${groupColor}">
               <div class="prop-card-head">
                 <span class="prop-card-name">
                   <span class="tile-dot" style="background:${groupColor};"></span>
@@ -448,7 +453,7 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): st
                 <span class="prop-stage-badge ${prop.mortgaged ? 'is-mortgaged' : ''}">${stageTxt}</span>
               </div>
               <button type="button" class="btn btn-parchment" data-inspect="${tile.id}">
-                ${pxIcon('hammer', 16)} <span>Administrar / Mejorar</span>
+                ${pxIcon('hammer', 16)} <span>${visiting ? 'Ver detalles' : 'Administrar / Mejorar'}</span>
               </button>
             </div>
           `;
@@ -463,6 +468,7 @@ export function renderRulesHtml(map?:string): string {
     <div class="rules-list">
       <div class="rule-item">${pxIcon('sunflower', 20)}<p><strong>Objetivo:</strong> Haz crecer tu patrimonio. Sé el último jugador en pie o lidera el patrimonio al final de las rondas.</p></div>
       ${map==='mexico' ? '<div class="rule-item"><p><strong>Negocios de México.</strong> Compra tres locales y recibe $75. El contador vuelve a cero y también incluye subastas y reparto inicial. El pregón y el buzón traen sorpresas.</p></div>':''}
+      ${map!=='mexico' ? `<div class="rule-item"><p><strong>Cosecha.</strong> Cada nivel de mejora en tus fincas produce $${HARVEST_PER_LEVEL} extra al pasar por la Plaza. Los girasoles indican los niveles construidos.</p></div>` : ''}
       <div class="rule-item">${pxIcon('coin',20)}<p><strong>Hora pico.</strong> Ocho rondas sin subastas. Las rentas se duplican a partir de la quinta ronda.</p></div>
       <div class="rule-item">${pxIcon('dice', 20)}<p><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan a la <strong>Posada del Descanso</strong>.</p></div>
       <div class="rule-item">${pxIcon('sun', 20)}<p><strong>Plaza del Sol (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong>.</p></div>

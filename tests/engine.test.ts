@@ -53,7 +53,7 @@ function setupTwoPlayerGame(config?: Parameters<typeof createInitialState>[2]) {
   };
 }
 
-describe('Rancho Dorado 2.0 game engine', () => {
+describe('Dado y Pilón', () => {
   it('enforces 2-6 player lobby limits and reconnection preserves identity', () => {
     let state = createInitialState('ABCDE');
     const j1 = addOrReconnectPlayer(state, { name: 'Ana', avatar: 'fox' });
@@ -346,4 +346,23 @@ it('doubles rent only in the second half of Hora pico',()=>{
   const base=calculateRent(state,9,4);
   state.roundNumber=5;
   expect(calculateRent(state,9,4)).toBe(2*base);
+});
+
+describe('Cosecha del Valle', () => {
+  for (const map of ['valle', 'mexico'] as const) {
+    it('liquida las mejoras al cruzar la plaza en ' + map, () => {
+      const {state} = setupTwoPlayerGame({map});
+      const player = state.players.find(p=>p.id===state.turnOrder[state.currentTurnIndex])!;
+      player.position = 38;
+      for (const id of [1,3]) state.properties[id].ownerId=player.id;
+      const built = buildImprovement(state,player.id,1);
+      expect(built.error).toBeUndefined();
+      const after = rollDice(built.state,player.id,()=>0).state;
+      const amount=map==='valle'?10:0;
+      expect(after.players.find(p=>p.id===player.id)!.money).toBe(
+        built.state.players.find(p=>p.id===player.id)!.money+PASS_START_REWARD+amount
+      );
+      expect(after.recentMoneyEvents.filter(e=>e.reason.includes('Cosecha'))).toHaveLength(amount?1:0);
+    });
+  }
 });

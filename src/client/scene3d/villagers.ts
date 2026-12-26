@@ -115,7 +115,7 @@ export class VillageCenter {
 
     this.plaqueTex = createCenterEventTexture(
       {
-        tag: 'Rancho Dorado',
+        tag: 'Dado y Pilón',
         title: 'Listo para empezar',
         detail: 'Toca una finca para ver su detalle',
         accentColor: '#8A5A32',
@@ -132,7 +132,7 @@ export class VillageCenter {
     face.position.set(0, 0.168, 0);
     face.receiveShadow = true;
     this.group.add(face);
-    for(const part of [face,pad,plinth])part.scale.set(.68,part===face?.68:1,.68);
+    for(const part of [face,pad,plinth])part.scale.set(.48,part===face?.48:1,.48);
   }
 
   private buildEventDisplay(state: GameState, myPlayerId: string | null): CenterEventDisplay {
@@ -232,7 +232,7 @@ export class VillageCenter {
 
     return {
       tag: 'Turno actual',
-      title: current ? current.name : 'Rancho Dorado',
+      title: current ? current.name : 'Dado y Pilón',
       detail: diceDetail,
       accentColor: '#8A5A32',
       badgeColor: '#5C351B',

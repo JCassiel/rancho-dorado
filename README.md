@@ -1,4 +1,4 @@
-# 🌻 Rancho Dorado
+# 🌻 Dado y Pilón
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Buzón Vecinal y el Tablón de la Plaza. Los edificios están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
@@ -17,7 +17,7 @@ Elige un aldeano y un modo en **Jugar ahora**. Selecciona entre uno y cinco riva
 | Fiesta del Valle | Eventos, clima y cambios en las rentas durante 24 rondas. |
 | Desafío diario | Semilla por día UTC, 18 rondas y récord de patrimonio. |
 
-Tira los dados, compra fincas y reúne zonas para construir de forma pareja. Toca una casilla o abre **Fincas** para consultar precios, mejorar, vender mejoras e hipotecar. La cámara sigue la ficha. Arrastra para explorar, pellizca para acercarte y gira con dos dedos. **Centrar** muestra el tablero entero y **Seguir** vuelve al personaje.
+Tira los dados, compra fincas y reúne zonas para construir de forma pareja. Toca una casilla o abre **Fincas** para consultar precios, mejorar, vender mejoras e hipotecar. La cámara sigue la ficha. Arrastra para explorar, pellizca para acercarte y gira con dos dedos. **Centrar** muestra el tablero entero y **Seguir** vuelve al personaje. **Paseo** coloca la cámara detrás de la ficha activa. Tócalo de nuevo para salir. En la Granja del Valle cada nivel añade un girasol y produce $10 por vuelta. En **Vecinos** puedes inspeccionar las propiedades y negociar con su dueño. **Diario** conserva los últimos movimientos de dinero.
 
 En partidas locales, cada acción guarda la mesa en el navegador. **Ajustes** pausa el juego y permite salir. **Continuar** recupera también el estado de los dados y los turnos de IA. Solo hay una ranura local. La vitrina guarda trofeos, estadísticas, XP, misiones y dados desbloqueados. Las semillas se ganan comprando, construyendo y ganando partidas. Borrar los datos del sitio elimina este progreso.
 
@@ -39,11 +39,12 @@ El Worker local sirve `dist` en el puerto 8787. En otra terminal puedes ejecutar
 
 ```bash
 npm run test:e2e
+npm run test:invite
 CHROMIUM_PATH=/usr/bin/chromium npm run test:mobile
 npm run dev
 ```
 
-La prueba móvil usa Playwright Core con un Chromium instalado y una semilla fija de partida rápida. Verifica compra, mejora, alquiler, pase del móvil, carta, progreso, cosméticos y reanudación. Guarda capturas de 390 × 844 en `test-results/`. Las variables `CAPTURES` y `DPR` permiten cambiar destino y densidad.
+La prueba móvil usa Playwright Core con un Chromium instalado y una semilla fija de partida rápida. Verifica la cámara de paseo, el acceso a negociación desde Vecinos, compra, mejora, alquiler, pase del móvil, carta, progreso, cosméticos y reanudación. Guarda capturas de 390 × 844 en `test-results/`. Las variables `CAPTURES` y `DPR` permiten cambiar destino y densidad.
 
 ## Cloudflare
 
@@ -63,8 +64,8 @@ Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML
 
 ## Versión 2.4 · Negocios de México
 
-En el selector de mapa puedes jugar en el valle o elegir el barrio y uno de sus ocho personajes. El anfitrión elige el mapa al crear una sala. Las partidas anteriores siguen usando el valle. Cada tercera adquisición del barrio otorga $75, incluidas subastas y las dos propiedades del reparto rápido. Cada mapa conserva sus propias cartas, nombres y etapas de mejora.
+En el selector de mapa puedes jugar en el valle o elegir el barrio y uno de sus nueve personajes. El anfitrión elige el mapa al crear una sala. Las partidas anteriores siguen usando el valle. Cada tercera adquisición del barrio otorga $75, incluidas subastas y las dos propiedades del reparto rápido. Cada mapa conserva sus propias cartas, nombres y etapas de mejora.
 
-**Hora pico** dura ocho rondas, con $1000 de salida y sin subastas. Desde la quinta ronda se duplican las rentas. Se puede jugar en los dos mapas. En Ajustes se controlan por separado música, efectos y movimiento reducido. El secuenciador Web Audio alterna tres melodías cada 32 tiempos.
+**Hora pico** dura ocho rondas, con $1000 de salida y sin subastas. Desde la quinta ronda se duplican las rentas. Se puede jugar en los dos mapas. En Ajustes se controlan por separado música, efectos y movimiento reducido. El secuenciador Web Audio alterna tres melodías cada 32 tiempos y cambia el motivo, el tempo y el acompañamiento según el modo y el mapa.
 
 Con el Worker local activo, `npm run test:barrio` prueba móvil y escritorio, mide las señales de Web Audio y verifica cada apoyo en el recorrido hasta la Taquería, la compra y el bono. Las capturas se guardan en `test-results/`. Usa `E2E_HTTP` para probar otra URL con la misma versión. El evento DOM `rancho:step` indica la casilla y la distancia en píxeles entre el pie de la ficha y el centro proyectado de la cara superior antes de separar ocupantes.

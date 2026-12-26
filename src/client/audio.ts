@@ -1,4 +1,4 @@
-import type { Season } from '../shared/types';
+import type { GameMode, Season } from '../shared/types';
 
 export interface AudioSettings {
   musicVolume: number;
@@ -108,7 +108,22 @@ function saveStoredSettings(settings: AudioSettings): void {
   }
 }
 
+// Pulse, scale degree sequence and offbeat accompaniment for each table.
+const SCORES: Record<GameMode, [number, number[], number]> = {
+  classic: [1,[0,2,4,2,1,3,2,0],0],
+  quick: [.81,[4,2,5,4,2,0,1,3],2],
+  sprint: [.69,[0,0,2,4,5,3,2,1],3],
+  coop: [1.12,[2,1,0,3,4,3,1,0],1],
+  teams: [.94,[0,4,2,5,4,1,3,2],2],
+  solo_bots: [1.04,[0,1,2,4,3,2,1,2],0],
+  online: [.91,[2,3,4,1,0,3,5,4],1],
+  fiesta: [.78,[4,5,3,2,4,1,2,0],3],
+  daily: [.98,[5,4,1,2,3,0,2,1],1],
+};
+
 export class AudioEngine {
+  mode: GameMode = 'classic';
+  city = false;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
@@ -286,7 +301,7 @@ export class AudioEngine {
     if (this.ctx.state !== 'running') return;
 
     const harmony = SEASON_HARMONIES[this.season];
-    const beatSec = harmony.beatMs / 1000;
+    const beatSec = harmony.beatMs * SCORES[this.mode][0] / 1000;
     const lookahead = 0.45;
 
     if (this.nextBeatTime < this.ctx.currentTime - 0.5) {
@@ -322,7 +337,10 @@ export class AudioEngine {
     const pluckNote = chord[sub % chord.length];
     this.playGuitarPluck(pluckNote, time, beatSec * 1.6, 0.072);
 
-    if (sub === 2) {
+    const [, motif, syncopation] = SCORES[this.mode];
+    if (this.city && sub % 2 === 1)
+      this.playGuitarPluck(chord[0]*.5, time + beatSec*.32, beatSec*.7, .053);
+    if (sub === syncopation) {
       this.playGuitarPluck(chord[(sub + 1) % chord.length] * 1.5, time + beatSec * 0.5, beatSec * 1.1, 0.042);
     }
 
@@ -340,7 +358,7 @@ export class AudioEngine {
       [null,3,5,4, 1,null,3,2, null,0,4,6, 5,null,3,null,
        null,2,1,3, 4,null,6,4, 2,3,null,1, 0,null,0,null],
     ];
-    const deg=melodies[this.tune][beat];
+    const deg = beat < 8 ? motif[beat] : melodies[this.tune][beat];
     if (deg !== null) {
       const freq = harmony.scale[deg % harmony.scale.length];
       this.playPastoralFlute(freq, time + 0.02, beatSec * 1.55, 0.036);

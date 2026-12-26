@@ -26,7 +26,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'plaza_regular', title: 'Viajero del Sol', description: 'Pasa por Plaza del Sol 4 veces.', icon: 'sun', xp: 90, condition: '4 vueltas completas' },
   { id: 'rich_farmer', title: 'Alcancía Llena', description: 'Acumula $2,500 en efectivo.', icon: 'coin', xp: 140, condition: '$2,500 en efectivo' },
   { id: 'coop_hero', title: 'Espíritu de Pueblo', description: 'Gana una partida en modo Cooperativo.', icon: 'wheat', xp: 180, condition: 'Victoria cooperativa' },
-  { id: 'first_win', title: 'Campeón del Valle', description: 'Gana tu primera partida de Rancho Dorado.', icon: 'trophy', xp: 200, condition: '1 victoria' },
+  { id: 'first_win', title: 'Campeón del Valle', description: 'Gana tu primera partida de Dado y Pilón.', icon: 'trophy', xp: 200, condition: '1 victoria' },
   { id: 'veteran_turn', title: 'Granjero Constante', description: 'Juega al menos 10 turnos en una partida.', icon: 'clock', xp: 60, condition: '10 turnos jugados' },
 ];
 
@@ -37,7 +37,7 @@ export const FARMER_TITLES: { minLevel: number; title: string }[] = [
   { minLevel: 8, title: 'Maestro de Graneros' },
   { minLevel: 12, title: 'Guardián de la Cosecha' },
   { minLevel: 16, title: 'Hacendado Dorado' },
-  { minLevel: 20, title: 'Leyenda de Rancho Dorado' },
+  { minLevel: 20, title: 'Leyenda de Dado y Pilón' },
 ];
 
 export function getLevelFromXp(xp: number): {

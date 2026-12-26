@@ -1,5 +1,5 @@
 import { DICE } from '../progression';
-import { tilesFor } from '../../shared/board';
+import { GROUP_META, tilesFor } from '../../shared/board';
 import { ACHIEVEMENTS, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
 import type { GameState } from '../../shared/types';
@@ -22,8 +22,8 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
   if (state.pendingTrade && state.pendingTrade.toId === myPlayerId) {
     const t = state.pendingTrade;
     const from = state.players.find((p) => p.id === t.fromId);
-    const offerNames = t.offerTiles.map((id) => tilesFor(state.config.map)[id]?.shortName || `#${id}`).join(', ');
-    const reqNames = t.requestTiles.map((id) => tilesFor(state.config.map)[id]?.shortName || `#${id}`).join(', ');
+    const offerNames = t.offerTiles.map((id) => tilesFor(state.config.map)[id]?.name || `#${id}`).join(', ');
+    const reqNames = t.requestTiles.map((id) => tilesFor(state.config.map)[id]?.name || `#${id}`).join(', ');
     return `
       <div class="action-parchment accent-gold">
         <div class="trade-proposer">
@@ -78,20 +78,20 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
       <div class="two-col-fields">
         <div class="field-group">
           <label class="field-label" for="trade-offer-money">Ofreces ($)</label>
-          <input class="parchment-input tabular" id="trade-offer-money" type="number" min="0" max="${me.money}" step="10" value="0" />
+          <input class="parchment-input tabular" id="trade-offer-money" type="number" min="0" max="${me.money}" step="1" value="0" />
         </div>
         <div class="field-group">
           <label class="field-label" for="trade-req-money">Pides ($)</label>
-          <input class="parchment-input tabular" id="trade-req-money" type="number" min="0" max="${partner.money}" step="10" value="0" />
+          <input class="parchment-input tabular" id="trade-req-money" type="number" min="0" max="${partner.money}" step="1" value="0" />
         </div>
       </div>
 
       ${
         myTiles.length > 0
           ? `<div class="field-group">
-              <div class="field-label">Tus fincas (sin mejoras)</div>
+              <div class="field-label">Entregas · sin mejoras</div>
               <div class="trade-chips">
-                ${myTiles.map((tid) => `<label class="trade-chip"><input type="checkbox" name="offerTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].shortName)}</span></label>`).join('')}
+                ${myTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="offerTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
@@ -100,9 +100,9 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
       ${
         partnerTiles.length > 0
           ? `<div class="field-group">
-              <div class="field-label">Fincas de ${esc(partner.name)}</div>
+              <div class="field-label">Recibes de ${esc(partner.name)}</div>
               <div class="trade-chips">
-                ${partnerTiles.map((tid) => `<label class="trade-chip"><input type="checkbox" name="reqTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].shortName)}</span></label>`).join('')}
+                ${partnerTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="reqTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
@@ -200,11 +200,11 @@ export function renderSettingsModalHtml(
     <div class="settings-shell">
       <div class="kv-row">
         <span class="setting-lbl">${pxIcon('soundOn', 18)} Música del pueblo</span>
-        <input class="wood-range" type="range" id="rng-music" min="0" max="1" step="0.05" value="${audioSettings.musicVolume}" />
+        <input class="wood-range" type="range" aria-label="Volumen de música" id="rng-music" min="0" max="1" step="0.05" value="${audioSettings.musicVolume}" />
       </div>
       <div class="kv-row">
         <span class="setting-lbl">${pxIcon('bell', 18)} Efectos (SFX)</span>
-        <input class="wood-range" type="range" id="rng-sfx" min="0" max="1" step="0.05" value="${audioSettings.sfxVolume}" />
+        <input class="wood-range" type="range" aria-label="Volumen de efectos" id="rng-sfx" min="0" max="1" step="0.05" value="${audioSettings.sfxVolume}" />
       </div>
       <button type="button" class="btn ${audioSettings.muted ? 'btn-gold' : 'btn-parchment'}" id="btn-set-mute">
         ${pxIcon(audioSettings.muted ? 'soundOff' : 'soundOn', 18)}

@@ -347,6 +347,21 @@ export function groupHasImprovements(state: GameState, group: NonNullable<Tile['
   return GROUP_META[group].tiles.some((tid) => (state.properties[tid]?.level ?? 0) > 0);
 }
 
+export const HARVEST_PER_LEVEL = 10;
+export function harvestIncome(state: GameState, owner: string): number {
+  if (state.config.map === 'mexico') return 0;
+  return Object.values(state.properties).reduce((sum,p) =>
+    sum + (p.ownerId === owner && !p.mortgaged ? p.level * HARVEST_PER_LEVEL : 0), 0);
+}
+
+function collectHarvest(state: GameState, player: Player) {
+  const amount = harvestIncome(state, player.id);
+  if (!amount) return;
+  player.money += amount;
+  recordMoneyEvent(state, player.id, amount, 'Cosecha de tus mejoras', 'festival');
+  addLog(state, player.name + ' vendió su cosecha por $' + amount + '.', 'good');
+}
+
 export function calculateRent(state: GameState, tileId: number, diceTotal: number): number {
   const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
@@ -594,7 +609,7 @@ function checkCoopVictory(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Rancho Dorado alcanzó su meta.', 'good');
+    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Dado y Pilón alcanzó su meta.', 'good');
     return true;
   }
   return false;
@@ -687,7 +702,7 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
   setTurnDeadline(state);
 
   const first = getCurrentPlayer(state)!;
-  addLog(state, `🌾 ¡Comienza Rancho Dorado! Turno de ${first.emoji} ${first.name}.`, 'good');
+  addLog(state, `🌾 ¡Comienza Dado y Pilón! Turno de ${first.emoji} ${first.name}.`, 'good');
   return { state };
 }
 
@@ -829,6 +844,7 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
       if (passedStart) {
         player.money += PASS_START_REWARD;
         player.stats.timesPassedStart += 1;
+        collectHarvest(state, player);
         recordMoneyEvent(state, player.id, PASS_START_REWARD, 'Paso por Plaza del Sol', 'start', { tileId: 0 });
         addLog(state, `${player.emoji} ${player.name} cobró $${PASS_START_REWARD} al pasar Plaza del Sol.`, 'good');
       }
@@ -872,6 +888,7 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
       if (passedStart) {
         player.money += PASS_START_REWARD;
         player.stats.timesPassedStart += 1;
+        collectHarvest(state, player);
         recordMoneyEvent(state, player.id, PASS_START_REWARD, 'Paso por Plaza del Sol', 'start', { tileId: 0 });
         addLog(state, `${player.emoji} ${player.name} cobró $${PASS_START_REWARD} al pasar Plaza del Sol.`, 'good');
       }
@@ -1115,6 +1132,7 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
   if (passedStart) {
     current.money += PASS_START_REWARD;
     current.stats.timesPassedStart += 1;
+    collectHarvest(state, current);
     recordMoneyEvent(state, current.id, PASS_START_REWARD, 'Paso por Plaza del Sol', 'start', { tileId: 0 });
     addLog(state, `${current.emoji} ${current.name} pasó por Plaza del Sol y cobró $${PASS_START_REWARD}.`, 'good');
   }
@@ -1722,7 +1740,7 @@ function checkWinner(state: GameState): boolean {
       state.pendingDebt = null;
       state.auction = null;
       state.turnDeadlineAt = null;
-      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Rancho Dorado!`, 'good');
+      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Dado y Pilón!`, 'good');
       return true;
     }
   }
@@ -1732,7 +1750,7 @@ function checkWinner(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Rancho Dorado!`, 'good');
+    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Dado y Pilón!`, 'good');
     return true;
   }
   return false;
@@ -1751,6 +1769,7 @@ export function declareBankruptcy(inputState: GameState, playerId: string): Engi
 
   if (creditor && !creditor.bankrupt) {
     creditor.money += debtor.money;
+    recordMoneyEvent(state, creditor.id, debtor.money, 'Liquidación', 'sell', {otherPlayerId:debtor.id});
     creditor.jailCards += debtor.jailCards;
     for (const prop of Object.values(state.properties)) {
       if (prop.ownerId === debtor.id) {
@@ -1773,6 +1792,7 @@ export function declareBankruptcy(inputState: GameState, playerId: string): Engi
     addLog(state, `💔 ${debtor.emoji} ${debtor.name} quebró. Sus propiedades regresaron al banco.`, 'bad');
   }
 
+  recordMoneyEvent(state, debtor.id, -debtor.money, 'Liquidación', 'sell', {otherPlayerId:creditorId ?? undefined});
   debtor.money = 0;
   debtor.jailCards = 0;
   debtor.bankrupt = true;

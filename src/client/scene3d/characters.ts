@@ -167,6 +167,21 @@ export class CharacterRig {
       hat.box(ink, 0, 0.8, 0.215, 0.04, 0.016, 0.02);
     };
     switch (avatar) {
+      case 'mielera':
+        this.addAccessory(0, outfitMat, darkMat, goldMat);
+        for (const side of [-1,1]) {
+          gear.ball('#fff3cc', side*.16,.51,-.16,.15);
+          hat.box(ink,side*.12,1.06,0,.023,.22,.026,-side*.35);
+          hat.ball(gold,side*.16,1.17,0,.054);
+        }
+        break;
+      case 'luna':
+        hat.add(new THREE.ConeGeometry(.3,.48,12),'#4546a9',0,1.12,0,.24);
+        hat.ball(gold,-.06,1.37,0,.063);
+        gear.box(ink,.31,.46,0,.033,.82,.033);
+        gear.box(gold,.31,.84,0,.2,.23,.2);
+        gear.add(new THREE.ConeGeometry(.18,.13,6),ink,.31,1,0);
+        break;
       case 'doctor':
         glasses();
         // A prickly pear hood with blossoms and a copper stethoscope.

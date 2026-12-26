@@ -86,6 +86,7 @@ export class DiceAndEffects {
     d2.position.set(0.75, 0.65, 0);
     this.diceMeshes = [d1, d2];
     this.diceGroup.add(d1, d2);
+    this.diceGroup.scale.setScalar(1.36);
     this.diceGroup.visible = false;
 
     // Weather particles (160 lightweight points)

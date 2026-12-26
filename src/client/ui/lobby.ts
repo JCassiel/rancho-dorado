@@ -93,7 +93,7 @@ export function renderLobby(
             <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
             <div class="brand-emblem">${pxIcon('barn', 34)}</div>
             <div class="brand-copy">
-              <h1>Rancho Dorado</h1>
+              <h1>Dado y Pilón</h1>
               <p>${state.config.map==='mexico'?'Negocios de México':'Valle'} · ${state.players.length}/${MAX_PLAYERS} vecinos listos</p>
             </div>
           </header>
@@ -222,7 +222,7 @@ export function renderLobby(
           <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
           <div class="brand-emblem">${pxIcon('sunflower', 36)}</div>
           <div class="brand-copy">
-            <h1>Rancho Dorado</h1>
+            <h1>Dado y Pilón</h1>
             <p>Tu pueblo, tu cosecha</p>
           </div>
         </header>
@@ -243,10 +243,10 @@ export function renderLobby(
           <div class="field-group">
             <span class="field-label">Elige el mapa</span>
             <div class="map-picker">
-              <button data-map="valle" aria-pressed="${opts.map==='valle'}">${pxIcon('barn',26)} Valle Dorado</button>
+              <button data-map="valle" aria-pressed="${opts.map==='valle'}">${pxIcon('barn',26)} Granja del Valle</button>
               <button data-map="mexico" aria-pressed="${opts.map==='mexico'}">${pxIcon('coin',26)} Negocios de México</button>
             </div>
-            ${opts.map==='mexico'?'<p class="barrio-tip">Sorpresas en el buzón y el pregón. Cada 3 adquisiciones ganas $75. Cuentan las subastas y el reparto rápido.</p>':''}
+            ${opts.map==='mexico'?'<p class="barrio-tip">Sorpresas en el buzón y el pregón. Cada 3 adquisiciones ganas $75. Cuentan las subastas y el reparto rápido.</p>':'<p class="barrio-tip">Reúne un grupo de color y mejora tus fincas. Cada nivel te da $10 extra por vuelta.</p>'}
             <label class="field-label" for="input-name">Tu nombre en el pueblo</label>
             <input
               id="input-name"
@@ -272,7 +272,7 @@ export function renderLobby(
                   <strong>${esc(selectedAvatarDef.name)}</strong>
                   <span class="svb-role">${esc(selectedAvatarDef.title)}</span>
                 </div>
-                <div class="svb-quote">“${esc(selectedAvatarDef.quote)}”</div>
+                <div class="svb-quote"><b>${esc(selectedAvatarDef.personality)}</b> · “${esc(selectedAvatarDef.quote)}”</div>
               </div>
             </div>
 

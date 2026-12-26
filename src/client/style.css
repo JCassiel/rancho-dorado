@@ -2720,3 +2720,89 @@ select:focus-visible {
 @keyframes coin-fall { to { transform:translateY(84dvh) rotateY(660deg); opacity:0 } }
 @keyframes edge-gold { 30% { box-shadow:inset 0 0 46px #fabe3288 } }
 @keyframes edge-coral { 30% { box-shadow:inset 0 0 40px #ef6d5470 } }
+
+/* Dado y Pilón · papel de algodón, tinta y esmaltes de cada mesa */
+#app { --accent:#23654e; --paper:#fffaf0 }
+#app[data-mode=quick]{--accent:#98431e}
+#app[data-mode=sprint]{--accent:#ad343e}
+#app[data-mode=teams]{--accent:#24568b}
+#app[data-mode=coop]{--accent:#086768}
+#app[data-mode=fiesta]{--accent:#983268}
+#app[data-mode=daily]{--accent:#604091}
+#app[data-mode=classic]{--accent:#654129}
+#app[data-mode=online]{--accent:#385582}
+.parchment-panel,.modal-sheet {background:var(--paper)}
+.hud-ribbon,.btn-primary,.mode-tile.selected,.map-picker button[aria-pressed=true],.btn-roll-hero,#trail[aria-pressed=true] {
+  background:linear-gradient(165deg,#ffffff18,transparent 65%),var(--accent);
+  color:white; border-color:color-mix(in srgb,var(--accent),black 35%);
+}
+.mode-tile.selected :is(.mt-name,.mt-desc){color:white}
+.mode-tile,.map-picker button,.avatar-tile {transition:background .2s,transform .18s}
+.avatar-tile.selected {transform:translateY(-3px)}
+:focus-visible {outline:3px solid #1273ce; outline-offset:3px;box-shadow:0 0 0 3px white}
+.htb-name,.dvr-info strong,.modal-title,.vc-name-row strong,.prop-card-name,.ap-title,.svb-title,.trade-chip,.btn,.winner-heading,.dock-status-pill {
+  overflow-wrap:anywhere;white-space:normal;overflow:visible;text-overflow:clip;min-width:0
+}
+.htb-name {line-height:1.1}
+.dvr-list {max-height:65dvh;overflow:auto}
+.modal-body,.vc-body,.prop-card-head,.htb-meta,.dvr-info,.field-group {min-width:0;overflow-wrap:anywhere}
+.prop-card-head,.invite,.ap-buttons {flex-wrap:wrap}
+.invite,.portfolio,.ledger,.harvest {background:#f6eddc;padding:12px;border-radius:16px;margin-block:6px}
+.portfolio {display:grid;gap:10px;margin-top:-6px}
+.invite {display:flex;gap:8px;align-items:center}
+.ledger summary,.trade-chip {min-height:44px;cursor:pointer}
+.ledger p {border-top:1px solid #dbcaad;padding-block:7px}
+.ti-hero {padding:12px;border-radius:18px;background:linear-gradient(#bfe6ea 55%,#ccdb9b 55%)}
+.ti-zone,.ti-group-pill {color:#382719}
+.ti-group-pill {background:var(--paper)!important}
+.tile-dot{width:14px;height:24px;flex:none;border-radius:5px}
+.roll-result,.receipt {
+  position:absolute;top:clamp(115px,22dvh,240px);left:50%;transform:translateX(-50%);
+  border-radius:22px;background:#30241fed;color:#fff8da;padding:12px 16px;
+  box-shadow:0 6px 20px #35221544;font:600 17px/1.25 var(--font-display);
+  text-align:center;animation:arrive .28s ease-out;
+}
+.receipt{width:min(92%,460px);white-space:pre-line;overflow-wrap:anywhere}
+.roll-result{display:flex;align-items:center;gap:10px;font-size:28px}
+.roll-result span {display:grid;place-items:center;background:#fff6de;color:#492c23;border-radius:15px;width:1.38em;height:1.38em;font-size:clamp(34px,10vw,52px);box-shadow:0 5px #dba95b;animation:tumble .44s ease-out}
+.roll-result span+span {animation-delay:.07s}
+.roll-result strong{white-space:nowrap;color:#ffda69;font-size:1.45em}
+.roll-result b {position:absolute;top:94%;left:10%;width:80%;background:#ffd565;color:#492616;border-radius:40px;padding:4px;animation:tumble .4s .18s both}
+.roll-result.pair {box-shadow:0 0 0 5px #ffda69,0 0 45px 16px #ffce48}
+.roll-result:has(~.receipt) {display:none}
+@keyframes tumble {from{transform:translateY(-30px) rotate(-65deg) scale(.6)}65%{transform:translateY(4px) rotate(9deg) scale(1.12)}}
+@keyframes arrive {from{opacity:0;transform:translate(-50%,-15px)}}
+@keyframes unfold {from{transform:perspective(650px) rotateY(-84deg) scale(.83)}}
+.drawn-card-showcase {animation:unfold .42s ease-out}
+.winner-crest {animation:tumble .65s ease-out}
+#trail {background:#fff5d7;color:#493225}
+@media(max-width:480px){
+  .dock-cam-bar {gap:4px}
+  .cam-follow-btn {padding:4px 8px;min-height:44px;justify-content:center}
+  #btn-cam-follow svg {display:none}
+  .cam-ctrl-group{gap:2px;padding:2px}
+  .cam-ctrl-btn{min-width:39px;min-height:42px}
+  .hud-mini-btn{min-width:40px;min-height:42px}
+  .hud-turn-btn {padding-right:3px;gap:4px}
+  .htb-name {font-size:13px}
+  .hud-ribbon {gap:4px;padding-inline:4px}
+  .hud-money-pill,.hud-code-btn{padding-inline:5px}
+  .hud-code-btn svg{display:none}
+}
+@media(max-width:385px){
+  .htb-portrait {display:none}
+  .hud-turn-btn{justify-content:center}
+}
+.postcard {width:min(100%,320px);height:auto}
+details.portfolio{display:block;padding:4px 12px}
+.portfolio summary {cursor:pointer;font-weight:800;line-height:44px;color:var(--accent)}
+.portfolio [data-trade-owner]{margin-block:10px;width:100%}
+.lvl-title {white-space:normal;line-height:1.1}
+.hud-top-wrap .hud-event-chip {max-width:100%;overflow-wrap:anywhere}
+.harvest {white-space:pre-line}
+.roll-result i {position:absolute;left:50%;top:50%;color:#ffdf51;text-shadow:0 2px #753824;animation:burst .85s ease-out both;pointer-events:none}
+@keyframes burst {
+  from {opacity:0;transform:rotate(var(--ray)) translateY(-32px) scale(.4)}
+  40% {opacity:1}
+  to {opacity:0;transform:rotate(var(--ray)) translateY(-145px) scale(1.3)}
+}

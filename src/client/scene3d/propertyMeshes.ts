@@ -246,6 +246,7 @@ function storefront(id: number, label: string) {
 export class PropertyVisualizer {
   readonly group = new T.Group();
   private house: T.Mesh;
+  private crop?: T.Mesh;
   private level = -1;
   private pop = 0;
   constructor(id: number, label?: string) {
@@ -253,10 +254,31 @@ export class PropertyVisualizer {
     this.house.rotation.y = label ? -0.09 : -0.28;
     this.house.userData.tileId = id;
     this.group.add(this.house);
+    if (!label) {
+      const bed = new Diorama();
+      for(let i=0;i<5;i++){
+        const x=(i-2)*.27;
+        bed.box('#774231',x,.08,.69,.27,.16,.22);
+        bed.box('#458047',x,.22,.69,.06,.24,.06);
+        for(let j=0;j<6;j++){
+          const angle=j*Math.PI/3;
+          bed.ball('#ffbc29',x+.082*Math.cos(angle),.36+.082*Math.sin(angle),.69,.056);
+        }
+        bed.ball('#713a28',x,.36,.73,.073);
+      }
+      this.crop=bed.bake();
+      this.crop.userData.tileId=id;
+      this.group.add(this.crop);
+    }
   }
   updateState(level: number, mortgaged: boolean) {
     if (this.level >= 0 && level > this.level) this.pop = 0.55;
     this.level = level;
+    if(this.crop){
+      const geometry=this.crop.geometry;
+      geometry.setDrawRange(0, geometry.attributes.position.count * level / 5);
+      this.crop.visible=level>0 && !mortgaged;
+    }
     this.house.scale.setScalar(mortgaged ? 0.76 : 1);
   }
   update(dt: number, reduced: boolean) {
@@ -266,6 +288,8 @@ export class PropertyVisualizer {
   }
   dispose() {
     for (const sign of this.house.children) if (sign instanceof T.Mesh) sign.material.map?.dispose();
+    this.crop?.geometry.dispose();
+    if(this.crop) (this.crop.material as T.Material).dispose();
     this.house.geometry.dispose();
     (this.house.material as T.Material).dispose();
   }

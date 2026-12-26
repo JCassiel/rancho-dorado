@@ -46,6 +46,16 @@ try {
   assert.equal(state.players.length, 2);
   assert.equal(state.properties[3].ownerId, state.players[0].id);
   await shot('valle');
+  await click('#trail');
+  assert.equal(await page.getAttribute('#trail','aria-pressed'), 'true');
+  await shot('paseo');
+  await click('#trail');
+  assert.equal(await page.getAttribute('#trail','aria-pressed'), 'false');
+  await click('#tab-players');
+  await click('details.portfolio:nth-of-type(2) summary');
+  await click('[data-trade-owner]');
+  assert.equal(await page.inputValue('#trade-partner'),state.players[1].id);
+  await click('#btn-close-modal');
   await click('#btn-roll');
   await page.waitForSelector('#btn-buy');
   assert.equal((await game()).players[0].position, 9);
@@ -54,6 +64,7 @@ try {
   assert.equal((await game()).players[0].stats.propertiesBought, 3);
   await click('#tab-props');
   await click('[data-inspect="3"]');
+  await shot("propiedad");
   await click('[data-build="3"]');
   assert.equal((await game()).properties[3].level, 1);
   await click('#btn-close-modal');

@@ -33,7 +33,7 @@ export type AvatarId =
   | 'cat'
   | 'dog'
   | 'duck'
-  | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico';
+  | 'luna' | 'mielera' | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico';
 
 export type AccessibleShape =
   | 'circle'

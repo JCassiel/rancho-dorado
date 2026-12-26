@@ -85,11 +85,6 @@ export function getContrastTextColor(hex: string): string {
   return lum > 0.42 ? '#2B1508' : '#FFFDF7';
 }
 
-function trimOwnerLabel(name: string, maxChars = 11): string {
-  const trimmed = name.trim();
-  if (trimmed.length <= maxChars) return trimmed;
-  return `${trimmed.slice(0, maxChars - 1).trimEnd()}…`;
-}
 
 function drawWrappedText(
   ctx: CanvasRenderingContext2D,
@@ -321,7 +316,7 @@ function drawOwnerPill(
 
   const textColor = getContrastTextColor(visual.ownerColor);
   const symbol = visual.ownerSymbol ?? '●';
-  const shortOwner = trimOwnerLabel(visual.ownerName, w > 330 ? 13 : 11);
+  const shortOwner = visual.ownerName;
 
   if (visual.mortgaged) {
     // Mortgaged ribbon above owner name

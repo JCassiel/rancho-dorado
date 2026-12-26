@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type CameraMode = 'follow' | 'overview' | 'top';
+export type CameraMode = 'trail' | 'follow' | 'overview' | 'top';
 
 export interface OrbitCameraOptions {
   onAutoFollowChange?: (following: boolean) => void;
@@ -144,6 +144,7 @@ export class OrbitCameraController {
   }
 
   public disableAutoFollow(): void {
+    if(this.mode==='trail') this.enableFollow();
     this.setAutoFollowState(false);
   }
 
@@ -151,6 +152,7 @@ export class OrbitCameraController {
    * Computes comfortable framing for overview, top, or follow mode.
    */
   public computeFramingForMode(mode: CameraMode, immediate = false): void {
+    this.azimuth=Math.atan2(Math.sin(this.azimuth),Math.cos(this.azimuth));
     this.mode = mode;
     const aspect = Math.max(this.camera.aspect || 1, 0.32);
     const portrait = aspect < 0.85;
@@ -165,6 +167,10 @@ export class OrbitCameraController {
     const tanHalfH = tanHalfV * aspect;
     const halfBoard = 15.8; // Full rectangular property card board including walnut frame
 
+    if (mode === 'trail') {
+      this.setAutoFollowState(true);
+      return;
+    }
     if (mode === 'overview') {
       this.setAutoFollowState(false);
       const az = 0;
@@ -213,6 +219,7 @@ export class OrbitCameraController {
     this.mode = 'follow';
     this.setAutoFollowState(true);
     this.syncDefaultFollowProfile();
+    this.azimuth = Math.atan2(Math.sin(this.azimuth),Math.cos(this.azimuth));
     this.targetAzimuth = 0;
     this.targetPolar = this.isPortrait() ? 0.63 : 0.59;
     const frame = computeFollowFrame(this.followTarget, null, this.preferredFollowRadius);
@@ -229,6 +236,7 @@ export class OrbitCameraController {
     immediate = false,
   ): void {
     this.followTarget.copy(playerPos);
+    if (this.mode === 'trail') return;
     // NEVER fight the player when auto-follow is paused or they are touching/dragging
     if (!this.autoFollow || this.isUserInteracting) return;
 
@@ -251,7 +259,19 @@ export class OrbitCameraController {
     }
   }
 
+  private trailDistance = 6.8;
+  public trail(position: THREE.Vector3, heading: number, immediate: boolean) {
+    // Shortest arc around corners. Keep the horizon steady while the pawn hops.
+    const diff = heading + Math.PI - this.azimuth;
+    this.targetAzimuth = this.azimuth + Math.atan2(Math.sin(diff), Math.cos(diff));
+    this.targetPolar = 1.14;
+    this.targetRadius = this.trailDistance;
+    this.desiredTarget.set(position.x + Math.sin(heading)*.38, .5, position.z + Math.cos(heading)*.38);
+    if(immediate) this.applyImmediate();
+  }
+
   public zoomIn(): void {
+    if(this.mode==="trail"){ this.trailDistance=Math.max(4.6,this.trailDistance-.6); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 0.78,
       CAMERA_BOUNDS.minRadius,
@@ -267,6 +287,7 @@ export class OrbitCameraController {
   }
 
   public zoomOut(): void {
+    if(this.mode==="trail"){ this.trailDistance=Math.min(9,this.trailDistance+.6); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 1.26,
       CAMERA_BOUNDS.minRadius,
@@ -354,6 +375,7 @@ export class OrbitCameraController {
 
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
+    if(this.mode==='trail') return e.deltaY>0 ? this.zoomOut() : this.zoomIn();
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius + e.deltaY * 0.032,
       CAMERA_BOUNDS.minRadius,

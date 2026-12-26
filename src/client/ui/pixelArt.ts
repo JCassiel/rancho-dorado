@@ -457,6 +457,8 @@ interface PortraitPalette {
 }
 
 const PORTRAITS: Record<AvatarId, PortraitPalette> = {
+  luna: {bg:'#ddd6ff',bgDark:'#9899dd',skin:'#ab6841',hair:'#352646',hat:'#4546a9',hatTrim:'#ffd26b',shirt:'#4546a9',accent:'#ffcf56',style:'leafBonnet'},
+  mielera: {bg:'#ffeb89',bgDark:'#ec9932',skin:'#d99565',hair:'#663320',hat:'#ffd15d',hatTrim:'#512d26',shirt:'#cc7520',accent:'#fff',style:'strawHat'},
   doctor: {bg:'#79e7c4',bgDark:'#37b89e',skin:'#bf8057',hair:'#392b42',hat:'#00867e',hatTrim:'#eeff90',shirt:'#fff',accent:'#00867e',style:'leafBonnet'},
   pregon: {bg:'#ffe8a7',bgDark:'#ffa661',skin:'#cd875c',hair:'#372624',hat:'#ec622a',hatTrim:'#ffcb22',shirt:'#e25f34',accent:'#fff',style:'beret'},
   skater: {bg:'#cdcfff',bgDark:'#a79afa',skin:'#eca272',hair:'#282132',hat:'#5945ac',hatTrim:'#fff',shirt:'#5945ac',accent:'#ffe080',style:'bandana'},

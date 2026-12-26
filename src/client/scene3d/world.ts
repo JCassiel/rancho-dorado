@@ -375,7 +375,7 @@ export class RanchoWorld3D {
         const side = orientation !== 'vertical';
         building.group.position.set(side ? -1.43 : 0, 0.17, side ? 0.1 : -1.42);
         building.group.visible = !occupied;
-        building.group.scale.setScalar(side ? 0.79 : 0.9);
+        building.group.scale.setScalar(side ? 0.91 : 1.04);
       }
     }
   }
@@ -601,6 +601,23 @@ export class RanchoWorld3D {
 
   // ---- Accessible Camera Controls ----
 
+  get onTrail() { return this.cameraCtrl.getMode() === 'trail'; }
+
+  private trailSubject?: CharacterRig;
+  private followTrail() {
+    const state = this.lastState;
+    if (!state) return;
+    const id = this.activeMove?.playerId ?? state.turnOrder[state.currentTurnIndex];
+    const rig = this.playerRigs.get(id);
+    if (!rig) return;
+    this.trailSubject=rig;
+    if (!this.activeMove) {
+      const index = this.playerPositions.get(id) ?? 0;
+      rig.group.rotation.y = (Math.floor(index/10)-1) * Math.PI/2;
+    }
+    this.cameraCtrl.trail(rig.group.position, rig.group.rotation.y, this.reducedMotion);
+  }
+
   public setCameraMode(mode: CameraMode): void {
     this.cameraCtrl.setMode(mode);
   }
@@ -725,7 +742,7 @@ export class RanchoWorld3D {
 
     rig.group.position.lerpVectors(fromPos, toPos, u);
     rig.group.scale.setScalar(1.42);
-    if (!this.reducedMotion) rig.group.position.y += Math.sin(u * Math.PI) * 0.54;
+    if (!this.reducedMotion) rig.group.position.y += Math.sin(u * Math.PI) * 0.72;
 
     const dx = toPos.x - fromPos.x;
     const dz = toPos.z - fromPos.z;
@@ -792,6 +809,7 @@ export class RanchoWorld3D {
     const stepIndex = this.activeMove?.stepIndex;
     for (let i = 0; i < steps; i++) {
       if (this.activeMove?.stepIndex === stepIndex) this.updateMoveAnimation(dt / steps);
+      if(this.onTrail) this.followTrail();
       this.cameraCtrl.update(dt / steps);
     }
     this.village.update(dt, this.elapsed, this.reducedMotion);
@@ -806,7 +824,23 @@ export class RanchoWorld3D {
 
     if (this.renderer && (this.activeMove || this.diceRollFollowPos))
       this.renderer.shadowMap.needsUpdate = true;
-    this.renderer?.render(this.scene, this.cameraCtrl.camera);
+    // A second pawn on the same square can stand directly between the lens and the player.
+    const subject = this.trailSubject;
+    if(subject && this.onTrail) {
+      const hidden: CharacterRig[] = [];
+      for(const rig of this.playerRigs.values()) {
+        if(rig!==subject && rig.group.visible && rig.group.position.distanceToSquared(subject.group.position)<4) {
+          rig.group.visible=false;
+          hidden.push(rig);
+        }
+      }
+      this.renderer?.render(this.scene,this.cameraCtrl.camera);
+      for(const rig of hidden) rig.group.visible=true;
+    } else {
+      if(subject && !this.activeMove) subject.group.rotation.y=-.23;
+      this.trailSubject=undefined;
+      this.renderer?.render(this.scene, this.cameraCtrl.camera);
+    }
   }
 
   public dispose(): void {

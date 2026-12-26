@@ -98,8 +98,8 @@ export class GameSocket {
 
     ws.addEventListener('close', () => {
       this.stopPing();
-      this.onStatus(false);
       if (!this.closedByUser) {
+        this.onStatus(false);
         this.reconnectTimer = window.setTimeout(() => this.connect(), 1800);
       }
     });

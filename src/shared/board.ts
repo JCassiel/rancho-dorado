@@ -31,7 +31,7 @@ const FARMERS: AvatarDef[] = [
     shape: 'diamond',
     symbol: '◆',
     personality: 'Trabajador y soñador',
-    quote: 'Esta temporada de calabazas y trigo será la mejor del valle.',
+    quote: 'Heredé tres semillas de mi abuelo. Hoy mis calabazas llenan la feria.',
   },
   {
     id: 'cow',
@@ -43,7 +43,7 @@ const FARMERS: AvatarDef[] = [
     shape: 'circle',
     symbol: '●',
     personality: 'Amable y generosa',
-    quote: 'Los animales felices hacen un gran rancho familiar.',
+    quote: 'Empecé con una oveja perdida y ahora el rebaño me sigue hasta la escuela.',
   },
   {
     id: 'chick',
@@ -55,7 +55,7 @@ const FARMERS: AvatarDef[] = [
     shape: 'star',
     symbol: '★',
     personality: 'Alegre y radiante',
-    quote: 'Siempre hay un girasol mirando hacia el atardecer.',
+    quote: 'Planté girasoles para marcar el camino de vuelta a casa.',
   },
   {
     id: 'bunny',
@@ -67,7 +67,7 @@ const FARMERS: AvatarDef[] = [
     shape: 'heart',
     symbol: '♥',
     personality: 'Creativa y cálida',
-    quote: 'Cada estación pinta las colinas de otro color.',
+    quote: 'Llegué para pintar una colina y me quedé las cuatro estaciones.',
   },
   {
     id: 'pig',
@@ -178,17 +178,23 @@ export const GROUP_META: Record<ColorGroup, { name: string; color: string; bg: s
   hacienda: { name: 'Corazón del Valle', color: '#2C588C', bg: '#CFE2F5', tiles: [37, 39] },
 };
 
+FARMERS.push({
+  ...FARMERS[0], id:'mielera', name:'Pepa', title:'Guardiana de colmenas', color:'#cc7520',
+  personality:'Paciente y curiosa', quote:'Seguí a una abeja hasta un manzano y allí fundé mi primera colmena.'
+});
+
 export const NEIGHBORS: AvatarDef[] = ([
-  ['doctor','Dra. Nopal','Botarga de genéricos','#00867e','¡Una dosis de buen humor!'],
-  ['pregon','Chispa','Pregonero del centro','#e25f34','¡Se compran tardes de domingo!'],
-  ['skater','Rulo','Patinador de la plaza','#5945ac','Una vuelta más y me sale el truco.'],
-  ['tendera','Lucha','Tenderita de la esquina','#ce4370','¿Te pongo pilón?'],
-  ['tacos','Beto','Taquero del trompo','#bc3929','¿Con todo y doble tortilla?'],
-  ['bici','Veloz','Repartidora en bici','#2672c6','¡Va tu pedido, sin soltar el manubrio!'],
-  ['abuela','Tita','Abuela del mandado','#834185','En mi bolsa siempre cabe un pan más.'],
-  ['musico','Son','Músico callejero','#ae6712','¡Que suene la plaza!'],
+  ['luna','Luna','Farolera del barrio','#4546a9','De niña dibujaba estrellas. Ahora las enciendo cada noche en la plaza.'],
+  ['doctor','Dra. Nopal','Botarga de genéricos','#00867e','Aprendí a curar el miedo a las vacunas bailando en la banqueta.'],
+  ['pregon','Chispa','Pregonero del centro','#e25f34','A los siete años ya anunciaba los partidos del barrio con un cucurucho.'],
+  ['skater','Rulo','Patinador de la plaza','#5945ac','Arreglé una tabla olvidada y ahora enseño a patinar en la plaza.'],
+  ['tendera','Lucha','Tenderita de la esquina','#ce4370','Mi mamá abrió la tienda con dos cajas de fruta. De ella aprendí a dar pilón.'],
+  ['tacos','Beto','Taquero del trompo','#bc3929','Crecí junto al trompo de mi tío y soñé con inventar una salsa de mango.'],
+  ['bici','Veloz','Repartidora en bici','#2672c6','Aprendí todas las calles llevando el pan de la mañana.'],
+  ['abuela','Tita','Abuela del mandado','#834185','Llevo medio siglo comprando aquí. Aún guardo mi primera lista.'],
+  ['musico','Son','Músico callejero','#ae6712','Cambié mi primer sueldo por una guitarra y estrené canción en la plaza.'],
 ] as const).map(([id,name,title,color,quote],i)=>({
-  ...FARMERS[i],id,name,title,color,quote,personality:title,unlockLevel:0
+  ...FARMERS[i],id,name,title,color,quote,personality:['Imaginativa y noctámbula','Atenta y bromista','Incansable','Audaz','Generosa','Sociable','Aventurera','Previsora','Romántico'][i],unlockLevel:0
 }));
 export const AVATARS = [...FARMERS,...NEIGHBORS];
 export const roster = (map?: string) => map === 'mexico' ? NEIGHBORS : FARMERS;
@@ -699,8 +705,16 @@ const streets = [
   'Mueblería','A la Posada','Cafetería','Florería','Buzón vecinal','Zapatería','Ruta oriente',
   'Pregón','Cine de barrio','Permiso','Plaza de artesanías'
 ];
+const signs: Record<number,string> = {
+  1:'de Doña Chabela', 3:'La Luna de Maíz', 6:'El Lápiz Travieso', 8:'Las Nubes de Tamarindo',
+  9:'El Cometa al Pastor', 11:'La Botica del Colibrí', 13:'Don Sana Sana', 14:'Los Bigotes de Azúcar',
+  16:'El Tornillo Bailarín', 18:'Las Tijeras de Oro', 19:'La Olla de la Abuela', 21:'El Mango Cantor',
+  23:'La Nieve de Abril', 24:'de los Mil Sabores', 26:'El Pistón de Pancho', 27:'Las Dos Golondrinas',
+  29:'El Cedro de Jacinta', 31:'La Taza Desvelada', 32:'Las Dalias de Inés', 34:'El Gato de Charol',
+  37:'Las Luciérnagas', 39:'Las Manos del Sol'
+};
 export const CITY_TILES: Tile[] = TILES.map((tile,id) => ({
-  ...tile, name: streets[id],
+  ...tile, name: [streets[id], signs[id]].filter(Boolean).join(' '),
   shortName: ({0:'SALIDA',1:'Tiendita',10:'Posada',12:'Agua',28:'Luz',37:'Cine',39:'Artesanías'} as Record<number,string>)[id] ?? streets[id],
   zone: tile.group ? ({
     huertos:'La Esquina',ribera:'El Callejón',invernaderos:'Los Portales',miel:'Los Oficios',
