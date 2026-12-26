@@ -1,4 +1,4 @@
-import type { ClientMessage, ServerMessage } from '../shared/types';
+import type { ClientMessage, GameConfig, ServerMessage } from '../shared/types';
 
 export interface StoredSession {
   roomCode: string;
@@ -34,6 +34,19 @@ export function clearSession(): void {
   } catch {
     // ignore
   }
+}
+
+export async function createRoom(config?: Partial<GameConfig>): Promise<{ code: string }> {
+  const res = await fetch('/api/rooms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config ? { config } : {}),
+  });
+  const data = (await res.json()) as { code?: string; error?: string };
+  if (!res.ok || !data.code) {
+    throw new Error(data.error || 'No se pudo crear la sala.');
+  }
+  return { code: data.code };
 }
 
 export class GameSocket {

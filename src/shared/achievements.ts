@@ -1,0 +1,141 @@
+import { GROUP_META } from './board';
+import { hashSeed, mulberry32 } from './rng';
+import type { GameState, PlayerStats } from './types';
+
+export interface AchievementDef {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  xp: number;
+  condition: string;
+}
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: 'first_buy', title: 'Primera Parcela', description: 'Compra tu primera propiedad en el valle.', icon: '🌱', xp: 50, condition: '1 propiedad comprada' },
+  { id: 'land_baron', title: 'Dueño del Valle', description: 'Compra 5 propiedades en una partida.', icon: '🏡', xp: 100, condition: '5 propiedades compradas' },
+  { id: 'full_group', title: 'Color Completo', description: 'Consigue todas las fincas de un mismo grupo.', icon: '🎨', xp: 120, condition: '1 grupo completo' },
+  { id: 'first_build', title: 'Primer Granero', description: 'Construye tu primera mejora agrícola.', icon: '🛖', xp: 60, condition: '1 mejora construida' },
+  { id: 'master_builder', title: 'Arquitecto Rural', description: 'Construye 5 mejoras en una partida.', icon: '🏗️', xp: 150, condition: '5 mejoras construidas' },
+  { id: 'finca_completa', title: 'Hacienda Dorada', description: 'Lleva una propiedad al nivel máximo (5).', icon: '👑', xp: 200, condition: 'Propiedad nivel 5' },
+  { id: 'rent_collector', title: 'Buena Cosecha', description: 'Cobra $500 en rentas en una partida.', icon: '💰', xp: 110, condition: '$500 en rentas' },
+  { id: 'rent_tycoon', title: 'Tesoro del Rancho', description: 'Cobra $1,500 en rentas en una partida.', icon: '💎', xp: 220, condition: '$1,500 en rentas' },
+  { id: 'first_trade', title: 'Buen Trato', description: 'Completa un trueque con otro jugador.', icon: '🤝', xp: 80, condition: '1 trueque completado' },
+  { id: 'auction_winner', title: 'Martillo de Oro', description: 'Gana una subasta de propiedad.', icon: '🔨', xp: 90, condition: '1 subasta ganada' },
+  { id: 'lucky_doubles', title: 'Doble Suerte', description: 'Saca dobles 3 veces en una partida.', icon: '🎲', xp: 75, condition: '3 dobles sacados' },
+  { id: 'plaza_regular', title: 'Viajero del Sol', description: 'Pasa por Plaza del Sol 4 veces.', icon: '☀️', xp: 90, condition: '4 vueltas completas' },
+  { id: 'rich_farmer', title: 'Alcancía Llena', description: 'Acumula $2,500 en efectivo.', icon: '🪙', xp: 140, condition: '$2,500 en efectivo' },
+  { id: 'coop_hero', title: 'Espíritu de Pueblo', description: 'Gana una partida en modo Cooperativo.', icon: '🌾', xp: 180, condition: 'Victoria cooperativa' },
+  { id: 'first_win', title: 'Campeón del Valle', description: 'Gana tu primera partida de Rancho Dorado.', icon: '🏆', xp: 200, condition: '1 victoria' },
+  { id: 'veteran_turn', title: 'Granjero Constante', description: 'Juega al menos 10 turnos en una partida.', icon: '⏳', xp: 60, condition: '10 turnos jugados' },
+];
+
+export const FARMER_TITLES: { minLevel: number; title: string }[] = [
+  { minLevel: 1, title: 'Semillero Novato' },
+  { minLevel: 3, title: 'Hortelano Alegre' },
+  { minLevel: 5, title: 'Granjero del Valle' },
+  { minLevel: 8, title: 'Maestro de Graneros' },
+  { minLevel: 12, title: 'Guardian de la Cosecha' },
+  { minLevel: 16, title: 'Hacendado Dorado' },
+  { minLevel: 20, title: 'Leyenda de Rancho Dorado' },
+];
+
+export function getLevelFromXp(xp: number): {
+  level: number;
+  title: string;
+  currentXp: number;
+  nextLevelXp: number;
+  progressPct: number;
+} {
+  const safeXp = Math.max(0, Math.floor(xp));
+  const perLevel = 250;
+  const level = Math.floor(safeXp / perLevel) + 1;
+  const currentXp = safeXp % perLevel;
+  const nextLevelXp = perLevel;
+  const progressPct = Math.round((currentXp / nextLevelXp) * 100);
+
+  let title = FARMER_TITLES[0].title;
+  for (const t of FARMER_TITLES) {
+    if (level >= t.minLevel) title = t.title;
+  }
+
+  return { level, title, currentXp, nextLevelXp, progressPct };
+}
+
+export interface DailyMissionDef {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  target: number;
+  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted';
+  rewardXp: number;
+}
+
+const MISSION_POOL: DailyMissionDef[] = [
+  { id: 'm_buy_2', title: 'Comprador Madrugador', description: 'Compra 2 propiedades hoy.', icon: '🏡', target: 2, metric: 'propertiesBought', rewardXp: 80 },
+  { id: 'm_build_2', title: 'Obra en el Rancho', description: 'Construye 2 mejoras hoy.', icon: '🛖', target: 2, metric: 'buildsDone', rewardXp: 90 },
+  { id: 'm_rent_300', title: 'Cosecha Activa', description: 'Cobra $300 en rentas hoy.', icon: '💰', target: 300, metric: 'rentCollected', rewardXp: 100 },
+  { id: 'm_turns_8', title: 'Vuelta Completa', description: 'Juega 8 turnos en el valle.', icon: '🎲', target: 8, metric: 'turnsTaken', rewardXp: 60 },
+  { id: 'm_trade_1', title: 'Vecino Amigable', description: 'Completa 1 trueque hoy.', icon: '🤝', target: 1, metric: 'tradesCompleted', rewardXp: 95 },
+];
+
+export function getDailyMissions(dateStr: string): DailyMissionDef[] {
+  const rng = mulberry32(hashSeed(`missions:${dateStr}`));
+  const pool = [...MISSION_POOL];
+  const out: DailyMissionDef[] = [];
+  for (let i = 0; i < 3 && pool.length > 0; i++) {
+    const idx = Math.floor(rng() * pool.length);
+    out.push(pool.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+export function evaluateAchievements(
+  stats: PlayerStats,
+  gameState: GameState,
+  myPlayerId: string,
+  prevUnlockedIds: string[],
+): { newlyUnlocked: AchievementDef[]; xpEarned: number } {
+  const unlocked = new Set(prevUnlockedIds);
+  const newlyUnlocked: AchievementDef[] = [];
+  const me = gameState.players.find((p) => p.id === myPlayerId);
+
+  const hasFullGroup = me
+    ? Object.values(GROUP_META).some((g) =>
+        g.tiles.every((tid) => gameState.properties[tid]?.ownerId === me.id),
+      )
+    : false;
+  const hasMaxLevel = me
+    ? Object.values(gameState.properties).some((p) => p.ownerId === me.id && p.level >= 5)
+    : false;
+
+  const checks: Record<string, boolean> = {
+    first_buy: stats.propertiesBought >= 1,
+    land_baron: stats.propertiesBought >= 5,
+    full_group: hasFullGroup,
+    first_build: stats.buildsDone >= 1,
+    master_builder: stats.buildsDone >= 5,
+    finca_completa: hasMaxLevel,
+    rent_collector: stats.rentCollected >= 500,
+    rent_tycoon: stats.rentCollected >= 1500,
+    first_trade: stats.tradesCompleted >= 1,
+    auction_winner: stats.auctionsWon >= 1,
+    lucky_doubles: stats.doublesRolled >= 3,
+    plaza_regular: stats.timesPassedStart >= 4,
+    rich_farmer: Boolean(me && me.money >= 2500),
+    coop_hero: Boolean(gameState.coopWon),
+    first_win: gameState.phase === 'finished' && (gameState.winnerId === myPlayerId || (me?.team && gameState.winnerTeam === me.team) || gameState.coopWon),
+    veteran_turn: stats.turnsTaken >= 10,
+  };
+
+  let xpEarned = 0;
+  for (const def of ACHIEVEMENTS) {
+    if (!unlocked.has(def.id) && checks[def.id]) {
+      newlyUnlocked.push(def);
+      xpEarned += def.xp;
+    }
+  }
+
+  return { newlyUnlocked, xpEarned };
+}

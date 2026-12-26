@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../shared/version';
 import { GameRoom, type Env } from './GameRoom';
 
 export { GameRoom };
@@ -19,16 +20,30 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/health') {
-      return Response.json({ ok: true, service: 'rancho-dorado' });
+      return Response.json({ ok: true, service: 'rancho-dorado', version: APP_VERSION });
     }
 
     if (url.pathname === '/api/rooms' && request.method === 'POST') {
+      let bodyText = '';
+      try {
+        const json = await request.json() as { config?: unknown };
+        if (json && typeof json === 'object' && json.config) {
+          bodyText = JSON.stringify({ config: json.config });
+        }
+      } catch {
+        // Optional JSON body
+      }
+
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = generateRoomCode();
         const stub = env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName(code));
         const infoRes = await stub.fetch(`https://room.internal/info?code=${code}`);
         if (infoRes.status === 404) {
-          await stub.fetch(`https://room.internal/init?code=${code}`, { method: 'POST' });
+          await stub.fetch(`https://room.internal/init?code=${code}`, {
+            method: 'POST',
+            headers: bodyText ? { 'Content-Type': 'application/json' } : undefined,
+            body: bodyText || undefined,
+          });
           return Response.json({ code });
         }
       }
@@ -53,6 +68,13 @@ export default {
       });
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    const contentType = assetRes.headers.get('content-type') || '';
+    if (contentType.includes('text/html')) {
+      const cloned = new Response(assetRes.body, assetRes);
+      cloned.headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      return cloned;
+    }
+    return assetRes;
   },
 } satisfies ExportedHandler<Env>;

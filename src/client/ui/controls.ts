@@ -2,6 +2,7 @@ import {
   GROUP_META,
   JAIL_FINE,
   TILES,
+  UPGRADE_STAGE_NAMES,
   getMortgageValue,
   getUnmortgageCost,
 } from '../../shared/board';
@@ -30,6 +31,27 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
     return `<div class="wait-msg">Estás observando la partida.</div>`;
   }
 
+  // Pending incoming trade alert (always actionable)
+  if (state.pendingTrade && state.pendingTrade.toId === myPlayerId) {
+    const from = state.players.find((p) => p.id === state.pendingTrade!.fromId);
+    const t = state.pendingTrade;
+    return `
+      <div class="action-card">
+        <div class="action-summary" style="border-color:var(--gold);">
+          <span>🤝 Trueque de ${from?.emoji ?? ''} ${esc(from?.name ?? 'Vecino')}</span>
+          <span class="tabular" style="font-size:0.9rem;">
+            ${t.offerMoney > 0 ? `+$${t.offerMoney}` : ''}${t.offerTiles.length > 0 ? ` · ${t.offerTiles.length} finca(s)` : ''}
+          </span>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-primary btn-sm" id="btn-accept-trade">Aceptar</button>
+          <button class="btn btn-danger btn-sm" id="btn-reject-trade">Rechazar</button>
+          <button class="btn btn-soft btn-sm" id="btn-open-trade-detail">Ver detalle</button>
+        </div>
+      </div>
+    `;
+  }
+
   if (state.phase === 'auction' && state.auction) {
     const tile = TILES[state.auction.tileId];
     const leader = state.players.find((p) => p.id === state.auction!.highestBidderId);
@@ -43,7 +65,7 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
           <span>🔨 Subasta: ${tile.icon} ${esc(tile.name)}</span>
           <span class="tabular" style="color:var(--barn-dark);">⏱ ${secs}s</span>
         </div>
-        <div style="font-size:0.86rem;font-weight:800;text-align:center;">
+        <div style="font-size:0.92rem;font-weight:800;text-align:center;">
           Mejor puja: <strong class="tabular">$${state.auction.highestBid}</strong>
           ${leader ? `(${leader.emoji} ${esc(leader.name)})` : '(nadie aún)'}
         </div>
@@ -66,8 +88,8 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
       return `
         <div class="action-card">
           <div class="action-summary" style="border-color:var(--barn);">
-            <span>⚠️ Debes pagar</span>
-            <span class="tabular" style="color:var(--barn-dark);font-size:1.1rem;">$${state.pendingDebt.amount}</span>
+            <span>⚠️ Debes pagar (${esc(state.pendingDebt.reason)})</span>
+            <span class="tabular" style="color:var(--barn-dark);font-size:1.15rem;">$${state.pendingDebt.amount}</span>
           </div>
           <div class="action-row">
             <button class="btn btn-primary btn-sm" id="btn-resolve-debt" ${canPay ? '' : 'disabled'}>Pagar deuda</button>
@@ -82,7 +104,7 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
   }
 
   if (!isMyTurn) {
-    return `<div class="wait-msg">⏳ Turno de ${current?.emoji ?? ''} ${esc(current?.name ?? '...')}</div>`;
+    return `<div class="wait-msg">⏳ Turno de ${current?.emoji ?? ''} ${esc(current?.name ?? '...')}${current?.isBot ? ' (Bot)' : ''}</div>`;
   }
 
   if (state.phase === 'rolling') {
@@ -90,19 +112,19 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
       return `
         <div class="action-card">
           <div class="action-summary">
-            <span>🚧 Estás en El Corral</span>
+            <span>🛏️ Reposo en Clínica</span>
             <span>Intento ${me.jailTurns + 1}/3</span>
           </div>
           <div class="action-row">
             <button class="btn btn-primary btn-sm" id="btn-roll">🎲 Tirar dobles</button>
             <button class="btn btn-gold btn-sm" id="btn-pay-jail" ${me.money < JAIL_FINE ? 'disabled' : ''}>Pagar $${JAIL_FINE}</button>
-            ${me.jailCards > 0 ? `<button class="btn btn-soft btn-sm" id="btn-use-jail-card">🎟️ Usar pase</button>` : ''}
+            ${me.jailCards > 0 ? `<button class="btn btn-soft btn-sm" id="btn-use-jail-card">🍵 Usar pase</button>` : ''}
           </div>
         </div>
       `;
     }
     return `
-      <button class="btn btn-primary" id="btn-roll" style="width:100%;font-size:1.25rem;">
+      <button class="btn btn-primary" id="btn-roll" style="width:100%;font-size:1.22rem;">
         🎲 ¡Tirar Dados!
       </button>
     `;
@@ -116,11 +138,11 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
       <div class="action-card">
         <div class="action-summary">
           <span>${tile.icon} ${esc(tile.name)}</span>
-          <span class="tabular" style="color:var(--meadow-dark);font-size:1.1rem;">$${price}</span>
+          <span class="tabular" style="color:var(--meadow-dark);font-size:1.15rem;">$${price}</span>
         </div>
         <div class="action-row">
           <button class="btn btn-primary" id="btn-buy" ${canBuy ? '' : 'disabled'}>Comprar ($${price})</button>
-          <button class="btn btn-gold" id="btn-decline">Subastar</button>
+          <button class="btn btn-gold" id="btn-decline">${state.config.auctionEnabled ? 'Subastar' : 'Pasar'}</button>
         </div>
       </div>
     `;
@@ -128,7 +150,7 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
 
   if (state.phase === 'turn_end') {
     return `
-      <button class="btn ${state.rolledDoubles && !me.inJail ? 'btn-gold' : 'btn-primary'}" id="btn-end-turn" style="width:100%;">
+      <button class="btn ${state.rolledDoubles && !me.inJail ? 'btn-gold' : 'btn-primary'}" id="btn-end-turn" style="width:100%;font-size:1.12rem;">
         ${state.rolledDoubles && !me.inJail ? '🎲 Tirar de nuevo (¡Dobles!)' : '✅ Terminar Turno'}
       </button>
     `;
@@ -143,6 +165,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
   const owner = prop?.ownerId ? state.players.find((p) => p.id === prop.ownerId) : undefined;
   const isMine = prop?.ownerId === myPlayerId;
   const groupMeta = tile.group ? GROUP_META[tile.group] : undefined;
+  const stageName = prop ? UPGRADE_STAGE_NAMES[Math.min(5, Math.max(0, prop.level))] : '';
 
   let actions = '';
   if (isMine && prop) {
@@ -165,11 +188,11 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       !prop.mortgaged && (!tile.group || !groupHasImprovements(state, tile.group));
 
     actions = `
-      <div class="action-row" style="margin-top:6px;">
+      <div class="action-row" style="margin-top:8px;">
         ${
           tile.type === 'property' && tile.upgradeCost
             ? `<button class="btn btn-primary btn-sm" data-build="${tile.id}" ${canBuild ? '' : 'disabled'}>
-                ${prop.level === 4 ? `🏡 Hacienda ($${tile.upgradeCost})` : `🛖 Granero ($${tile.upgradeCost})`}
+                ${prop.level >= 5 ? 'Nivel Máximo' : `⬆️ ${UPGRADE_STAGE_NAMES[prop.level + 1]} ($${tile.upgradeCost})`}
               </button>`
             : ''
         }
@@ -194,32 +217,34 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
   }
 
   return `
-    <div style="text-align:center;font-size:2.4rem;">${tile.icon}</div>
+    <div style="text-align:center;font-size:2.6rem;line-height:1.1;">${tile.icon}</div>
+    <div style="text-align:center;font-size:0.88rem;font-weight:900;color:var(--ink-muted);">Zona: ${esc(tile.zone)}</div>
     ${
       groupMeta
-        ? `<div style="text-align:center;font-weight:900;color:${groupMeta.color};">Grupo ${groupMeta.name}</div>`
+        ? `<div style="text-align:center;font-weight:900;color:${groupMeta.color};font-size:1rem;">Grupo ${groupMeta.name}</div>`
         : ''
     }
-    ${tile.description ? `<p style="margin:0;font-weight:700;text-align:center;">${esc(tile.description)}</p>` : ''}
+    ${tile.description ? `<p style="margin:0;font-weight:700;text-align:center;font-size:0.98rem;">${esc(tile.description)}</p>` : ''}
     ${
       tile.price
         ? `<div class="action-summary">
             <span>Precio</span><strong class="tabular">$${tile.price}</strong>
           </div>
           <div class="action-summary">
-            <span>Dueño</span><strong>${owner ? `${owner.emoji} ${esc(owner.name)}` : 'Disponible'}</strong>
-          </div>`
+            <span>Dueño</span><strong>${owner ? `<span style="color:${owner.color};">●</span> ${owner.emoji} ${esc(owner.name)}` : 'Disponible'}</strong>
+          </div>
+          ${owner && tile.type === 'property' ? `<div class="action-summary"><span>Etapa 3D</span><strong>${prop?.mortgaged ? 'Hipotecada' : `${stageName} (Niv. ${prop?.level ?? 0})`}</strong></div>` : ''}`
         : ''
     }
     ${
       tile.rents
         ? `<table class="rent-table">
-            <tr><td>Renta base (×2 con grupo)</td><td class="tabular">$${tile.rents[0]}</td></tr>
-            <tr><td>1 Granero 🛖</td><td class="tabular">$${tile.rents[1]}</td></tr>
-            <tr><td>2 Graneros</td><td class="tabular">$${tile.rents[2]}</td></tr>
-            <tr><td>3 Graneros</td><td class="tabular">$${tile.rents[3]}</td></tr>
-            <tr><td>4 Graneros</td><td class="tabular">$${tile.rents[4]}</td></tr>
-            <tr><td>Hacienda 🏡</td><td class="tabular">$${tile.rents[5]}</td></tr>
+            <tr><td>Base (×2 con grupo)</td><td class="tabular">$${tile.rents[0]}</td></tr>
+            <tr><td>1 · Cultivo 🌱</td><td class="tabular">$${tile.rents[1]}</td></tr>
+            <tr><td>2 · Granero 🛖</td><td class="tabular">$${tile.rents[2]}</td></tr>
+            <tr><td>3 · Granero + Silo 🌾</td><td class="tabular">$${tile.rents[3]}</td></tr>
+            <tr><td>4 · Casa Rural 🏠</td><td class="tabular">$${tile.rents[4]}</td></tr>
+            <tr><td>5 · Finca Completa 🏡</td><td class="tabular">$${tile.rents[5]}</td></tr>
           </table>`
         : ''
     }
@@ -234,7 +259,7 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): st
     .sort((a, b) => a - b);
 
   if (ownedIds.length === 0) {
-    return `<div class="wait-msg">Aún no tienes fincas. ¡Compra cuando caigas en una casilla libre!</div>`;
+    return `<div class="wait-msg">Aún no tienes propiedades. ¡Compra cuando caigas en una casilla libre!</div>`;
   }
 
   return ownedIds
@@ -242,7 +267,13 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): st
       const tile = TILES[tid];
       const prop = state.properties[tid];
       const groupColor = tile.group ? GROUP_META[tile.group].color : '#888';
-      const levelTxt = prop.level === 5 ? '🏡 Hacienda' : prop.level > 0 ? `🛖 ${prop.level} granero(s)` : 'Sin mejoras';
+      const stageTxt = prop.mortgaged
+        ? 'HIPOTECADA'
+        : tile.type === 'property'
+          ? `${UPGRADE_STAGE_NAMES[Math.min(5, prop.level)]} (Niv. ${prop.level})`
+          : tile.type === 'station'
+            ? 'Transporte'
+            : 'Servicio';
 
       return `
         <div class="prop-list-item">
@@ -251,10 +282,10 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): st
               <span class="color-swatch" style="background:${groupColor};"></span>
               ${tile.icon} ${esc(tile.name)}
             </span>
-            <span style="font-size:0.8rem;color:var(--ink-muted);">${prop.mortgaged ? 'HIPOTECADA' : levelTxt}</span>
+            <span style="font-size:0.84rem;color:var(--ink-muted);font-weight:800;">${stageTxt}</span>
           </div>
           <div class="action-row">
-            <button class="btn btn-soft btn-sm" data-inspect="${tile.id}">Administrar</button>
+            <button class="btn btn-soft btn-sm" data-inspect="${tile.id}">Administrar / Mejorar</button>
           </div>
         </div>
       `;
@@ -264,14 +295,14 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string): st
 
 export function renderRulesHtml(): string {
   return `
-    <div style="font-size:0.94rem;font-weight:700;line-height:1.45;display:flex;flex-direction:column;gap:8px;">
-      <p style="margin:0;"><strong>Objetivo:</strong> Sé el último granjero en pie administrando tus monedas, fincas y cosechas.</p>
-      <p style="margin:0;"><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan directo a <strong>El Corral</strong>.</p>
-      <p style="margin:0;"><strong>Plaza del Sol:</strong> Cada vez que pasas o caes aquí cobras <strong>$200</strong>.</p>
-      <p style="margin:0;"><strong>Comprar o subastar:</strong> Al caer en una finca libre puedes comprarla o mandarla a <strong>subasta rápida</strong> (15 segundos).</p>
-      <p style="margin:0;"><strong>Graneros y Haciendas:</strong> Cuando tengas todas las fincas del mismo color puedes construir hasta 4 graneros y luego 1 <strong>Hacienda</strong>, siempre de forma pareja.</p>
-      <p style="margin:0;"><strong>Hipotecas:</strong> Puedes hipotecar fincas sin mejoras para obtener la mitad de su valor en efectivo. Una finca hipotecada no cobra renta.</p>
-      <p style="margin:0;"><strong>El Corral:</strong> Sal sacando dobles, pagando <strong>$50</strong> o usando un <em>Pase de Salida Libre</em>.</p>
+    <div style="font-size:0.96rem;font-weight:700;line-height:1.5;display:flex;flex-direction:column;gap:8px;">
+      <p style="margin:0;"><strong>Objetivo:</strong> Haz prosperar tus propiedades en el valle. Sé el último granjero en pie o lidera el ranking al final de las rondas.</p>
+      <p style="margin:0;"><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan a <strong>Reposo en Clínica (2:00 AM)</strong>.</p>
+      <p style="margin:0;"><strong>Plaza del Valle (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong> con celebración.</p>
+      <p style="margin:0;"><strong>Comprar o subastar:</strong> Al caer en una casilla libre puedes comprarla o mandarla a <strong>subasta rápida</strong> (15s).</p>
+      <p style="margin:0;"><strong>Evolución 3D:</strong> Al reunir todas las casillas del mismo color mejoras de forma pareja: <em>Semillas → Cultivo → Granero → Granero+Silo → Casa Rural → Finca Completa</em>.</p>
+      <p style="margin:0;"><strong>Trueques:</strong> Cambia dinero, propiedades sin mejoras o pases de salida con otros jugadores en cualquier momento.</p>
+      <p style="margin:0;"><strong>Hipotecas:</strong> Hipoteca casillas sin mejoras para obtener efectivo al instante (50%). Las hipotecadas no cobran renta.</p>
     </div>
   `;
 }
@@ -281,19 +312,28 @@ export function renderWinnerHtml(state: GameState): string {
     (a, b) => calculateNetWorth(state, b.id) - calculateNetWorth(state, a.id),
   );
   const winner = state.players.find((p) => p.id === state.winnerId) ?? ranked[0];
+  const isCoop = state.config.mode === 'coop';
+  const isTeams = state.config.mode === 'teams';
+
+  const heading = isCoop
+    ? state.coopWon
+      ? '🤝 ¡El Centro Comunitario está salvado!'
+      : '🤝 Fin del modo Cooperativo'
+    : isTeams && state.winnerTeam
+      ? `🚩 ¡Gana el Equipo ${state.winnerTeam === 'sol' ? 'Sol ☀️' : 'Río 💧'}!`
+      : `🏆 ¡${winner?.emoji ?? ''} ${esc(winner?.name ?? 'Ganador')} ganó la partida!`;
 
   return `
-    <div style="text-align:center;display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:3rem;">🏆</div>
-      <div style="font-family:var(--font-display);font-size:1.5rem;color:var(--wood);">
-        ¡${winner?.emoji ?? ''} ${esc(winner?.name ?? 'Ganador')} ganó la partida!
-      </div>
+    <div style="text-align:center;display:flex;flex-direction:column;gap:12px;">
+      <div style="font-size:3.2rem;line-height:1;">${isCoop ? (state.coopWon ? '🎉' : '🌱') : '🏆'}</div>
+      <div style="font-family:var(--font-display);font-size:1.45rem;color:var(--wood);">${heading}</div>
+      ${isCoop ? `<div style="font-weight:800;color:var(--meadow-dark);">Fondo comunitario: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
       <div class="waiting-list">
         ${ranked
           .map(
             (p, i) => `
           <div class="waiting-item">
-            <div class="left"><span>#${i + 1}</span><span class="emo">${p.emoji}</span><span>${esc(p.name)}</span></div>
+            <div class="left"><span>#${i + 1}</span><span class="emo">${p.emoji}</span><span>${esc(p.name)}${p.team ? ` (${p.team === 'sol' ? '☀️' : '💧'})` : ''}</span></div>
             <strong class="tabular" style="color:var(--meadow-dark);">$${calculateNetWorth(state, p.id)}</strong>
           </div>`,
           )

@@ -1,0 +1,223 @@
+export type GraphicsQuality = 'auto' | 'high' | 'medium' | 'low';
+export type CameraMode = 'follow' | 'overview' | 'top';
+
+export interface ProfileStats {
+  propertiesBought: number;
+  rentCollected: number;
+  timesPassedStart: number;
+  tradesCompleted: number;
+  buildsDone: number;
+  auctionsWon: number;
+}
+
+export interface DailyMissionsState {
+  date: string;
+  progress: Record<string, number>;
+  claimed: string[];
+}
+
+export interface ProfileSettings {
+  musicVolume: number;
+  sfxVolume: number;
+  muted: boolean;
+  quality: GraphicsQuality;
+  shadows: boolean;
+  reducedMotion: boolean;
+  highContrast: boolean;
+  colorblind: boolean;
+  cameraMode: CameraMode;
+}
+
+export interface PlayerProfile {
+  xp: number;
+  gamesPlayed: number;
+  wins: number;
+  bestNetWorth: number;
+  currentStreak: number;
+  bestStreak: number;
+  dailyBestScore: number;
+  dailyBestDate: string;
+  unlockedAchievements: string[];
+  tutorialSeen: boolean;
+  stats: ProfileStats;
+  dailyMissions: DailyMissionsState;
+  settings: ProfileSettings;
+}
+
+export const PROFILE_STORAGE_KEY = 'rancho_dorado_profile_v2';
+
+export function todayDateString(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function createDefaultProfile(): PlayerProfile {
+  const today = todayDateString();
+  return {
+    xp: 0,
+    gamesPlayed: 0,
+    wins: 0,
+    bestNetWorth: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    dailyBestScore: 0,
+    dailyBestDate: today,
+    unlockedAchievements: [],
+    tutorialSeen: false,
+    stats: {
+      propertiesBought: 0,
+      rentCollected: 0,
+      timesPassedStart: 0,
+      tradesCompleted: 0,
+      buildsDone: 0,
+      auctionsWon: 0,
+    },
+    dailyMissions: {
+      date: today,
+      progress: {},
+      claimed: [],
+    },
+    settings: {
+      musicVolume: 0.45,
+      sfxVolume: 0.7,
+      muted: false,
+      quality: 'auto',
+      shadows: true,
+      reducedMotion: false,
+      highContrast: false,
+      colorblind: false,
+      cameraMode: 'follow',
+    },
+  };
+}
+
+export function loadProfile(): PlayerProfile {
+  const fallback = createDefaultProfile();
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
+    const merged: PlayerProfile = {
+      ...fallback,
+      ...parsed,
+      unlockedAchievements: Array.isArray(parsed.unlockedAchievements)
+        ? parsed.unlockedAchievements
+        : [],
+      stats: {
+        ...fallback.stats,
+        ...(parsed.stats ?? {}),
+      },
+      dailyMissions: {
+        date: parsed.dailyMissions?.date ?? fallback.dailyMissions.date,
+        progress: { ...(parsed.dailyMissions?.progress ?? {}) },
+        claimed: Array.isArray(parsed.dailyMissions?.claimed)
+          ? [...parsed.dailyMissions.claimed]
+          : [],
+      },
+      settings: {
+        ...fallback.settings,
+        ...(parsed.settings ?? {}),
+      },
+    };
+    return resetDailyMissionsIfNeeded(merged, todayDateString());
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveProfile(p: PlayerProfile): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(p));
+  } catch {
+    // Ignorar errores de cuota o modo privado.
+  }
+}
+
+export function applyAccessibilitySettings(settings: ProfileSettings): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.setAttribute('data-contrast', settings.highContrast ? 'high' : 'normal');
+  root.setAttribute(
+    'data-reduced-motion',
+    settings.reducedMotion ? 'true' : 'false',
+  );
+  root.setAttribute('data-colorblind', settings.colorblind ? 'true' : 'false');
+}
+
+export function resetDailyMissionsIfNeeded(
+  p: PlayerProfile,
+  dateStr: string,
+): PlayerProfile {
+  if (p.dailyMissions.date === dateStr) return p;
+  return {
+    ...p,
+    dailyMissions: {
+      date: dateStr,
+      progress: {},
+      claimed: [],
+    },
+  };
+}
+
+export function recordGameStart(p: PlayerProfile): PlayerProfile {
+  return {
+    ...p,
+    gamesPlayed: p.gamesPlayed + 1,
+  };
+}
+
+export function recordMissionProgress(
+  p: PlayerProfile,
+  missionId: string,
+  delta: number,
+): PlayerProfile {
+  if (delta <= 0) return p;
+  const synced = resetDailyMissionsIfNeeded(p, todayDateString());
+  const current = synced.dailyMissions.progress[missionId] ?? 0;
+  return {
+    ...synced,
+    dailyMissions: {
+      ...synced.dailyMissions,
+      progress: {
+        ...synced.dailyMissions.progress,
+        [missionId]: current + delta,
+      },
+    },
+  };
+}
+
+export function claimMissionReward(
+  p: PlayerProfile,
+  missionId: string,
+  xpReward: number,
+): PlayerProfile {
+  const synced = resetDailyMissionsIfNeeded(p, todayDateString());
+  if (synced.dailyMissions.claimed.includes(missionId)) return synced;
+  return {
+    ...synced,
+    xp: synced.xp + Math.max(0, xpReward),
+    dailyMissions: {
+      ...synced.dailyMissions,
+      claimed: [...synced.dailyMissions.claimed, missionId],
+    },
+  };
+}
+
+export function getLevelFromXp(xp: number): {
+  level: number;
+  currentXp: number;
+  nextLevelXp: number;
+  progress: number;
+} {
+  const safeXp = Math.max(0, Math.floor(xp));
+  const perLevel = 250;
+  const level = Math.floor(safeXp / perLevel) + 1;
+  const currentXp = safeXp % perLevel;
+  return {
+    level,
+    currentXp,
+    nextLevelXp: perLevel,
+    progress: Math.min(1, currentXp / perLevel),
+  };
+}

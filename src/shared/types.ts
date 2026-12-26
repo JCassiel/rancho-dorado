@@ -11,11 +11,13 @@ export type TileType =
   | 'rest';
 
 export type ColorGroup =
-  | 'huerta'
-  | 'prado'
-  | 'frutal'
+  | 'huertos'
+  | 'ribera'
+  | 'invernaderos'
   | 'miel'
+  | 'mercado'
   | 'bosque'
+  | 'lago'
   | 'hacienda';
 
 export type AvatarId =
@@ -26,13 +28,68 @@ export type AvatarId =
   | 'pig'
   | 'sheep'
   | 'frog'
-  | 'bee';
+  | 'bee'
+  | 'owl'
+  | 'cat'
+  | 'dog'
+  | 'duck';
+
+export type AccessibleShape =
+  | 'circle'
+  | 'diamond'
+  | 'star'
+  | 'triangle'
+  | 'square'
+  | 'hex'
+  | 'heart'
+  | 'clover'
+  | 'sun'
+  | 'moon'
+  | 'leaf'
+  | 'drop';
 
 export interface AvatarDef {
   id: AvatarId;
   name: string;
+  title: string;
   emoji: string;
   color: string;
+  accentColor: string;
+  shape: AccessibleShape;
+  symbol: string;
+  personality: string;
+  quote: string;
+  unlockLevel?: number;
+}
+
+export type GameMode =
+  | 'classic'
+  | 'quick'
+  | 'coop'
+  | 'teams'
+  | 'solo_bots'
+  | 'online'
+  | 'fiesta'
+  | 'daily';
+
+export type BotDifficulty = 'easy' | 'medium' | 'hard';
+
+export type Season = 'primavera' | 'verano' | 'otono' | 'invierno';
+
+export type WeatherType = 'sol' | 'lluvia' | 'atardecer' | 'niebla';
+
+export type TeamId = 'sol' | 'rio';
+
+export interface GameConfig {
+  mode: GameMode;
+  startingMoney: number;
+  maxRounds: number | null;
+  turnTimerSec: number | null;
+  botDifficulty: BotDifficulty;
+  auctionEnabled: boolean;
+  weatherEvents: boolean;
+  seed?: string;
+  coopTarget?: number;
 }
 
 export interface Tile {
@@ -41,9 +98,10 @@ export interface Tile {
   shortName: string;
   type: TileType;
   icon: string;
+  zone: string;
   group?: ColorGroup;
   price?: number;
-  /** Rents: [base, 1 granero, 2 graneros, 3 graneros, 4 graneros, hacienda] */
+  /** Rents: [base, cultivo, granero, granero+silo, casa rural, finca completa] */
   rents?: [number, number, number, number, number, number];
   upgradeCost?: number;
   taxAmount?: number;
@@ -72,6 +130,18 @@ export interface Card {
   effect: CardEffect;
 }
 
+export interface PlayerStats {
+  turnsTaken: number;
+  propertiesBought: number;
+  rentCollected: number;
+  rentPaid: number;
+  timesPassedStart: number;
+  doublesRolled: number;
+  tradesCompleted: number;
+  auctionsWon: number;
+  buildsDone: number;
+}
+
 export interface Player {
   id: string;
   sessionToken?: string;
@@ -88,12 +158,18 @@ export interface Player {
   bankrupt: boolean;
   connected: boolean;
   isHost: boolean;
+  isBot: boolean;
+  botDifficulty?: BotDifficulty;
+  team?: TeamId;
+  title?: string;
+  farmerLevel?: number;
   joinedAt: number;
+  stats: PlayerStats;
 }
 
 export interface PropertyState {
   ownerId: string | null;
-  level: number; // 0 = base, 1-4 = graneros, 5 = hacienda
+  level: number; // 0 = parcela/semillas, 1 = cultivo, 2 = granero, 3 = granero+silo, 4 = casa rural, 5 = finca completa
   mortgaged: boolean;
 }
 
@@ -110,6 +186,55 @@ export interface PendingDebt {
   creditorId: string | null; // null = bank
   amount: number;
   reason: string;
+}
+
+export interface TradeOffer {
+  id: string;
+  fromId: string;
+  toId: string;
+  offerMoney: number;
+  requestMoney: number;
+  offerTiles: number[];
+  requestTiles: number[];
+  offerJailCards: number;
+  requestJailCards: number;
+  createdAt: number;
+}
+
+export type MoneyEventKind =
+  | 'start'
+  | 'rent'
+  | 'buy'
+  | 'tax'
+  | 'card'
+  | 'build'
+  | 'sell'
+  | 'mortgage'
+  | 'auction'
+  | 'trade'
+  | 'festival'
+  | 'coop';
+
+export interface MoneyEvent {
+  seq: number;
+  ts: number;
+  playerId: string;
+  otherPlayerId?: string;
+  delta: number;
+  reason: string;
+  kind: MoneyEventKind;
+  tileId?: number;
+}
+
+export interface ActiveEvent {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  rentMultiplier: number;
+  marketMultiplier: number;
+  bonusGroup?: ColorGroup;
+  expiresRound: number;
 }
 
 export interface MoveAnimation {
@@ -157,6 +282,7 @@ export type GamePhase =
 export interface GameState {
   roomCode: string;
   phase: GamePhase;
+  config: GameConfig;
   players: Player[];
   turnOrder: string[];
   currentTurnIndex: number;
@@ -166,14 +292,27 @@ export interface GameState {
   pendingTileId: number | null;
   auction: AuctionState | null;
   pendingDebt: PendingDebt | null;
+  pendingTrade: TradeOffer | null;
   lastMove: MoveAnimation | null;
   lastCard: LastCardDrawn | null;
+  recentMoneyEvents: MoneyEvent[];
   chanceDeck: string[];
   communityDeck: string[];
   log: LogEntry[];
   chat: ChatMessage[];
   winnerId: string | null;
+  winnerTeam: TeamId | null;
+  coopFund: number;
+  coopTarget: number;
+  coopWon: boolean;
   turnNumber: number;
+  roundNumber: number;
+  season: Season;
+  weather: WeatherType;
+  marketMultiplier: number;
+  activeEvent: ActiveEvent | null;
+  turnDeadlineAt: number | null;
+  rngState?: number;
   seq: number;
   updatedAt: number;
 }
@@ -181,6 +320,9 @@ export interface GameState {
 export type ClientMessage =
   | { type: 'JOIN'; name: string; avatar: AvatarId; playerId?: string; sessionToken?: string }
   | { type: 'RECONNECT'; playerId: string; sessionToken: string }
+  | { type: 'UPDATE_CONFIG'; config: Partial<GameConfig> }
+  | { type: 'ADD_BOT'; difficulty?: BotDifficulty }
+  | { type: 'REMOVE_BOT'; botId: string }
   | { type: 'START_GAME' }
   | { type: 'ROLL_DICE' }
   | { type: 'BUY_PROPERTY' }
@@ -193,10 +335,15 @@ export type ClientMessage =
   | { type: 'UNMORTGAGE'; tileId: number }
   | { type: 'PAY_JAIL_FINE' }
   | { type: 'USE_JAIL_CARD' }
+  | { type: 'PROPOSE_TRADE'; offer: Omit<TradeOffer, 'id' | 'fromId' | 'createdAt'> }
+  | { type: 'ACCEPT_TRADE'; tradeId: string }
+  | { type: 'REJECT_TRADE'; tradeId: string }
+  | { type: 'CANCEL_TRADE'; tradeId: string }
   | { type: 'RESOLVE_DEBT' }
   | { type: 'DECLARE_BANKRUPTCY' }
   | { type: 'END_TURN' }
   | { type: 'CHAT'; text: string }
+  | { type: 'REACTION'; emoji: string }
   | { type: 'RESET_LOBBY' }
   | { type: 'PING' };
 

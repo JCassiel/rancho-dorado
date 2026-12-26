@@ -7,19 +7,95 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#3B8A4E" />
+    <meta name="app-version" content="2.0.0" />
     <meta
       name="description"
-      content="Rancho Dorado — Juego de mesa multijugador en tiempo real de granja cute, creado desde cero para jugar en celular con amigos."
+      content="Rancho Dorado — Juego 3D original de granja, propiedades, cultivos, clima, bots y multijugador en tiempo real."
     />
-    <title>Rancho Dorado — Tablero de Granja Multijugador</title>
+    <title>Rancho Dorado — Juego 3D de Granja y Propiedades</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap"
       rel="stylesheet"
     />
+    <style>
+      #boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: radial-gradient(circle at 50% 35%, #fff9e6 0%, #f3e0b8 65%, #e2c18a 100%);
+        color: #5c3a21;
+        font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+        transition: opacity 0.35s ease, visibility 0.35s ease;
+      }
+      #boot-loader.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #boot-loader .boot-badge {
+        width: 84px;
+        height: 84px;
+        border-radius: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 46px;
+        background: linear-gradient(145deg, #ffea9c, #e5a024);
+        border: 4px solid #5c3a21;
+        box-shadow: 0 6px 0 #5c3a21, 0 12px 24px rgba(44, 26, 14, 0.22);
+        animation: boot-bob 1.4s ease-in-out infinite;
+      }
+      #boot-loader .boot-title {
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      #boot-loader .boot-sub {
+        font-family: 'Nunito', system-ui, sans-serif;
+        font-size: 0.98rem;
+        font-weight: 800;
+        color: #7a4e2d;
+      }
+      #boot-loader .boot-bar {
+        width: 210px;
+        height: 12px;
+        border-radius: 999px;
+        background: rgba(92, 58, 33, 0.16);
+        border: 2px solid #5c3a21;
+        overflow: hidden;
+      }
+      #boot-loader .boot-fill {
+        height: 100%;
+        width: 45%;
+        background: linear-gradient(90deg, #3b8a4e, #6bc46d, #e5a024);
+        border-radius: 999px;
+        animation: boot-slide 1.2s ease-in-out infinite;
+      }
+      @keyframes boot-bob {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-7px); }
+      }
+      @keyframes boot-slide {
+        0% { transform: translateX(-60%); width: 45%; }
+        50% { transform: translateX(40%); width: 65%; }
+        100% { transform: translateX(220%); width: 45%; }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-loader" aria-live="polite">
+      <div class="boot-badge">🌻</div>
+      <div class="boot-title">Rancho Dorado</div>
+      <div class="boot-sub">Preparando el pueblo 3D...</div>
+      <div class="boot-bar"><div class="boot-fill"></div></div>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/client/main.ts"></script>
   </body>
