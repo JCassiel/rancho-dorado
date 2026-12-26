@@ -38,7 +38,7 @@ try {
     });
   });
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
-  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'2.7.1');
+  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'2.8.0');
   await page.click('[data-map=mexico]');
   await page.fill('#input-name','Pico');
   await page.click('[data-avatar=chile]');

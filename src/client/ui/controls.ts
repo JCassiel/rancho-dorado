@@ -332,7 +332,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       !prop.mortgaged && (!tile.group || !groupHasImprovements(state, tile.group));
 
     actions = `
-      ${tile.rents && prop.level<5 ? `<p class="harvest">Renta actual $${calculateRent(state,tileId,7)} → $${calculateRent({...state,properties:{...state.properties,[tileId]:{...prop,level:prop.level+1}}},tileId,7)} al mejorar${state.config.map!=='mexico' ? ' · +$'+HARVEST_PER_LEVEL+' de cosecha por vuelta' : ''}</p>` : ''}
+      ${tile.rents && prop.level<5 ? `<p class="harvest">Renta actual $${calculateRent(state,tileId,7,myPlayerId)} → $${calculateRent({...state,properties:{...state.properties,[tileId]:{...prop,level:prop.level+1}}},tileId,7,myPlayerId)} al mejorar${state.config.map!=='mexico' ? ' · +$'+HARVEST_PER_LEVEL+' de cosecha por vuelta' : ''}</p>` : ''}
       ${buildHint ? `<div class="ti-hint">${pxIcon('lamp', 15)} <span>${esc(buildHint)}</span></div>` : ''}
       <div class="ap-buttons" style="margin-top:8px;">
         ${

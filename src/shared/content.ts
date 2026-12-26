@@ -123,6 +123,30 @@ export interface FestivalDef {
   weather: WeatherType;
 }
 
+export interface RanchDiscoveryDef {
+  id: string;
+  title: string;
+  description: string;
+  tileId: number;
+  weather?: WeatherType[];
+}
+
+export const RANCH_DISCOVERIES: RanchDiscoveryDef[] = [
+  {
+    id: 'arroyo_cantor',
+    title: 'El arroyo cantor',
+    description: 'Una melodía escondida en la ribera te deja una moneda de la suerte.',
+    tileId: 7,
+  },
+  {
+    id: 'luciernagas_del_mirador',
+    title: 'Luciérnagas del mirador',
+    description: 'La bruma revela luciérnagas doradas cerca de las Cumbres Altas.',
+    tileId: 32,
+    weather: ['niebla', 'atardecer'],
+  },
+];
+
 export const FESTIVAL_EVENTS: FestivalDef[] = [
   {
     id: 'danza_flores',
@@ -203,6 +227,36 @@ export const FESTIVAL_EVENTS: FestivalDef[] = [
     marketMultiplier: 1.2,
     bonusGroup: 'hacienda',
     weather: 'sol',
+  },
+  {
+    id: 'lluvia_de_semillas',
+    title: 'Lluvia de Semillas',
+    description: 'El vivero comparte semillas: las fincas de Huerta Baja rinden más.',
+    icon: 'seed',
+    rentMultiplier: 1.12,
+    marketMultiplier: 1.08,
+    bonusGroup: 'huertos',
+    weather: 'lluvia',
+  },
+  {
+    id: 'trueque_de_faroles',
+    title: 'Trueque de Faroles',
+    description: 'La plaza se llena de puestos; el mercado y sus vecinos celebran.',
+    icon: 'lamp',
+    rentMultiplier: 1.08,
+    marketMultiplier: 1.15,
+    bonusGroup: 'mercado',
+    weather: 'atardecer',
+  },
+  {
+    id: 'brisa_de_la_sierra',
+    title: 'Brisa de la Sierra',
+    description: 'Un aire fresco anima los paseos entre el Pinar y las Cumbres.',
+    icon: 'windmill',
+    rentMultiplier: 1.1,
+    marketMultiplier: 1.05,
+    bonusGroup: 'bosque',
+    weather: 'niebla',
   },
 ];
 

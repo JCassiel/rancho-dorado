@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalController, readLocalSave } from '../src/client/localController';
 import { decideBotAction } from '../src/shared/bots';
 import { MODE_DESCRIPTIONS } from '../src/shared/content';
-import type { GameMode } from '../src/shared/types';
+import type { GameMode, GameState } from '../src/shared/types';
 
 const start = (mode: GameMode = 'quick', shared = true, resume = readLocalSave()) =>
   new LocalController({
@@ -42,6 +42,16 @@ describe('Partida en el dispositivo', () => {
     second.send({ type: 'ROLL_DICE' });
     expect(second.getState().lastDice).toEqual(game.getState().lastDice);
     expect(second.getPlayerId()).toBe(game.getPlayerId());
+  });
+  it('recupera partidas guardadas antes de que existiera el registro de descubrimientos', () => {
+    const game = start();
+    const save = readLocalSave()!;
+    const oldState: Partial<GameState> = { ...save.state };
+    delete oldState.discoveries;
+    const resumed = start('quick', true, { ...save, state: oldState as GameState });
+    expect(resumed.getState().discoveries).toEqual({});
+    resumed.dispose();
+    game.dispose();
   });
   it('entrega el móvil al destinatario del trueque y después al jugador activo', () => {
     const g = start();

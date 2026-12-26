@@ -205,8 +205,34 @@ export const NEIGHBORS: AvatarDef[] = ([
 }));
 FARMERS.push({...FARMERS[0],id:'brisa',name:'Brisa',title:'Pilota de papalotes',color:'#078d99',
   personality:'Inquieta y alegre',quote:'Con dos varitas y un hilo le hago cosquillas al cielo.'});
+FARMERS.push({
+  ...FARMERS[1],
+  id: 'nina_nimbo',
+  name: 'Nina Nimbo',
+  title: 'Cuidadora de nubes',
+  color: '#628CB8',
+  accentColor: '#E5F4FF',
+  shape: 'drop',
+  symbol: '◌',
+  personality: 'Serena y observadora',
+  quote: 'Cuando el cielo se nubla, el rancho también tiene algo que contar.',
+  perk: 'Paga 10% menos de renta (mínimo $1).',
+});
 NEIGHBORS.push({...NEIGHBORS[0],id:'chile',name:'Pico',title:'Rey del chile',color:'#da4132',
   personality:'Bailarín y valiente',quote:'¡Mi salsa hace bailar hasta a las piedras!'});
+NEIGHBORS.push({
+  ...NEIGHBORS[2],
+  id: 'pico_picoso',
+  name: 'Pico Picoso',
+  title: 'Rey de la salsa',
+  color: '#D94A32',
+  accentColor: '#FFE1B1',
+  shape: 'triangle',
+  symbol: '▲',
+  personality: 'Valiente y chispeante',
+  quote: 'Una pizca de chile y hasta las malas rachas se vuelven fiesta.',
+  perk: 'Cobra $20 extra al pasar por Plaza del Sol.',
+});
 export const AVATARS = [...FARMERS,...NEIGHBORS];
 export const roster = (map?: string) => map === 'mexico' ? NEIGHBORS : FARMERS;
 

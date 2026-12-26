@@ -11,6 +11,7 @@ import {
   endTurn,
   handleTurnTimeout,
   mortgageProperty,
+  normalizeState,
   passAuction,
   payJailFine,
   placeBid,
@@ -88,7 +89,7 @@ export class LocalController {
       opts.resume?.rngState ?? (seed ? hashSeed(seed) : crypto.getRandomValues(new Uint32Array(1))[0]);
     this.shared = opts.resume?.shared ?? !!opts.shared;
     if (opts.resume) {
-      this.state = structuredClone(opts.resume.state);
+      this.state = normalizeState(structuredClone(opts.resume.state));
       this.myPlayerId = this.state.players[0].id;
       this.shiftDeadlines(Date.now() - opts.resume.savedAt);
       this.scheduleTimers();

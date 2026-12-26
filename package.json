@@ -1,6 +1,6 @@
 {
-  "name": "rancho-dorado",
-  "version": "2.7.1",
+  "name": "rancho-relajo",
+  "version": "2.8.0",
   "private": true,
   "type": "module",
   "packageManager": "npm@12.2.2",
