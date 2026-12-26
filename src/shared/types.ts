@@ -182,6 +182,9 @@ export interface AuctionState {
 }
 
 export interface PendingDebt {
+  kind?: MoneyEventKind;
+  tileId?: number;
+  splitAmongNeighbors?: boolean;
   debtorId: string;
   creditorId: string | null; // null = bank
   amount: number;

@@ -665,6 +665,35 @@ export function createTileTexture(
   visual: TileCardVisualState,
   maxAnisotropy = 8,
 ): THREE.CanvasTexture {
+  if (tile.price != null) {
+    const side = visual.orientation !== 'vertical';
+    const w = side ? 736 : 384,
+      h = side ? 384 : 736;
+    const [canvas, ctx] = makeCanvas(w, h);
+    const accent = getTileHeaderAccent(tile);
+    ctx.fillStyle = '#fff2d1';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = accent.color;
+    ctx.fillRect(0, 0, w, side ? 38 : 56);
+    if (visual.colorblind && tile.group)
+      drawColorblindStripes(ctx, 0, 0, w, 38, Object.keys(GROUP_META).indexOf(tile.group));
+    ctx.strokeStyle = '#62371c';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    const x = side ? 355 : 28,
+      width = w - 28 - x;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#422318';
+    ctx.font = '700 58px Fredoka, sans-serif';
+    ctx.fillText(tile.shortName, x + width / 2, side ? 96 : 404, width);
+    const priceLabel = '$' + tile.price + (visual.ownerName && tile.group ? ' · N' + visual.level : '');
+    drawPricePill(ctx, x, side ? 143 : 459, width, 86, priceLabel, '#53301d', '#ce8830', '#ffe592', 54);
+    drawOwnerPill(ctx, x, side ? 248 : 572, width, side ? 103 : 121, visual, 50);
+
+    drawHighlightBorder(ctx, w, h, visual.highlighted);
+    return finalizeTexture(canvas, maxAnisotropy);
+  }
   if (visual.orientation === 'corner') {
     return renderCornerTile(tile, visual, maxAnisotropy);
   }

@@ -22,6 +22,7 @@ import {
   reconnectPlayer,
   rejectTrade,
   rollDice,
+  resolveDebt,
   sanitizeStateForClient,
   sellImprovement,
   startGame,
@@ -286,5 +287,28 @@ describe('Rancho Dorado 2.0 game engine', () => {
     const res = evaluateAchievements(state.players[0].stats, state, p1.playerId, []);
     expect(res.newlyUnlocked.length).toBeGreaterThan(0);
     expect(res.xpEarned).toBeGreaterThan(0);
+  });
+});
+
+describe('Movimientos compuestos y fondo vecinal', () => {
+  it('conserva la tirada hasta el buzón cuando la carta desplaza al jugador', () => {
+    const { state, p1 } = setupTwoPlayerGame();
+    state.communityDeck = ['co9'];
+    const result = rollDice(state, p1.playerId, () => 0).state;
+    expect(result.lastMove?.path).toEqual([1, 2, JAIL_TILE_ID]);
+    expect(result.lastMove?.from).toBe(0);
+    expect(result.players[0].inJail).toBe(true);
+  });
+
+  it('mantiene el reparto cooperativo de una renta pagada después de hipotecar', () => {
+    const { state, p1, p2 } = setupTwoPlayerGame({ mode: 'coop' });
+    state.phase = 'resolving_debt';
+    state.pendingDebt = { debtorId: p1.playerId, creditorId: p2.playerId, amount: 50, reason: 'Renta', kind: 'rent' };
+    state.coopFund = state.coopTarget - 25;
+    const result = resolveDebt(state, p1.playerId).state;
+    expect(result.players[1].stats.rentCollected).toBe(25);
+    expect(result.players[0].stats.rentPaid).toBe(50);
+    expect(result.coopWon).toBe(true);
+    expect(result.phase).toBe('finished');
   });
 });

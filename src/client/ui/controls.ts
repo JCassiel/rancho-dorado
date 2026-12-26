@@ -464,8 +464,12 @@ export function renderRulesHtml(): string {
       <div class="rule-item">${pxIcon('sunflower', 20)}<p><strong>Objetivo:</strong> Haz prosperar tus fincas en el valle. Sé el último granjero en pie o lidera el patrimonio al final de las rondas.</p></div>
       <div class="rule-item">${pxIcon('dice', 20)}<p><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan a la <strong>Posada del Descanso</strong>.</p></div>
       <div class="rule-item">${pxIcon('sun', 20)}<p><strong>Plaza del Sol (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong>.</p></div>
-      <div class="rule-item">${pxIcon('hammer', 20)}<p><strong>Comprar o subastar:</strong> Al caer en una finca libre puedes comprarla o abrir una <strong>subasta rápida</strong> (15s).</p></div>
+      <div class="rule-item">${pxIcon('hammer', 20)}<p><strong>Comprar o subastar:</strong> Al caer en una finca libre puedes comprarla o abrir una <strong>subasta rápida</strong> (15 s). En cooperativo o al pasar el móvil puedes dejarla libre.</p></div>
       <div class="rule-item">${pxIcon('barn', 20)}<p><strong>Mejoras 3D:</strong> Al reunir todas las fincas del mismo grupo mejoras de forma pareja: <em>Semillas → Cultivo → Granero → Granero+Silo → Casa Rural → Finca Completa</em>.</p></div>
+      <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas.</strong> Paga al dueño al visitar su finca. Un grupo completo duplica la renta base. Las fincas hipotecadas no cobran. Si te falta dinero vende mejoras o hipoteca desde Fincas antes de declararte en bancarrota.</p></div>
+      <div class="rule-item">${pxIcon('bed',20)}<p><strong>Posada.</strong> Usa un pase, paga $${JAIL_FINE} o intenta sacar dobles. Al tercer intento fallido pagas y avanzas.</p></div>
+      <div class="rule-item">${pxIcon('flag',20)}<p><strong>Equipos y cooperativo.</strong> Los aliados no se cobran renta y suman patrimonios. En cooperativo los impuestos y la mitad de las rentas financian la Casa del Pueblo. Reúne $2500 o completa ocho haciendas en 25 rondas.</p></div>
+      <div class="rule-item">${pxIcon('users',20)}<p><strong>Pasar el móvil.</strong> Entrega el dispositivo al vecino indicado para su turno o trueque. El primer jugador conserva el progreso en este navegador.</p></div>
       <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques e hipotecas:</strong> Intercambia dinero o fincas sin mejoras con otros vecinos, o hipoteca para obtener efectivo rápido (50%).</p></div>
     </div>
   `;
@@ -493,6 +497,7 @@ export function renderWinnerHtml(state: GameState): string {
         ${winner && !isCoop && !isTeams ? pxPortrait(winner.avatar, 64) : pxIcon('trophy', 54)}
       </div>
       <h2 class="winner-heading">${heading}</h2>
+      <p>Ronda ${state.roundNumber} · ${state.turnNumber} turnos</p>
       ${isCoop ? `<div class="winner-coop tabular">Fondo vecinal: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
       <div class="villager-roster">
         ${ranked
@@ -506,7 +511,7 @@ export function renderWinnerHtml(state: GameState): string {
                 <strong>${esc(p.name)}</strong>
                 ${p.team ? `<span class="pill-tag">${p.team === 'sol' ? 'Sol' : 'Río'}</span>` : ''}
               </div>
-              <div class="vc-sub">${countPlayerProperties(state, p.id)} fincas</div>
+              <div class="vc-sub">${countPlayerProperties(state, p.id)} fincas · ${p.stats.buildsDone} obras · $${p.stats.rentCollected} en rentas</div>
             </div>
             <strong class="winner-worth tabular">$${calculateNetWorth(state, p.id)}</strong>
           </div>`,

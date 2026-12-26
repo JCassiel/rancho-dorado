@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LocalController, readLocalSave } from '../src/client/localController';
+import { decideBotAction } from '../src/shared/bots';
+import { MODE_DESCRIPTIONS } from '../src/shared/content';
+import type { GameMode } from '../src/shared/types';
+
+const start = (mode: GameMode = 'quick', shared = true, resume = readLocalSave()) =>
+  new LocalController({
+    name: 'Luna',
+    avatar: 'fox',
+    botCount: 1,
+    botDifficulty: 'hard',
+    shared,
+    resume,
+    config: MODE_DESCRIPTIONS.find((m) => m.id === mode)!.preset,
+    onState() {},
+    onError(message) {
+      throw new Error(message);
+    },
+  });
+
+describe('Partida en el dispositivo', () => {
+  beforeEach(() => {
+    const slots = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => slots.get(k),
+      setItem: (k: string, v: string) => slots.set(k, v),
+      removeItem: (k: string) => slots.delete(k),
+    });
+    vi.stubGlobal('window', globalThis);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it('restaura el mismo lanzamiento diario sin volver a sortear ni cambiar de jugador', () => {
+    const game = start('daily');
+    const save = readLocalSave();
+    game.send({ type: 'ROLL_DICE' });
+    const second = start('daily', true, save);
+    second.send({ type: 'ROLL_DICE' });
+    expect(second.getState().lastDice).toEqual(game.getState().lastDice);
+    expect(second.getPlayerId()).toBe(game.getPlayerId());
+  });
+  it('entrega el móvil al destinatario del trueque y después al jugador activo', () => {
+    const g = start();
+    const [a, b] = g.getState().players;
+    g.send({
+      type: 'PROPOSE_TRADE',
+      offer: {
+        toId: b.id,
+        offerMoney: 5,
+        requestMoney: 0,
+        offerTiles: [],
+        requestTiles: [],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(g.getPlayerId()).toBe(b.id);
+    g.send({ type: 'ACCEPT_TRADE', tradeId: g.getState().pendingTrade!.id });
+    expect(g.getPlayerId()).toBe(a.id);
+    expect(g.getState().players[1].money).toBe(1205);
+  });
+  it('pausa y recupera el turno de la IA', () => {
+    const g = start('classic', false);
+    const save = readLocalSave()!;
+    save.state.currentTurnIndex = 1;
+    const restored = start('classic', false, save);
+    restored.pause(true);
+    vi.advanceTimersByTime(5000);
+    expect(restored.getState().lastDice).toBeNull();
+    restored.pause(false);
+    vi.advanceTimersByTime(900);
+    expect(restored.getState().lastDice).toHaveLength(2);
+    restored.dispose();
+    g.dispose();
+  });
+  it.each(['quick', 'daily', 'coop', 'teams', 'fiesta'] as const)(
+    'termina %s sin bloquear turnos y retira el guardado',
+    (mode) => {
+      const g = start(mode);
+      expect(g.getState().players.every((p) => !p.isBot)).toBe(true);
+      for (let i = 0; i < 800 && g.getState().phase !== 'finished'; i++) {
+        const s = structuredClone(g.getState());
+        const player = s.players.find((p) => p.id === g.getPlayerId())!;
+        player.isBot = true;
+        const action = decideBotAction(s, player.id, () => 0.4);
+        expect(action).toBeTruthy();
+        g.send(action!);
+      }
+      expect(g.getState().phase).toBe('finished');
+      expect(readLocalSave()).toBeUndefined();
+    },
+  );
+});

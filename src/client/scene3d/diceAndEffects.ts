@@ -142,6 +142,10 @@ export class DiceAndEffects {
     }
   }
 
+  public setDiceColor(color:string){
+    for(const mat of this.diceMeshes[0].material as THREE.MeshStandardMaterial[]) mat.color.set(color)
+  }
+
   public rollDice(
     values: [number, number],
     reducedMotion: boolean,
@@ -244,6 +248,10 @@ export class DiceAndEffects {
       }
     }
 
+    if (!this.diceAnim.active && this.diceGroup.visible) {
+      this.diceAnim.t += dt;
+      if (this.diceAnim.t > this.diceAnim.duration + 0.7) this.diceGroup.visible = false;
+    }
     // Flying coins
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const c = this.coins[i];

@@ -55,7 +55,7 @@ export class CharacterRig {
     this.bodyPivot.add(this.leftLeg, this.rightLeg);
 
     // Torso (shirt/overalls or dress)
-    const isDress = hash % 4 === 1;
+    const isDress = avatar!=='fox' && hash % 4 === 1;
     const torso = isDress
       ? new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 10), outfitMat)
       : new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 6, 10), outfitMat);
@@ -66,8 +66,15 @@ export class CharacterRig {
     if (!isDress) {
       // Overall bib / suspenders
       const bib = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.06), denimMat);
-      bib.position.set(0, 0.44, 0.13);
+      bib.position.set(0, 0.44, 0.155);
       this.bodyPivot.add(bib);
+      for (const side of [-1, 1]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.17, 0.04), denimMat);
+        strap.position.set(side * 0.082, 0.548, 0.15);
+        const stud = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), goldMat);
+        stud.position.set(side * 0.082, 0.51, 0.19);
+        this.bodyPivot.add(strap, stud);
+      }
     }
 
     // Arms
@@ -88,22 +95,43 @@ export class CharacterRig {
 
     // Hair cap
     const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.205, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      new THREE.SphereGeometry(0.205, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.40),
       hairMat,
     );
     hair.position.set(0, 0.81, -0.02);
     this.bodyPivot.add(hair);
 
     // Eyes
-    const eyeGeo = new THREE.SphereGeometry(0.028, 6, 6);
+    const eyeGeo = new THREE.SphereGeometry(0.035, 6, 6);
     const eyeL = new THREE.Mesh(eyeGeo, darkMat);
-    eyeL.position.set(-0.065, 0.8, 0.165);
+    eyeL.position.set(-0.065, 0.79, 0.18);
     const eyeR = new THREE.Mesh(eyeGeo, darkMat);
-    eyeR.position.set(0.065, 0.8, 0.165);
+    eyeR.position.set(0.065, 0.79, 0.18);
     this.bodyPivot.add(eyeL, eyeR);
 
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 5, 10, Math.PI), darkMat);
+    smile.rotation.z = Math.PI;
+    smile.position.set(0, 0.75, 0.185);
+    this.bodyPivot.add(smile);
+    const blush = new THREE.MeshBasicMaterial({ color: '#eb8466' });
+    for (const side of [-1, 1]) {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.027, 7, 5), blush);
+      cheek.scale.y = 0.55;
+      cheek.position.set(0.113 * side, 0.759, 0.148);
+      this.bodyPivot.add(cheek);
+    }
     // Stylized farmer/villager hats & accessories
-    this.addAccessory(hash % 6, outfitMat, darkMat, goldMat);
+    this.addAccessory(avatar === 'fox' ? 0 : hash % 6, outfitMat, darkMat, goldMat);
+    const face = new THREE.Group();
+    face.position.y = 0.79;
+    for (const part of this.bodyPivot.children.slice(this.bodyPivot.children.indexOf(this.head))) {
+      part.position.y -= 0.79;
+      face.add(part);
+    }
+    face.scale.setScalar(1.28);
+    face.rotation.x = -0.68;
+    face.position.y = 0.87;
+    this.bodyPivot.add(face);
   }
 
   private addAccessory(
@@ -197,6 +225,7 @@ export class CharacterRig {
     if (this.mood === 'idle') {
       this.bodyPivot.position.y = Math.sin(t * 2.4) * 0.03;
       this.bodyPivot.rotation.set(0, 0, 0);
+      this.leftArm.rotation.x=this.rightArm.rotation.x=0;
       this.leftLeg.rotation.x = 0;
       this.rightLeg.rotation.x = 0;
       this.leftArm.rotation.z = 0.3 + Math.sin(t * 2.0) * 0.06;

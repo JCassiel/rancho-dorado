@@ -1,59 +1,60 @@
 # 🌻 Rancho Dorado
 
-Juego de mesa web móvil multijugador en tiempo real, 100% original, con temática cálida y colorida de granja. Diseñado para jugarse desde el celular en modo vertical (pantallas desde 360px) con amigos mediante un código de invitación corto.
+Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Buzón Vecinal y el Tablón de la Plaza. Los edificios están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
-## ✨ Características y mecánicas
+[Vista móvil del valle](docs/capturas/valle-2.3.png) · [Compra en El Arroyo](docs/capturas/arroyo-2.3.png)
 
-- **Multijugador en tiempo real (2 a 6 jugadores)** sincronizado por WebSockets sobre **Cloudflare Workers + Durable Objects** con persistencia de sala y reconexión automática.
-- **Tablero original de 28 casillas** en circuito cuadrado con vista 3D/2D intercambiable, zoom y paneo táctil:
-  - **6 grupos de color** (*Huerta, Prado, Frutal, Miel, Bosque, Hacienda*).
-  - **4 Carretas** (estaciones) y **2 Servicios** (*Molino de Viento* y *Pozo Artesiano*).
-  - **Plaza del Sol** (premio de `$200` al pasar o caer), **El Corral**, **¡Al Corral!**, **Pradera Calma** e impuestos (*Diezmo de Cosecha*, *Tributo de Feria*).
-  - **Cartas originales**: *Brisa de Suerte* y *Canasta Vecinal* (12 cartas cada una, incluyendo *Pase de Salida Libre*).
-- **Motor servidor-autoritativo** (anti-trampa):
-  - Tirada de 2 dados con animación, **dobles** para turno extra y **3 dobles seguidos** a *El Corral*.
-  - Movimiento animado casilla por casilla con saltos.
-  - Compra de propiedades o **subasta rápida** automática (15s con alarma de Durable Object).
-  - Renta por grupo completo (`×2`), graneros (`1-4`), **Hacienda** (`nivel 5`), carretas y servicios.
-  - Construcción y venta **pareja** de mejoras, hipotecas y deshipotecas.
-  - Gestión de deudas, bancarrota con transferencia al acreedor o al banco, y pantalla de ganador.
-  - Historial de eventos, chat rápido con reacciones e **instrucciones completas en español (es-MX)** dentro del juego.
+## Cómo jugar
 
-## 🚀 Cómo jugar
+Elige un aldeano y un modo en **Jugar ahora**. Selecciona entre uno y cinco rivales de IA y su dificultad, o activa **Pasar el móvil** para jugar con vecinos en el mismo dispositivo. En esa mesa no hay subastas cronometradas. La pantalla indica quién debe tomar el móvil al cambiar de turno o responder a un trueque. El progreso corresponde al primer jugador.
 
-1. Escribe tu nombre y elige tu personaje (*Zorrito, Vaquita, Pollito, Conejito, Cerdito, Ovejita, Ranita o Abejita*).
-2. Toca **Crear Partida Nueva** para obtener un código corto de 5 letras, o **Entrar** con el código que te compartieron.
-3. Comparte el enlace (`/?codigo=ABCDE`) con tus amigos. Cuando haya entre 2 y 6 jugadores, el anfitrión toca **Iniciar Partida**.
-4. Si recargas la página o pierdes señal, el juego se **reconecta automáticamente** conservando tu dinero, fincas y turno.
+| Modo | Reglas |
+| --- | --- |
+| Solo contra IA y clásico | Último vecino solvente. El clásico admite también turnos compartidos. |
+| Rápido | Dos fincas de salida, rentas un 15 % mayores y clasificación por patrimonio a las 20 rondas. |
+| Equipos | Cuatro o seis jugadores. Sol y Río suman patrimonios y eximen de renta a sus aliados. |
+| Cooperativo | Restaura la Casa del Pueblo con $2500 de fondo común u ocho haciendas en 25 rondas. |
+| Fiesta del Valle | Eventos, clima y cambios en las rentas durante 24 rondas. |
+| Desafío diario | Semilla por día UTC, 18 rondas y récord de patrimonio. |
 
-## 🏗️ Arquitectura
+Tira los dados, compra fincas y reúne zonas para construir de forma pareja. Toca una casilla o abre **Fincas** para consultar precios, mejorar, vender mejoras e hipotecar. La cámara sigue la ficha. Arrastra para explorar, pellizca para acercarte y gira con dos dedos. **Centrar** muestra el tablero entero y **Seguir** vuelve al personaje.
 
-- `src/shared/` — Tipos, datos del tablero/cartas y motor puro servidor-autoritativo (`engine.ts`).
-- `src/worker/` — Cloudflare Worker (`index.ts`) + Durable Object `GameRoom` (`GameRoom.ts`) con WebSocket Hibernation API, almacenamiento persistente y alarmas para cierre de subastas.
-- `src/client/` — Interfaz móvil en TypeScript + Vanilla CSS (`style.css`, `ui/lobby.ts`, `ui/board.ts`, `ui/controls.ts`).
-- `tests/` — Pruebas unitarias (`Vitest`) y prueba E2E con 2 clientes WebSocket (`e2e-multiplayer.mjs`).
+En partidas locales, cada acción guarda la mesa en el navegador. **Ajustes** pausa el juego y permite salir. **Continuar** recupera también el estado de los dados y los turnos de IA. Solo hay una ranura local. La vitrina guarda trofeos, estadísticas, XP, misiones y dados desbloqueados. Las semillas se ganan comprando, construyendo y ganando partidas. Borrar los datos del sitio elimina este progreso.
 
-## 🛠️ Desarrollo local
+Para jugar en red, abre **Sala online**, crea una sala y comparte el código. El Worker y su Durable Object gestionan la partida y la reconexión mediante WebSocket.
+
+## Desarrollo y pruebas
+
+Usa la versión de Node indicada en `.nvmrc`.
 
 ```bash
-npm install
-npm run test          # Pruebas unitarias del motor
-npm run build         # Verificación TypeScript + build de Vite
-npm run dev:worker    # Cloudflare Worker + Durable Object en :8787
-npm run dev           # Frontend Vite con proxy en :5173
-npm run test:e2e      # Prueba multijugador con 2 clientes WebSocket
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run dev:worker
 ```
 
-## ☁️ Despliegue en Cloudflare
-
-1. Configura tu `CLOUDFLARE_API_TOKEN` (con permisos de Workers Scripts Edit y DNS Edit para tu zona).
-2. En `wrangler.toml`, agrega la ruta de tu dominio personalizado (por ejemplo `juego.cassielrom.com`).
-3. Ejecuta:
+El Worker local sirve `dist` en el puerto 8787. En otra terminal puedes ejecutar las pruebas de integración o abrir Vite con recarga automática.
 
 ```bash
+npm run test:e2e
+CHROMIUM_PATH=/usr/bin/chromium npm run test:mobile
+npm run dev
+```
+
+La prueba móvil usa Playwright Core con un Chromium instalado y una semilla fija de partida rápida. Verifica compra, mejora, alquiler, pase del móvil, carta, progreso, cosméticos y reanudación. Guarda capturas de 390 × 844 en `test-results/`. Las variables `CAPTURES` y `DPR` permiten cambiar destino y densidad.
+
+## Cloudflare
+
+`wrangler.toml` define el Worker, los recursos estáticos y el Durable Object existentes. Desde la revisión que se quiera publicar, con una sesión de Wrangler autorizada para la cuenta y el dominio, ejecuta lo siguiente.
+
+```bash
+npm ci
+npm run build
 npm run deploy
+curl -fsS https://juego.cassielrom.com/api/health
+curl -fsS https://juego.cassielrom.com/ | grep app-version
 ```
 
-## 📝 Notas
-
-Este proyecto no utiliza arte, nombres, textos ni marcas de terceros. Todo el diseño visual, casillas, cartas y lógica son originales.
+Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
