@@ -33,7 +33,7 @@ export type AvatarId =
   | 'cat'
   | 'dog'
   | 'duck'
-  | 'luna' | 'mielera' | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico';
+  | 'luna' | 'brisa' | 'chile' | 'mielera' | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico';
 
 export type AccessibleShape =
   | 'circle'
@@ -66,7 +66,7 @@ export interface AvatarDef {
 export type GameMode =
   | 'classic'
   | 'quick'
-  | 'sprint'
+  | 'duel' | 'boom' | 'sprint'
   | 'coop'
   | 'teams'
   | 'solo_bots'

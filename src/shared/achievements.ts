@@ -12,6 +12,8 @@ export interface AchievementDef {
 }
 
 export const ACHIEVEMENTS: AchievementDef[] = [
+  { id:'flash',title:'Rayo de oro',description:'Gana en Relámpago.',icon:'star',xp:125,condition:'Victoria en Relámpago' },
+  { id:'harvest',title:'Doble oficio',description:'Construye y cobra renta en una partida.',icon:'barn',xp:85,condition:'1 mejora y 1 renta' },
   { id: 'first_buy', title: 'Primera Parcela', description: 'Compra tu primera propiedad en el valle.', icon: 'seed', xp: 50, condition: '1 propiedad comprada' },
   { id: 'land_baron', title: 'Dueño del Valle', description: 'Compra 5 propiedades en una partida.', icon: 'house', xp: 100, condition: '5 propiedades compradas' },
   { id: 'full_group', title: 'Color Completo', description: 'Consigue todas las fincas de un mismo grupo.', icon: 'star', xp: 120, condition: '1 grupo completo' },
@@ -26,7 +28,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'plaza_regular', title: 'Viajero del Sol', description: 'Pasa por Plaza del Sol 4 veces.', icon: 'sun', xp: 90, condition: '4 vueltas completas' },
   { id: 'rich_farmer', title: 'Alcancía Llena', description: 'Acumula $2,500 en efectivo.', icon: 'coin', xp: 140, condition: '$2,500 en efectivo' },
   { id: 'coop_hero', title: 'Espíritu de Pueblo', description: 'Gana una partida en modo Cooperativo.', icon: 'wheat', xp: 180, condition: 'Victoria cooperativa' },
-  { id: 'first_win', title: 'Campeón del Valle', description: 'Gana tu primera partida de Dado y Pilón.', icon: 'trophy', xp: 200, condition: '1 victoria' },
+  { id: 'first_win', title: 'Campeón del Valle', description: 'Gana tu primera partida de ¡Tiradito!.', icon: 'trophy', xp: 200, condition: '1 victoria' },
   { id: 'veteran_turn', title: 'Granjero Constante', description: 'Juega al menos 10 turnos en una partida.', icon: 'clock', xp: 60, condition: '10 turnos jugados' },
 ];
 
@@ -37,7 +39,7 @@ export const FARMER_TITLES: { minLevel: number; title: string }[] = [
   { minLevel: 8, title: 'Maestro de Graneros' },
   { minLevel: 12, title: 'Guardián de la Cosecha' },
   { minLevel: 16, title: 'Hacendado Dorado' },
-  { minLevel: 20, title: 'Leyenda de Dado y Pilón' },
+  { minLevel: 20, title: 'Leyenda de ¡Tiradito!' },
 ];
 
 export function getLevelFromXp(xp: number): {
@@ -111,6 +113,8 @@ export function evaluateAchievements(
     : false;
 
   const checks: Record<string, boolean> = {
+    flash: gameState.config.mode==='duel' && gameState.phase==='finished' && gameState.winnerId===myPlayerId,
+    harvest: stats.buildsDone>0 && stats.rentCollected>0,
     first_buy: stats.propertiesBought >= 1,
     land_baron: stats.propertiesBought >= 5,
     full_group: hasFullGroup,

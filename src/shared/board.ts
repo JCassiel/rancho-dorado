@@ -203,14 +203,18 @@ export const NEIGHBORS: AvatarDef[] = ([
 ] as const).map(([id,name,title,color,quote],i)=>({
   ...FARMERS[i],id,name,title,color,quote,personality:['Imaginativa y noctámbula','Atenta y bromista','Incansable','Audaz','Generosa','Sociable','Aventurera','Previsora','Romántico'][i],unlockLevel:0
 }));
+FARMERS.push({...FARMERS[0],id:'brisa',name:'Brisa',title:'Pilota de papalotes',color:'#078d99',
+  personality:'Inquieta y alegre',quote:'Con dos varitas y un hilo le hago cosquillas al cielo.'});
+NEIGHBORS.push({...NEIGHBORS[0],id:'chile',name:'Pico',title:'Rey del chile',color:'#da4132',
+  personality:'Bailarín y valiente',quote:'¡Mi salsa hace bailar hasta a las piedras!'});
 export const AVATARS = [...FARMERS,...NEIGHBORS];
 export const roster = (map?: string) => map === 'mexico' ? NEIGHBORS : FARMERS;
 
 export const TILES: Tile[] = [
   {
     id: 0,
-    name: 'Plaza del Sol',
-    shortName: 'SALIDA',
+    name: 'Salida',
+    shortName: 'Salida',
     type: 'start',
     icon: 'sun',
     zone: 'Plaza',
@@ -218,8 +222,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 1,
-    name: 'Huerto de Calabazas',
-    shortName: 'Calabazas',
+    name: 'Milpa',
+    shortName: 'Milpa',
     type: 'property',
     icon: 'pumpkin',
     zone: 'Huerta Baja',
@@ -230,7 +234,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 2,
-    name: 'Buzón Vecinal',
+    name: 'Buzón',
     shortName: 'Buzón',
     type: 'community',
     icon: 'mailbox',
@@ -239,8 +243,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 3,
-    name: 'Casita del Trigal',
-    shortName: 'El Trigal',
+    name: 'Trigal',
+    shortName: 'Trigal',
     type: 'property',
     icon: 'house',
     zone: 'Huerta Baja',
@@ -251,8 +255,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 4,
-    name: 'Diezmo de Semillas',
-    shortName: 'Semillas',
+    name: 'Semilla',
+    shortName: 'Semilla',
     type: 'tax',
     icon: 'coin',
     zone: 'Plaza',
@@ -261,8 +265,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 5,
-    name: 'Carreta del Sur',
-    shortName: 'Carreta Sur',
+    name: 'Carreta',
+    shortName: 'Carreta',
     type: 'station',
     icon: 'cart',
     zone: 'Caminos',
@@ -271,8 +275,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 6,
-    name: 'Caleta de Conchas',
-    shortName: 'La Caleta',
+    name: 'Caleta',
+    shortName: 'Caleta',
     type: 'property',
     icon: 'shell',
     zone: 'Ribera',
@@ -283,7 +287,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 7,
-    name: 'Tablón de la Plaza',
+    name: 'Tablón',
     shortName: 'Tablón',
     type: 'chance',
     icon: 'board',
@@ -292,8 +296,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 8,
-    name: 'Muelle de Madera',
-    shortName: 'El Muelle',
+    name: 'Muelle',
+    shortName: 'Muelle',
     type: 'property',
     icon: 'anchor',
     zone: 'Ribera',
@@ -304,8 +308,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 9,
-    name: 'Cabaña del Arroyo',
-    shortName: 'El Arroyo',
+    name: 'Arroyo',
+    shortName: 'Arroyo',
     type: 'property',
     icon: 'fish',
     zone: 'Ribera',
@@ -316,8 +320,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 10,
-    name: 'Posada del Descanso',
-    shortName: 'La Posada',
+    name: 'Posada',
+    shortName: 'Posada',
     type: 'jail',
     icon: 'bed',
     zone: 'Posada',
@@ -325,8 +329,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 11,
-    name: 'Botica de Hierbas',
-    shortName: 'La Botica',
+    name: 'Botica',
+    shortName: 'Botica',
     type: 'property',
     icon: 'clinic',
     zone: 'Pueblo',
@@ -337,7 +341,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 12,
-    name: 'Molino de Viento',
+    name: 'Molino',
     shortName: 'Molino',
     type: 'utility',
     icon: 'windmill',
@@ -347,8 +351,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 13,
-    name: 'Almacén del Valle',
-    shortName: 'El Almacén',
+    name: 'Bodega',
+    shortName: 'Bodega',
     type: 'property',
     icon: 'store',
     zone: 'Pueblo',
@@ -359,8 +363,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 14,
-    name: 'Fonda del Horno',
-    shortName: 'La Fonda',
+    name: 'Fonda',
+    shortName: 'Fonda',
     type: 'property',
     icon: 'inn',
     zone: 'Pueblo',
@@ -371,8 +375,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 15,
-    name: 'Vagoneta de la Sierra',
-    shortName: 'Vagoneta',
+    name: 'Vagón',
+    shortName: 'Vagón',
     type: 'station',
     icon: 'train',
     zone: 'Caminos',
@@ -381,7 +385,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 16,
-    name: 'Herrería del Yunque',
+    name: 'Herrería',
     shortName: 'Herrería',
     type: 'property',
     icon: 'anvil',
@@ -393,7 +397,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 17,
-    name: 'Buzón Vecinal',
+    name: 'Buzón',
     shortName: 'Buzón',
     type: 'community',
     icon: 'mailbox',
@@ -402,8 +406,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 18,
-    name: 'Establo de la Pradera',
-    shortName: 'El Establo',
+    name: 'Establo',
+    shortName: 'Establo',
     type: 'property',
     icon: 'cow',
     zone: 'Oficios',
@@ -414,8 +418,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 19,
-    name: 'Carpintería del Pinar',
-    shortName: 'Carpintería',
+    name: 'Aserrín',
+    shortName: 'Aserrín',
     type: 'property',
     icon: 'saw',
     zone: 'Oficios',
@@ -426,8 +430,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 20,
-    name: 'Pradera de Feria',
-    shortName: 'La Feria',
+    name: 'Feria',
+    shortName: 'Feria',
     type: 'rest',
     icon: 'festival',
     zone: 'Feria',
@@ -435,8 +439,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 21,
-    name: 'Jardín de Girasoles',
-    shortName: 'Girasoles',
+    name: 'Soles',
+    shortName: 'Soles',
     type: 'property',
     icon: 'sunflower',
     zone: 'Campos',
@@ -447,7 +451,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 22,
-    name: 'Tablón de la Plaza',
+    name: 'Tablón',
     shortName: 'Tablón',
     type: 'chance',
     icon: 'board',
@@ -456,8 +460,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 23,
-    name: 'Vivero de Cristal',
-    shortName: 'El Vivero',
+    name: 'Vivero',
+    shortName: 'Vivero',
     type: 'property',
     icon: 'leaf',
     zone: 'Campos',
@@ -468,8 +472,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 24,
-    name: 'Puesto de Cosecha',
-    shortName: 'Mercado',
+    name: 'Puesto',
+    shortName: 'Puesto',
     type: 'property',
     icon: 'market',
     zone: 'Campos',
@@ -480,8 +484,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 25,
-    name: 'Barca del Estuario',
-    shortName: 'La Barca',
+    name: 'Barca',
+    shortName: 'Barca',
     type: 'station',
     icon: 'ferry',
     zone: 'Caminos',
@@ -490,8 +494,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 26,
-    name: 'Bosque de Robles',
-    shortName: 'Los Robles',
+    name: 'Robles',
+    shortName: 'Robles',
     type: 'property',
     icon: 'forest',
     zone: 'Pinar',
@@ -502,8 +506,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 27,
-    name: 'Laguna del Alba',
-    shortName: 'La Laguna',
+    name: 'Laguna',
+    shortName: 'Laguna',
     type: 'property',
     icon: 'lake',
     zone: 'Sierra',
@@ -514,8 +518,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 28,
-    name: 'Pozo y Acequia',
-    shortName: 'El Pozo',
+    name: 'Pozo',
+    shortName: 'Pozo',
     type: 'utility',
     icon: 'well',
     zone: 'Servicios',
@@ -524,8 +528,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 29,
-    name: 'Cantera de la Sierra',
-    shortName: 'La Cantera',
+    name: 'Piedra',
+    shortName: 'Piedra',
     type: 'property',
     icon: 'pickaxe',
     zone: 'Sierra',
@@ -536,8 +540,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 30,
-    name: '¡Tarde de Siesta!',
-    shortName: 'A la Posada',
+    name: 'Siesta',
+    shortName: 'Siesta',
     type: 'go_to_jail',
     icon: 'moon',
     zone: 'Posada',
@@ -545,8 +549,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 31,
-    name: 'Observatorio del Cerro',
-    shortName: 'Observatorio',
+    name: 'Astros',
+    shortName: 'Astros',
     type: 'property',
     icon: 'telescope',
     zone: 'Cumbres',
@@ -557,8 +561,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 32,
-    name: 'Mirador de Piedra',
-    shortName: 'El Mirador',
+    name: 'Mirador',
+    shortName: 'Mirador',
     type: 'property',
     icon: 'tower',
     zone: 'Cumbres',
@@ -569,7 +573,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 33,
-    name: 'Buzón Vecinal',
+    name: 'Buzón',
     shortName: 'Buzón',
     type: 'community',
     icon: 'mailbox',
@@ -578,8 +582,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 34,
-    name: 'Gruta de Cuarzo',
-    shortName: 'La Gruta',
+    name: 'Gruta',
+    shortName: 'Gruta',
     type: 'property',
     icon: 'gem',
     zone: 'Cumbres',
@@ -590,8 +594,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 35,
-    name: 'Estación del Norte',
-    shortName: 'Estación',
+    name: 'Tren',
+    shortName: 'Tren',
     type: 'station',
     icon: 'train',
     zone: 'Caminos',
@@ -600,7 +604,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 36,
-    name: 'Tablón de la Plaza',
+    name: 'Tablón',
     shortName: 'Tablón',
     type: 'chance',
     icon: 'board',
@@ -609,8 +613,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 37,
-    name: 'Casa del Pueblo',
-    shortName: 'Casa Pueblo',
+    name: 'Casa',
+    shortName: 'Casa',
     type: 'property',
     icon: 'townhall',
     zone: 'Corazón',
@@ -621,7 +625,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 38,
-    name: 'Tributo de la Feria',
+    name: 'Tributo',
     shortName: 'Tributo',
     type: 'tax',
     icon: 'ribbon',
@@ -631,8 +635,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 39,
-    name: 'Hacienda Dorada',
-    shortName: 'Hacienda',
+    name: 'Finca',
+    shortName: 'Finca',
     type: 'property',
     icon: 'estate',
     zone: 'Corazón',
@@ -704,25 +708,9 @@ export function getUnmortgageCost(tile: Tile): number {
 
 // Both maps share the economic curve, group membership and transport routes.
 // Resolve the theme per room so concurrent Durable Objects never share state.
-const streets = [
-  'Plaza del Sol','Tiendita de la esquina','Buzón vecinal','Tortillería','Predial','Ruta del sur',
-  'Papelería','Pregón','Dulcería','Taquería','Posada del Descanso','Farmacia','Agua potable',
-  'Genéricos','Panadería','Ruta poniente','Ferretería','Buzón vecinal','Peluquería','Fonda',
-  'Kiosco','Frutería','Pregón','Nevería','Mercado','Ruta norte','Taller','Bicicletas','Luz eléctrica',
-  'Mueblería','A la Posada','Cafetería','Florería','Buzón vecinal','Zapatería','Ruta oriente',
-  'Pregón','Cine de barrio','Permiso','Plaza de artesanías'
-];
-const signs: Record<number,string> = {
-  1:'de Doña Chabela', 3:'La Luna de Maíz', 6:'El Lápiz Travieso', 8:'Las Nubes de Tamarindo',
-  9:'El Cometa al Pastor', 11:'La Botica del Colibrí', 13:'Don Sana Sana', 14:'Los Bigotes de Azúcar',
-  16:'El Tornillo Bailarín', 18:'Las Tijeras de Oro', 19:'La Olla de la Abuela', 21:'El Mango Cantor',
-  23:'La Nieve de Abril', 24:'de los Mil Sabores', 26:'El Pistón de Pancho', 27:'Las Dos Golondrinas',
-  29:'El Cedro de Jacinta', 31:'La Taza Desvelada', 32:'Las Dalias de Inés', 34:'El Gato de Charol',
-  37:'Las Luciérnagas', 39:'Las Manos del Sol'
-};
+const streets = 'Salida Tienda Buzón Maíz Predial Sur Papel Pregón Dulces Tacos Posada Botica Agua Salud Pan Oeste Fierros Buzón Corte Fonda Kiosco Fruta Pregón Nieve Tianguis Norte Taller Bicis Luz Sofás Siesta Café Flores Buzón Botas Este Pregón Cine Cuota Arte'.split(' ');
 export const CITY_TILES: Tile[] = TILES.map((tile,id) => ({
-  ...tile, name: [streets[id], signs[id]].filter(Boolean).join(' '),
-  shortName: ({0:'SALIDA',1:'Tiendita',10:'Posada',12:'Agua',28:'Luz',37:'Cine',39:'Artesanías'} as Record<number,string>)[id] ?? streets[id],
+  ...tile, name: streets[id], shortName: streets[id],
   zone: tile.group ? ({
     huertos:'La Esquina',ribera:'El Callejón',invernaderos:'Los Portales',miel:'Los Oficios',
     mercado:'El Jardín',bosque:'La Alameda',lago:'El Centro',hacienda:'La Gran Plaza'

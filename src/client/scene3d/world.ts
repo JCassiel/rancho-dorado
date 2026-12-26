@@ -50,8 +50,8 @@ export function getTileWorldPos(tileId: number): THREE.Vector3 {
   const i = ((tileId % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
   const { step } = BOARD_LAYOUT;
   const offset = i % 10;
-  const x = (offset ? 6.5 - offset : 7) * step;
-  const z = 5.5 * step;
+  const x = (BOARD_LAYOUT.edge / 2 - offset) * step;
+  const z = BOARD_LAYOUT.edge / 2 * step;
   switch (Math.floor(i / 10)) {
     case 0: return new THREE.Vector3(x, 0, z);
     case 1: return new THREE.Vector3(-z, 0, x);
@@ -202,7 +202,7 @@ export class RanchoWorld3D {
     skirt.receiveShadow = true;
     this.scene.add(skirt);
 
-    if (opts.map === 'mexico') {
+    {
       // Woven tablecloth. A single repeating texture keeps the apron inexpensive.
       const cloth = document.createElement('canvas');
       cloth.width = cloth.height = 256;
@@ -299,8 +299,8 @@ export class RanchoWorld3D {
       if (tile.price != null) {
         const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.shortName : undefined);
         // Keep the centre lane free even while walking through unoccupied lots.
-        pv.group.position.set(isHoriz ? -4.48 : 0, .17, isHoriz ? .08 : -4.48);
-        pv.group.scale.set(isHoriz ? 1.78 : 1.14, 1.32, isHoriz ? 1.12 : 1.88);
+        pv.group.position.set(isHoriz ? 1.19 : 0, .17, -1.07);
+        pv.group.scale.setScalar(isHoriz ? .51 : .63);
         mesh.add(pv.group);
         this.propertyVisuals.set(tile.id, pv);
       }
@@ -309,20 +309,20 @@ export class RanchoWorld3D {
       if (tile.id === 0) {
         const gold = new THREE.MeshStandardMaterial({ color: '#D69E0E', roughness: 0.4, metalness: 0.3 });
         const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), gold);
-        marker.position.set(pos.x + 1.72, 0.48, pos.z - 1.72);
+        marker.position.set(pos.x + 1.18, 0.48, pos.z - 1.18);
         this.scene.add(marker);
       } else if (tile.id === 30) {
         const sign = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.24, 0),
           new THREE.MeshStandardMaterial({ color: '#C84747', roughness: 0.5 }),
         );
-        sign.position.set(pos.x - 1.72, 0.48, pos.z + 1.72);
+        sign.position.set(pos.x - 1.18, 0.48, pos.z + 1.18);
         this.scene.add(sign);
       }
     }
   }
 
-  private overview = false;
+
   private refreshTileTextures(state: GameState): void {
     const playerById = new Map(state.players.map((p) => [p.id, p]));
     const activePlayerId = state.turnOrder[state.currentTurnIndex];
@@ -352,7 +352,7 @@ export class RanchoWorld3D {
       const mortgaged = prop?.mortgaged ?? false;
 
       const occupied = state.players.some((p) => !p.bankrupt && p.position === tile.id);
-      const key = `${this.overview}|${occupied}|${ownerName ?? ''}|${ownerColor ?? ''}|${ownerSymbol ?? ''}|${level}|${mortgaged}|${this.colorblind}|${orientation}|${highlighted}`;
+      const key = `${occupied}|${ownerName ?? ''}|${ownerColor ?? ''}|${ownerSymbol ?? ''}|${level}|${mortgaged}|${this.colorblind}|${orientation}|${highlighted}`;
       if (key !== this.tileVisualKeys[tile.id]) {
         this.tileVisualKeys[tile.id] = key;
         if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
@@ -360,7 +360,7 @@ export class RanchoWorld3D {
         const newTex = createTileTexture(
           tile,
           {
-            overview: this.overview,
+
             occupied,
             ownerName,
             ownerColor,
@@ -472,7 +472,7 @@ export class RanchoWorld3D {
       if (p.bankrupt) continue;
       if (!this.playerRigs.has(p.id)) {
         const rig = new CharacterRig(p.avatar, p.color);
-        rig.group.scale.setScalar(1.58);
+        rig.group.scale.setScalar(1.32);
         this.scene.add(rig.group);
         this.playerRigs.set(p.id, rig);
       }
@@ -496,7 +496,7 @@ export class RanchoWorld3D {
 
       const occupants = tileOccupants.get(p.position) ?? [p.id];
       const idx = occupants.indexOf(p.id);
-      rig.group.scale.setScalar(occupants.length === 1 ? 1.58 : occupants.length === 2 ? 1.16 : .84);
+      rig.group.scale.setScalar(occupants.length === 1 ? 1.32 : occupants.length === 2 ? 1.16 : .84);
       rig.group.position.copy(getPawnAnchorPos(p.position, idx, occupants.length));
       rig.active = p.id === state.turnOrder[state.currentTurnIndex];
       rig.waiting = p.inJail;
@@ -550,7 +550,7 @@ export class RanchoWorld3D {
         origin: rig?.group.position.clone() ?? getPawnAnchorPos(startTileId),
         stepIndex: 0,
         stepT: 0,
-        stepDuration: this.reducedMotion ? 0.015 : 0.19,
+        stepDuration: this.reducedMotion ? 0.015 : 0.26,
         passedStart,
         destTileId,
         destPos,
@@ -559,13 +559,13 @@ export class RanchoWorld3D {
     };
 
     if (withDice && dice) {
-      // Roll dice near active player (slightly inward toward board) so follow camera shows both!
-      const diceOrigin = getPawnAnchorPos(startTileId).multiplyScalar(0.64);
-      diceOrigin.z -= 1.4;
+      // Keep both dice abreast on the walking lane, including after a corner.
+      const direction = getTileWorldPos(startTileId + 1).sub(getTileWorldPos(startTileId)).normalize();
+      const diceOrigin = getPawnAnchorPos(startTileId).addScaledVector(direction, 2.6);
       this.diceRollFollowPos = startPos.clone();
       this.diceRollDestPos = diceOrigin;
       if (!this.reducedMotion) this.cameraCtrl.setFollowFraming(startPos, diceOrigin);
-      this.effects.rollDice(dice, this.reducedMotion, startMove, diceOrigin);
+      this.effects.rollDice(dice, this.reducedMotion, startMove, diceOrigin, Math.atan2(direction.x, direction.z));
     } else {
       startMove();
     }
@@ -614,6 +614,7 @@ export class RanchoWorld3D {
 
   get onTrail() { return this.cameraCtrl.getMode() === 'trail'; }
 
+  private landingUntil = 0;
   private trailSubject?: CharacterRig;
   private followTrail() {
     const state = this.lastState;
@@ -627,7 +628,7 @@ export class RanchoWorld3D {
       const delta = getTileWorldPos(index + 1).sub(getTileWorldPos(index));
       rig.heading = Math.atan2(delta.x, delta.z);
     }
-    this.cameraCtrl.trail(rig.group.position, rig.heading, this.reducedMotion);
+    this.cameraCtrl.trail(rig.group.position, rig.heading, this.reducedMotion, !this.activeMove && (this.elapsed < this.landingUntil || state.phase === "awaiting_buy"));
   }
 
   public setCameraMode(mode: CameraMode): void {
@@ -664,9 +665,7 @@ export class RanchoWorld3D {
   }
 
   public resumeAutoFollowForRoll(): void {
-    if (this.cameraCtrl.getMode() === 'follow' && !this.cameraCtrl.isAutoFollowing()) {
-      this.enableAutoFollow();
-    }
+    if (!this.reducedMotion) this.setCameraMode('trail');
   }
 
   public isAutoFollowing(): boolean {
@@ -757,7 +756,7 @@ export class RanchoWorld3D {
     if (m.stepIndex===0) travel -= .55*u*(1-u)**2;
     if (m.stepIndex===m.path.length-1) travel += .55*(1-u)*u*u;
     walkSegment(rig.group.position, fromPos, toPos, fromId, toId, travel);
-    rig.group.scale.setScalar(1.58);
+    rig.group.scale.setScalar(1.32);
     if (!this.reducedMotion) rig.group.position.y += Math.sin(u * Math.PI) ** 2 * 0.48;
 
     const dx = toPos.x - fromPos.x;
@@ -786,6 +785,7 @@ export class RanchoWorld3D {
         rig.setMood('idle');
         const cb = m.onDone;
         const finalPos = m.destPos;
+        this.landingUntil = this.elapsed + 1.25;
         this.activeMove = null;
         this.destinationTileId = null;
         if (this.lastState) this.refreshTileTextures(this.lastState);
@@ -826,11 +826,6 @@ export class RanchoWorld3D {
       this.updateMoveAnimation(dt / steps);
       if(this.onTrail) this.followTrail();
       this.cameraCtrl.update(dt / steps, this.reducedMotion);
-    }
-    const overview = this.cameraCtrl.isWide();
-    if (overview !== this.overview && this.lastState) {
-      this.overview = overview;
-      this.refreshTileTextures(this.lastState);
     }
     this.village.update(dt, this.elapsed, this.reducedMotion);
     this.effects.update(dt, this.elapsed, this.reducedMotion);

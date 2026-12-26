@@ -174,11 +174,11 @@ export class OrbitCameraController {
     if (mode === 'overview') {
       this.setAutoFollowState(false);
       const az = 0;
-      const pol = portrait ? 0.06 : 0.14;
+      const pol = 0.001;
       const projHalfW = halfBoard;
       const projHalfV = halfBoard * Math.cos(pol) + 1.2;
       const frontDepthOffset = halfBoard * Math.sin(pol);
-      const distH = projHalfW / (tanHalfH * 0.985) + frontDepthOffset;
+      const distH = projHalfW / (tanHalfH * 0.95) + frontDepthOffset;
       const distV = projHalfV / (tanHalfV * (portrait ? 0.64 : 0.61)) + frontDepthOffset;
 
       this.targetAzimuth = az;
@@ -192,9 +192,9 @@ export class OrbitCameraController {
     } else if (mode === 'top') {
       this.setAutoFollowState(false);
       const az = 0;
-      const pol = CAMERA_BOUNDS.minPolar;
+      const pol = .001;
       const frontDepthOffset = halfBoard * Math.sin(pol);
-      const distH = halfBoard / (tanHalfH * 0.985) + frontDepthOffset;
+      const distH = halfBoard / (tanHalfH * 0.95) + frontDepthOffset;
       const distV = halfBoard / (tanHalfV * (portrait ? 0.66 : 0.76)) + frontDepthOffset;
 
       this.targetAzimuth = az;
@@ -237,20 +237,10 @@ export class OrbitCameraController {
     // NEVER fight the player when auto-follow is paused or they are touching/dragging
     if (!this.autoFollow || this.isUserInteracting) return;
 
-    // Leave room for the landscape deeds when following either vertical edge.
-    const lane = BOARD_LAYOUT.step * 5.5;
-    const edge = this.isPortrait() && !destinationPos &&
-      Math.abs(Math.abs(playerPos.x) - lane) < .01 &&
-      (Math.abs(Math.abs(playerPos.z) - lane) > .01 || playerPos.x * playerPos.z < 0);
-    const scale = edge ? Math.max(1, 18 / (25 * this.camera.aspect)) : 1;
-    const frame = computeFollowFrame(
-      playerPos,
-      destinationPos,
-      this.preferredFollowRadius * scale,
-    );
+    const frame = computeFollowFrame(playerPos, destinationPos, this.preferredFollowRadius);
     const portraitSouthOffset = 2.1;
     this.desiredTarget.set(
-      edge ? playerPos.x : frame.targetX,
+      frame.targetX,
       0,
       THREE.MathUtils.clamp(frame.targetZ + portraitSouthOffset, -CAMERA_BOUNDS.panLimit, CAMERA_BOUNDS.panLimit),
     );
@@ -260,19 +250,20 @@ export class OrbitCameraController {
     }
   }
 
-  private trailDistance = 8.5;
-  public trail(position: THREE.Vector3, heading: number, immediate: boolean) {
+  private trailOffset = 0;
+  private trailDistance = 11;
+  public trail(position: THREE.Vector3, heading: number, immediate: boolean, landing: boolean) {
     // Shortest arc around corners. Keep the horizon steady while the pawn hops.
-    const diff = heading + Math.PI - this.azimuth;
+    const diff = heading + Math.PI - .37 + this.trailOffset - this.azimuth;
     this.targetAzimuth = this.azimuth + Math.atan2(Math.sin(diff), Math.cos(diff));
-    this.targetPolar = 1.04;
-    this.targetRadius = this.trailDistance;
-    this.desiredTarget.set(position.x + Math.sin(heading)*.38, .5, position.z + Math.cos(heading)*.38);
+    this.targetPolar = landing ? .59 : .94;
+    this.targetRadius = this.trailDistance + (landing ? 3 : 0);
+    this.desiredTarget.set(position.x + Math.sin(heading)*(landing ? 0 : 1.45), .5, position.z + Math.cos(heading)*(landing ? 0 : 1.45));
     if(immediate) this.applyImmediate();
   }
 
   public zoomIn(): void {
-    if(this.mode==="trail"){ this.trailDistance=Math.max(4.6,this.trailDistance-.6); return; }
+    if(this.mode==="trail"){ this.trailDistance=Math.max(8,this.trailDistance-.6); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 0.78,
       CAMERA_BOUNDS.minRadius,
@@ -288,7 +279,7 @@ export class OrbitCameraController {
   }
 
   public zoomOut(): void {
-    if(this.mode==="trail"){ this.trailDistance=Math.min(9,this.trailDistance+.6); return; }
+    if(this.mode==="trail"){ this.trailDistance=Math.min(18,this.trailDistance+.6); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 1.26,
       CAMERA_BOUNDS.minRadius,
@@ -304,12 +295,14 @@ export class OrbitCameraController {
   }
 
   public rotateStep(deltaRad = Math.PI / 2): void {
+    if(this.mode==='trail'){ this.trailOffset=(this.trailOffset+deltaRad)%(2*Math.PI); return; }
     this.disableAutoFollow(); this.idleTime=0; this.targetAzimuth += deltaRad;
   }
 
-  public isWide() { return this.radius > 56; }
+
 
   public resetCenter(): void {
+    this.trailOffset=0; this.trailDistance=11;
     this.computeFramingForMode('overview', false);
   }
 
@@ -322,6 +315,7 @@ export class OrbitCameraController {
   }
 
   public setMode(mode: CameraMode): void {
+    if (mode === 'trail' && this.mode !== mode) this.trailOffset = 0;
     if (mode === 'follow') {
       this.enableFollow(false);
     } else {
@@ -426,6 +420,10 @@ export class OrbitCameraController {
       this.totalDragDist += Math.hypot(dx, dy);
       if (this.totalDragDist > 6) {
         this.dragMoved = true;
+        if (this.mode === 'trail') {
+          this.trailOffset -= dx * .007;
+          return;
+        }
         this.disableAutoFollow();
       }
       if (!this.dragMoved) return;
@@ -444,11 +442,19 @@ export class OrbitCameraController {
       }
     } else if (this.pointers.size === 2) {
       this.dragMoved = true;
-      this.disableAutoFollow();
-
       const dist = this.getPinchDist();
       const angle = this.getPinchAngle();
       const mid = this.getPinchMidpoint();
+
+      if (this.mode === 'trail') {
+        if (dist > 0 && this.lastPinchDist > 0)
+          this.trailDistance = THREE.MathUtils.clamp(this.trailDistance * this.lastPinchDist / dist, 8, 18);
+        this.trailOffset -= angle - this.lastPinchAngle;
+        this.lastPinchDist = dist;
+        this.lastPinchAngle = angle;
+        return;
+      }
+      this.disableAutoFollow();
 
       // Pinch to zoom
       if (this.lastPinchDist > 0 && dist > 0) {

@@ -267,6 +267,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     preset: { mode: 'quick', startingMoney: 1200, maxRounds: 20, weatherEvents: true, auctionEnabled: true },
   },
   {
+    id:'duel', name:'Relámpago', icon:'clock', short:'5 rondas, $800 y rentas dobles. Sin subastas.',
+    preset:{mode:'duel',startingMoney:800,maxRounds:5,weatherEvents:false,auctionEnabled:false},
+  },{
+    id:'boom', name:'Bonanza', icon:'coin', short:'12 rondas con $2000. La renta sube 10% por ronda.',
+    preset:{mode:'boom',startingMoney:2000,maxRounds:12,weatherEvents:true,auctionEnabled:true},
+  },{
     id: 'sprint',
     name: 'Hora pico',
     icon: 'clock',

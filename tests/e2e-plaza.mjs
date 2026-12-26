@@ -23,6 +23,8 @@ try {
     page.on('pageerror', e=>errors.push(e.message));
     await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
     if (width===390) await page.click('[data-map=mexico]');
+    await page.waitForSelector(".brand-copy h1");
+    if(width===390) await page.screenshot({path: output+"/titulo.png"});
     await page.fill('#input-name','Alejandra Guadalupe Del Valle');
     await page.click('#btn-start-local');
     const shot = async name => {
@@ -32,13 +34,13 @@ try {
     await page.click('#btn-cam-reset');
     await shot('plaza');
     // Tap the workshop roof, one pitch above the station, in the full map.
-    const [x,y] = width===360 ? [28,354] : width===390 ? [30,400] : [440,344];
+    const [x,y] = width===360 ? [28,311] : width===390 ? [30,358] : [434,287];
     if (mobile) await page.touchscreen.tap(x,y);
     else await page.mouse.click(x,y);
     const inspector = page.locator('.tile-inspector');
     await inspector.waitFor({timeout:15000});
     assert.match(await page.locator('#btn-close-modal').locator('..').innerText(),
-      width===390 ? /Ferretería/ : /Herrería/);
+      width===390 ? /Fierros/ : /Herrería/);
     console.log(width,'selección correcta');
     await page.click('#btn-close-modal');
     await page.click('#btn-cam-follow');

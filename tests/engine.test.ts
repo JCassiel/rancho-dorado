@@ -54,7 +54,7 @@ function setupTwoPlayerGame(config?: Parameters<typeof createInitialState>[2]) {
   };
 }
 
-describe('Dado y Pilón', () => {
+describe('¡Tiradito!', () => {
   it('enforces 2-6 player lobby limits and reconnection preserves identity', () => {
     let state = createInitialState('ABCDE');
     const j1 = addOrReconnectPlayer(state, { name: 'Ana', avatar: 'fox' });
@@ -384,7 +384,7 @@ describe('Recibos', () => {
     const bought=buyProperty(state,p1.playerId).state;
     const pledged=mortgageProperty(bought,p1.playerId,9).state;
     const [sale, bonus, mortgage] = receipts(pledged);
-    expect(sale).toMatchObject({title:'Compra',concept:'Taquería El Cometa al Pastor',amount:120,balances:'Mateo $1380'});
+    expect(sale).toMatchObject({title:'Compra',concept:'Tacos',amount:120,balances:'Mateo $1380'});
     expect(bonus.balances).toBe('Mateo $1455');
     expect(mortgage.route).toBe('Banco → Mateo');
     expect(mortgage.balances).toBe('Mateo $'+pledged.players[0].money);
@@ -404,4 +404,16 @@ describe('Recibos', () => {
       expect(bills[0].balances).toContain(mode==='coop'?'Elena $1526 · Fondo $25':'Elena $1551');
     });
   }
+});
+
+it('aplica la renta doble y el aumento lineal de Bonanza', () => {
+  const {state,p1}=setupTwoPlayerGame({mode:'boom'});
+  state.properties[9].ownerId=p1.playerId;
+  state.roundNumber=1;
+  const base=calculateRent(state,9,4);
+  expect(base).toBeGreaterThan(0);
+  state.roundNumber=6;
+  expect(calculateRent(state,9,4)).toBe(Math.round(1.5*base));
+  state.config.mode='duel';
+  expect(calculateRent(state,9,4)).toBe(2*base);
 });

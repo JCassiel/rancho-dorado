@@ -213,8 +213,8 @@ function copyOrShareInvite(): void {
   if (navigator.share) {
     navigator
       .share({
-        title: 'Dado y Pilón',
-        text: `Únete a mi partida de Dado y Pilón. Código: ${code}`,
+        title: '¡Tiradito!',
+        text: `Únete a mi partida de ¡Tiradito! Código: ${code}`,
         url,
       })
       .catch(error => {
@@ -775,7 +775,7 @@ function renderModalHtml(): string {
 
   if (activeModal === 'rules') {
     titleIcon = 'book';
-    title = 'Reglas de Dado y Pilón';
+    title = 'Reglas de ¡Tiradito!';
     body = renderRulesHtml(state?.config.map ?? selectedMap);
   } else if (activeModal === 'tutorial') {
     titleIcon = 'lamp';
@@ -1325,6 +1325,7 @@ function renderHudAndModal(): void {
         </div>
       </div>
 
+      <div class="game-notices">
       ${
         state.config.mode === 'coop'
           ? `<div class="hud-sub-ribbons">
@@ -1337,6 +1338,7 @@ function renderHudAndModal(): void {
         <span aria-label="Progreso del bono">${[0,1,2].map(i=>i<(me?.stats.propertiesBought??0)%3?'◆':'◇').join('')}</span> +$75
       </div></div>`:''}
       ${state.config.mode==='sprint'? `<div class="hud-sub-ribbons"><div class="hud-event-chip">Hora pico · ${state.roundNumber>=5?'Rentas ×2':'Rentas ×2 desde R5'}</div></div>`:''}
+      </div>
       <div class="payment-slot"></div>
     </header>
 

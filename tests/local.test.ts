@@ -77,7 +77,7 @@ describe('Partida en el dispositivo', () => {
     restored.dispose();
     g.dispose();
   });
-  it.each(['sprint','quick', 'daily', 'coop', 'teams', 'fiesta'] as const)(
+  it.each(['duel','boom','sprint','quick', 'daily', 'coop', 'teams', 'fiesta'] as const)(
     'termina %s sin bloquear turnos y retira el guardado',
     (mode) => {
       const g = start(mode);

@@ -99,7 +99,7 @@ function createEmptyStats(): PlayerStats {
 export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
   const mode = partial?.mode ?? 'classic';
   const defaultMaxRounds =
-    mode === 'sprint' ? 8 : mode === 'quick'
+    mode === 'duel' ? 5 : mode === 'boom' ? 12 : mode === 'sprint' ? 8 : mode === 'quick'
       ? 20
       : mode === 'coop'
         ? 25
@@ -114,11 +114,11 @@ export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
   return {
     mode,
     map: partial?.map === 'mexico' ? 'mexico' : 'valle',
-    startingMoney: partial?.startingMoney ?? (mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
+    startingMoney: partial?.startingMoney ?? (mode === 'duel' ? 800 : mode === 'boom' ? 2000 : mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
     maxRounds: partial?.maxRounds !== undefined ? partial.maxRounds : defaultMaxRounds,
     turnTimerSec: partial?.turnTimerSec !== undefined ? partial.turnTimerSec : null,
     botDifficulty: partial?.botDifficulty ?? 'medium',
-    auctionEnabled: partial?.auctionEnabled !== undefined ? partial.auctionEnabled : mode !== 'coop' && mode !== 'sprint',
+    auctionEnabled: partial?.auctionEnabled !== undefined ? partial.auctionEnabled : mode !== 'coop' && mode !== 'sprint' && mode !== 'duel',
     weatherEvents: partial?.weatherEvents !== undefined ? partial.weatherEvents : true,
     seed: partial?.seed,
     coopTarget: partial?.coopTarget ?? 2500,
@@ -393,6 +393,8 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
   if (rent <= 0) return 0;
 
   let mult = state.marketMultiplier || 1;
+  if(state.config.mode==='duel') mult*=2;
+  if(state.config.mode==='boom') mult*=1+.1*(state.roundNumber-1);
   if(state.config.mode==='sprint' && state.roundNumber>=5) mult*=2;
   if (state.activeEvent) {
     if (state.activeEvent.bonusGroup && tile.group === state.activeEvent.bonusGroup) {
@@ -610,7 +612,7 @@ function checkCoopVictory(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Dado y Pilón alcanzó su meta.', 'good');
+    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de ¡Tiradito! alcanzó su meta.', 'good');
     return true;
   }
   return false;
@@ -703,7 +705,7 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
   setTurnDeadline(state);
 
   const first = getCurrentPlayer(state)!;
-  addLog(state, `🌾 ¡Comienza Dado y Pilón! Turno de ${first.emoji} ${first.name}.`, 'good');
+  addLog(state, `🌾 ¡Comienza ¡Tiradito!! Turno de ${first.emoji} ${first.name}.`, 'good');
   return { state };
 }
 
@@ -1741,7 +1743,7 @@ function checkWinner(state: GameState): boolean {
       state.pendingDebt = null;
       state.auction = null;
       state.turnDeadlineAt = null;
-      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Dado y Pilón!`, 'good');
+      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó ¡Tiradito!!`, 'good');
       return true;
     }
   }
@@ -1751,7 +1753,7 @@ function checkWinner(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Dado y Pilón!`, 'good');
+    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó ¡Tiradito!!`, 'good');
     return true;
   }
   return false;

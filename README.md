@@ -1,8 +1,8 @@
-# 🌻 Dado y Pilón
+# 🌻 ¡Tiradito!
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Buzón Vecinal y el Tablón de la Plaza. Los edificios están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
-[Vista móvil del valle](docs/capturas/valle-2.3.png) · [Compra en El Arroyo](docs/capturas/arroyo-2.3.png)
+Capturas locales de la versión 2.7.0 · [Inicio](docs/capturas/2.7/titulo.png) · [Tablero](docs/capturas/2.7/movil.png) · [Paseo](docs/capturas/2.7/camara.png) · [Compra](docs/capturas/2.7/compra.png) · [Escritorio](docs/capturas/2.7/escritorio.png)
 
 ## Cómo jugar
 
@@ -11,6 +11,8 @@ Elige un aldeano y un modo en **Jugar ahora**. Selecciona entre uno y cinco riva
 | Modo | Reglas |
 | --- | --- |
 | Solo contra IA y clásico | Último vecino solvente. El clásico admite también turnos compartidos. |
+| Relámpago | Cinco rondas, $800, renta doble y sin subastas. |
+| Bonanza | Doce rondas con $2000. La renta aumenta un 10 % de la base por ronda. |
 | Rápido | Dos fincas de salida, rentas un 15 % mayores y clasificación por patrimonio a las 20 rondas. |
 | Equipos | Cuatro o seis jugadores. Sol y Río suman patrimonios y eximen de renta a sus aliados. |
 | Cooperativo | Restaura la Casa del Pueblo con $2500 de fondo común u ocho haciendas en 25 rondas. |
@@ -41,6 +43,7 @@ El Worker local sirve `dist` en el puerto 8787. En otra terminal puedes ejecutar
 npm run test:e2e
 npm run test:invite
 CHROMIUM_PATH=/usr/bin/chromium npm run test:mobile
+npm run test:release
 npm run dev
 ```
 
@@ -62,9 +65,11 @@ El dominio anterior `juego.cassielrom.com` se mantiene configurado para redirigi
 
 Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
 
-## Versión 2.6.1 · Plaza del mercado
+## Versión 2.7.0 · ¡Tiradito!
 
-En **Centrar**, cada fila ocupa once módulos de largo por cinco de profundidad. Las cuatro filas rodean una plaza de seis módulos en un tablero de dieciséis. La plaza ocupa el 37,5 % del ancho jugable. Los letreros se orientan a lo largo de las propiedades en la vista general. Toca un edificio o su casilla para consultar su ficha.
+Los dos mapas comparten una cuadrícula de 11 × 11 con cuarenta casillas cuadradas y un centro de 9 × 9. Centrar muestra todo el tablero. Al tirar los dados, la cámara pasa a Paseo salvo que esté activado el movimiento reducido. Arrastra para girar alrededor del personaje y pellizca para cambiar la distancia.
+
+Brisa vuela papalotes en el valle y Pico baila en el barrio. Gana en Relámpago para obtener Rayo de oro (+125 XP). Construye y cobra renta en la misma partida para obtener Doble oficio (+85 XP). El dado Coral se desbloquea con 15 semillas.
 
 Con el Worker local activo, `npm run test:plaza` verifica la selección en ambos mapas y guarda vistas de Centrar, Seguir y Paseo en `test-results/` a 360, 390 y 1280 px.
 

@@ -1,7 +1,7 @@
 import { footprint } from '../src/client/scene3d/layout';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BOARD_SIZE, TILES } from '../src/shared/board';
-import { CAMERA_BOUNDS, computeFollowFrame } from '../src/client/scene3d/camera';
+import { CAMERA_BOUNDS, computeFollowFrame, OrbitCameraController } from '../src/client/scene3d/camera';
 import { getContrastTextColor } from '../src/client/scene3d/textures';
 import {
   BOARD_LAYOUT,
@@ -20,7 +20,9 @@ describe('Board layout & readable card geometry', () => {
       const half = BOARD_LAYOUT.plaza / 2;
       expect(Math.max(Math.abs(p.x)-w/2, Math.abs(p.z)-d/2)).toBeGreaterThanOrEqual(half);
       expect(Math.max(Math.abs(p.x)+w/2, Math.abs(p.z)+d/2)).toBeLessThan(BOARD_LAYOUT.span/2);
-      expect(BOARD_LAYOUT.plaza/BOARD_LAYOUT.span).toBeCloseTo(.375);
+      expect(w).toBe(d);
+      expect(BOARD_LAYOUT.plaza/BOARD_LAYOUT.span).toBeCloseTo(9/11);
+      expect(p.distanceTo(getTileWorldPos(t.id+1))).toBeCloseTo(BOARD_LAYOUT.step);
       return { id: t.id, minX: p.x - w / 2, maxX: p.x + w / 2, minZ: p.z - d / 2, maxZ: p.z + d / 2 };
     });
 
@@ -143,4 +145,43 @@ describe('Projection of the contact plane', () => {
       }
     }
   });
+});
+
+it.each([[390,844],[1280,800]])('encuadra las 40 casillas y sigue desde atrás a la izquierda a %i × %i', async (width,height) => {
+  const {PerspectiveCamera,Vector3} = await import('three');
+  vi.stubGlobal('window', new EventTarget());
+  const camera = new PerspectiveCamera(44,width/height,.1,250);
+  const controls = new OrbitCameraController(camera,new EventTarget() as HTMLElement);
+  try {
+    controls.computeFramingForMode('overview',true);
+    camera.updateMatrixWorld();
+    for(const tile of TILES){
+      const {w,d}=footprint(tile.id);
+      const points=[[0,0],[w,0],[0,d]].map(([x,z])=>{
+        const p=getPawnAnchorPos(tile.id).add(new Vector3(x-w/2,0,z-d/2)).project(camera);
+        expect(Math.abs(p.x)).toBeLessThan(.98);
+        expect(Math.abs(p.y)).toBeLessThan(1);
+        return p.multiply(new Vector3(width,height,0));
+      });
+      expect(points[0].distanceTo(points[1])/points[0].distanceTo(points[2])).toBeCloseTo(1,2);
+    }
+    controls.setMode('trail');
+    for(const tile of TILES){
+      const foot=getPawnAnchorPos(tile.id);
+      const next=getPawnAnchorPos(tile.id+1);
+      const dir=next.clone().sub(foot).setY(0).normalize();
+      controls.trail(foot,Math.atan2(dir.x,dir.z),true,false);
+      camera.updateMatrixWorld();
+      const offset=camera.position.clone().sub(foot);
+      expect(offset.dot(dir)).toBeLessThan(0);
+      expect(offset.dot(new Vector3(dir.z,0,-dir.x))).toBeGreaterThan(0);
+      for(const point of [foot,next]){
+        point.project(camera);
+        expect(Math.max(Math.abs(point.x),Math.abs(point.y))).toBeLessThan(1);
+      }
+    }
+  } finally {
+    controls.dispose();
+    vi.unstubAllGlobals();
+  }
 });

@@ -92,7 +92,7 @@ export function createDefaultProfile(): PlayerProfile {
       reducedMotion: false,
       highContrast: false,
       colorblind: false,
-      cameraMode: 'follow',
+      cameraMode: 'overview',
     },
   };
 }
@@ -235,4 +235,5 @@ export const DICE = [
   { name: 'Menta', color: '#76ffc1', seeds: 5 },
   { name: 'Miel', color: '#ffba41', seeds: 25 },
   { name: 'Lavanda', color: '#c09aff', seeds: 60 },
+  { name: 'Coral', color: '#ff7665', seeds: 15 },
 ];

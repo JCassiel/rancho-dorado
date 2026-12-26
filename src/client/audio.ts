@@ -109,7 +109,7 @@ function saveStoredSettings(settings: AudioSettings): void {
 }
 
 // Pulse, scale degree sequence and offbeat accompaniment for each table.
-const SCORES: Record<GameMode, [number, number[], number]> = {
+const SCORES: Record<Exclude<GameMode,"duel"|"boom">, [number, number[], number]> = {
   classic: [1,[0,2,4,2,1,3,2,0],0],
   quick: [.81,[4,2,5,4,2,0,1,3],2],
   sprint: [.69,[0,0,2,4,5,3,2,1],3],
@@ -301,7 +301,7 @@ export class AudioEngine {
     if (this.ctx.state !== 'running') return;
 
     const harmony = SEASON_HARMONIES[this.season];
-    const beatSec = harmony.beatMs * SCORES[this.mode][0] / 1000;
+    const beatSec = harmony.beatMs * SCORES[this.mode==='duel'?'sprint':this.mode==='boom'?'quick':this.mode][0] / 1000;
     const lookahead = 0.45;
 
     if (this.nextBeatTime < this.ctx.currentTime - 0.5) {
@@ -337,7 +337,7 @@ export class AudioEngine {
     const pluckNote = chord[sub % chord.length];
     this.playGuitarPluck(pluckNote, time, beatSec * 1.6, 0.072);
 
-    const [, motif, syncopation] = SCORES[this.mode];
+    const [, motif, syncopation] = SCORES[this.mode==='duel'?'sprint':this.mode==='boom'?'quick':this.mode];
     if (this.city && sub % 2 === 1)
       this.playGuitarPluck(chord[0]*.5, time + beatSec*.32, beatSec*.7, .053);
     if (sub === syncopation) {

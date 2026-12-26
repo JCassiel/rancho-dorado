@@ -2715,7 +2715,7 @@ select:focus-visible {
 @keyframes edge-gold { 30% { box-shadow:inset 0 0 46px #fabe3288 } }
 @keyframes edge-coral { 30% { box-shadow:inset 0 0 40px #ef6d5470 } }
 
-/* Dado y Pilón · papel de algodón, tinta y esmaltes de cada mesa */
+/* ¡Tiradito! · papel de algodón, tinta y esmaltes de cada mesa */
 #app { --accent:#23654e; --paper:#fffaf0 }
 #app[data-mode=quick]{--accent:#98431e}
 #app[data-mode=sprint]{--accent:#ad343e}
@@ -2884,4 +2884,40 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
   .receipt strong {font-size:22px}
   .receipt h3 {font-size:16px}
   .receipt small {font-size:12px}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-copy h1, .boot-title {
+    transform-origin: left bottom;
+    animation: tirada .8s both, destello 3s 1s infinite;
+  }
+  .brand-copy h1::after {
+    content: " ✦";
+    color: #ffd557;
+    display: inline-block;
+    animation: lucero 2.4s ease-in-out infinite;
+  }
+  @keyframes tirada {
+    0% { transform: translateY(-22px) rotate(-6deg) scale(.6); opacity:0 }
+    55% { transform: scale(1.12,.92) }
+    78% { transform: scale(.96,1.08) }
+  }
+  @keyframes destello { 50% { color:#ffdf77; text-shadow:0 3px #782e14, 0 0 13px #ffc05f } }
+  @keyframes lucero { 50% { transform:translateY(-5px) rotate(90deg) scale(.72) } }
+}
+.game-notices {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:4px;
+}
+.game-notices:empty {display:none}
+@media (min-width:1024px) {
+  .game-notices {
+    position:fixed;
+    top:84px;
+    right:16px;
+    width: min(25vw, 280px);
+    justify-content:flex-end;
+  }
 }

@@ -458,6 +458,8 @@ interface PortraitPalette {
 
 const PORTRAITS: Record<AvatarId, PortraitPalette> = {
   luna: {bg:'#ddd6ff',bgDark:'#9899dd',skin:'#ab6841',hair:'#352646',hat:'#4546a9',hatTrim:'#ffd26b',shirt:'#4546a9',accent:'#ffcf56',style:'leafBonnet'},
+  brisa: {bg:'#a1ffff',bgDark:'#148faa',skin:'#da9565',hair:'#502719',hat:'#0aa1af',hatTrim:'#ffd552',shirt:'#078d99',accent:'#fff',style:'strawHat'},
+  chile: {bg:'#ffe396',bgDark:'#e24137',skin:'#b76f43',hair:'#31231a',hat:'#e54024',hatTrim:'#299449',shirt:'#be3936',accent:'#fff',style:'strawHat'},
   mielera: {bg:'#ffeb89',bgDark:'#ec9932',skin:'#d99565',hair:'#663320',hat:'#ffd15d',hatTrim:'#512d26',shirt:'#cc7520',accent:'#fff',style:'strawHat'},
   doctor: {bg:'#79e7c4',bgDark:'#37b89e',skin:'#bf8057',hair:'#392b42',hat:'#00867e',hatTrim:'#eeff90',shirt:'#fff',accent:'#00867e',style:'leafBonnet'},
   pregon: {bg:'#ffe8a7',bgDark:'#ffa661',skin:'#cd875c',hair:'#372624',hat:'#ec622a',hatTrim:'#ffcb22',shirt:'#e25f34',accent:'#fff',style:'beret'},
@@ -737,6 +739,8 @@ export function getModeIconName(mode: GameMode): PixelIconName {
       return 'bot';
     case 'classic':
       return 'sunflower';
+    case 'duel': return 'lightning';
+    case 'boom':
     case 'sprint': return 'coin';
     case 'quick':
       return 'lightning';

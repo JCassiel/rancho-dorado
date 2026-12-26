@@ -152,7 +152,9 @@ export class DiceAndEffects {
     reducedMotion: boolean,
     onDone?: () => void,
     origin?: THREE.Vector3,
+    heading = 0,
   ): void {
+    this.diceGroup.rotation.y = heading;
     this.diceGroup.visible = true;
     if (origin) {
       this.diceGroup.position.set(origin.x, 0, origin.z);

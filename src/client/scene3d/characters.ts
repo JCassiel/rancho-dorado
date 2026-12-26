@@ -26,7 +26,7 @@ export class CharacterRig {
   private halo: THREE.Mesh;
   private stride = 0;
 
-  constructor(avatar: AvatarId, colorHex: string) {
+  constructor(private readonly avatar: AvatarId, colorHex: string) {
     this.seed = Math.random() * 10;
     const hash = avatar.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
@@ -180,6 +180,15 @@ export class CharacterRig {
       hat.box(ink, 0, 0.8, 0.215, 0.04, 0.016, 0.02);
     };
     switch (avatar) {
+      case 'brisa':
+        hat.box('#06a6ae',0,1,0,.48,.12,.44);
+        hat.box(gold,0,1.12,0,.62,.045,.085,.15);
+        gear.box('#fba92f',0,.54,-.22,.32,.37,.16);
+        break;
+      case 'chile':
+        hat.add(new THREE.ConeGeometry(.31,.52,14),'#ee3521',0,1.12,0,.18);
+        hat.box('#378543',-.06,1.4,0,.08,.19,.08,.35);
+        break;
       case 'mielera':
         this.addAccessory(0, outfitMat, darkMat, goldMat);
         for (const side of [-1,1]) {
@@ -404,6 +413,13 @@ export class CharacterRig {
       this.rightLeg.rotation.x = 0;
       this.leftArm.rotation.z = 0.3 + Math.sin(t * 2.0) * 0.06;
       this.rightArm.rotation.z = -0.3 - Math.sin(t * 2.0) * 0.06;
+      if(this.avatar==='brisa'){
+        this.leftArm.rotation.z=1.2+.35*Math.sin(t*5);
+        this.rightArm.rotation.z=-this.leftArm.rotation.z;
+      } else if(this.avatar==='chile'){
+        this.bodyPivot.position.y=.12*Math.abs(Math.sin(t*4));
+        this.bodyPivot.rotation.y=.46*Math.sin(t*4);
+      }
     } else if (this.mood === 'walk') {
       this.stride += dt * 16.5;
       this.bodyPivot.rotation.x=.1;

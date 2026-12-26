@@ -1,20 +1,15 @@
-// Four interlocking rows. Each spans eleven pitches (a double start and
-// nine lots), leaving six pitches for the plaza and five per facing row.
-const step = 2.6;
-const gutter = .08;
+import { BOARD_SIZE } from '../../shared/board';
+
+// Each row owns its leading corner. The next row owns the trailing one.
+const edge = BOARD_SIZE / 4;
+const step = 3.8;
+const side = step - .09;
+const span = (edge + 1) * step;
 export const BOARD_LAYOUT = {
-  step,
-  cardWidth: step - gutter,
-  cardDepth: 5 * step - gutter,
-  cornerWidth: 2 * step - gutter,
-  plaza: 6 * step,
-  span: 16 * step,
-  frame: 16 * step + .8,
+  edge, step, cardWidth: side, cardDepth: side, cornerWidth: side,
+  plaza: (edge - 1) * step, span, frame: span + .8,
 };
 
-export function footprint(id: number) {
-  const width = id % 10 === 0 ? BOARD_LAYOUT.cornerWidth : BOARD_LAYOUT.cardWidth;
-  return Math.floor(id / 10) % 2
-    ? { w: BOARD_LAYOUT.cardDepth, d: width }
-    : { w: width, d: BOARD_LAYOUT.cardDepth };
+export function footprint(_id: number) {
+  return { w: side, d: side };
 }

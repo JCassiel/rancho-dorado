@@ -133,7 +133,7 @@ export class VillageCenter {
 
     this.plaqueTex = createCenterEventTexture(
       {
-        tag: 'Dado y Pilón',
+        tag: '¡Tiradito!',
         title: 'Listo para empezar',
         detail: 'Toca una finca para ver su detalle',
         accentColor: '#8A5A32',
@@ -250,7 +250,7 @@ export class VillageCenter {
 
     return {
       tag: 'Turno actual',
-      title: current ? current.name : 'Dado y Pilón',
+      title: current ? current.name : '¡Tiradito!',
       detail: diceDetail,
       accentColor: '#8A5A32',
       badgeColor: '#5C351B',

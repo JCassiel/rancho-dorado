@@ -93,7 +93,7 @@ export function renderLobby(
             <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
             <div class="brand-emblem">${pxIcon('barn', 34)}</div>
             <div class="brand-copy">
-              <h1>Dado y Pilón</h1>
+              <h1>¡Tiradito!</h1>
               <p>${state.config.map==='mexico'?'Negocios de México':'Valle'} · ${state.players.length}/${MAX_PLAYERS} vecinos listos</p>
             </div>
           </header>
@@ -223,7 +223,7 @@ export function renderLobby(
           <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
           <div class="brand-emblem">${pxIcon('sunflower', 36)}</div>
           <div class="brand-copy">
-            <h1>Dado y Pilón</h1>
+            <h1>¡Tiradito!</h1>
             <p>Tu pueblo, tu cosecha</p>
           </div>
         </header>
