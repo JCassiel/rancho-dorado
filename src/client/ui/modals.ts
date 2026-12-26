@@ -1,5 +1,5 @@
 import { DICE } from '../progression';
-import { TILES } from '../../shared/board';
+import { tilesFor } from '../../shared/board';
 import { ACHIEVEMENTS, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
 import type { GameState } from '../../shared/types';
@@ -22,8 +22,8 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
   if (state.pendingTrade && state.pendingTrade.toId === myPlayerId) {
     const t = state.pendingTrade;
     const from = state.players.find((p) => p.id === t.fromId);
-    const offerNames = t.offerTiles.map((id) => TILES[id]?.shortName || `#${id}`).join(', ');
-    const reqNames = t.requestTiles.map((id) => TILES[id]?.shortName || `#${id}`).join(', ');
+    const offerNames = t.offerTiles.map((id) => tilesFor(state.config.map)[id]?.shortName || `#${id}`).join(', ');
+    const reqNames = t.requestTiles.map((id) => tilesFor(state.config.map)[id]?.shortName || `#${id}`).join(', ');
     return `
       <div class="action-parchment accent-gold">
         <div class="trade-proposer">
@@ -91,7 +91,7 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
           ? `<div class="field-group">
               <div class="field-label">Tus fincas (sin mejoras)</div>
               <div class="trade-chips">
-                ${myTiles.map((tid) => `<label class="trade-chip"><input type="checkbox" name="offerTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, TILES[tid].type), 16)} <span>${esc(TILES[tid].shortName)}</span></label>`).join('')}
+                ${myTiles.map((tid) => `<label class="trade-chip"><input type="checkbox" name="offerTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].shortName)}</span></label>`).join('')}
               </div>
             </div>`
           : ''
@@ -102,7 +102,7 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
           ? `<div class="field-group">
               <div class="field-label">Fincas de ${esc(partner.name)}</div>
               <div class="trade-chips">
-                ${partnerTiles.map((tid) => `<label class="trade-chip"><input type="checkbox" name="reqTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, TILES[tid].type), 16)} <span>${esc(TILES[tid].shortName)}</span></label>`).join('')}
+                ${partnerTiles.map((tid) => `<label class="trade-chip"><input type="checkbox" name="reqTiles" value="${tid}" /> ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].shortName)}</span></label>`).join('')}
               </div>
             </div>`
           : ''

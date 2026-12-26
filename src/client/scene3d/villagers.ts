@@ -1,6 +1,6 @@
 import { Diorama } from './propertyMeshes';
 import * as THREE from 'three';
-import { TILES } from '../../shared/board';
+import { tilesFor } from '../../shared/board';
 import { SEASON_META } from '../../shared/content';
 import type { GameState, Season } from '../../shared/types';
 import { createCenterEventTexture, type CenterEventDisplay } from './textures';
@@ -18,7 +18,7 @@ export class VillageCenter {
   private lastPlaqueKey = '';
   private maxAnisotropy = 8;
 
-  constructor(maxAnisotropy = 8) {
+  constructor(maxAnisotropy = 8,city=false) {
     this.maxAnisotropy = maxAnisotropy;
 
     // Soft flat felt inner surface spanning between the 4 property card rows
@@ -31,12 +31,12 @@ export class VillageCenter {
     // A worn path, tiny daisies and hedges along the four inner edges.
     const border=new Diorama()
     for(const k of [-1,1]){
-      border.box('#e6bb79',0,.021,k*9.65,21.68,.04,2.31)
-      border.box('#e6bb79',k*9.65,.022,0,2.31,.04,17)
+      border.box(city?'#656881':'#e6bb79',0,.021,k*9.65,21.68,.04,2.31)
+      border.box(city?'#656881':'#e6bb79',k*9.65,.022,0,2.31,.04,17)
       for(let i=-8;i<=8;i++){
         const t=i*1.23
-        border.box('#f6d399',t,.047,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
-        if(Math.abs(i)<7)border.box('#f6d399',k*9.65,.047,t,.43,.02,.75,0,Math.sin(i)*.21)
+        border.box(city?'#ffdd88':'#f6d399',t,.047,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
+        if(Math.abs(i)<7)border.box(city?'#ffdd88':'#f6d399',k*9.65,.047,t,.43,.02,.75,0,Math.sin(i)*.21)
       }
       for(let j=-17;j<=17;j++){
         const t=j*.45
@@ -56,6 +56,18 @@ export class VillageCenter {
           border.ball('#86b93e',x*k,h*1.34,z*n,h*.62)
           for(let i=-1;i<=1;i++) border.ball('#f74e31',x*k+i*h*.48,h*1.25+Math.sin(i)*.19,z*n+h*.59,.125)
         }
+      }
+    }
+    if(city) for(const side of [-1,1]) for(let i=-3;i<=3;i++) {
+      const x=i*2.9;
+      for(const [a,b] of [[x,8.48*side],[8.48*side,x]]) {
+        border.box('#303455',a,.77,b,.08,1.5,.08);
+        border.box('#ffcd51',a,1.53,b,.21,.32,.21);
+        border.add(new THREE.ConeGeometry(.23,.22,4),'#273051',a,1.8,b);
+      }
+      for(let n=0;n<5;n++) {
+        const c=['#fa5481','#ffaf17','#00bda9','#9b5ede','#ff6c41'][n];
+        border.box(c,x+n*.48-1,1.27+.04*(n-2)**2,side*8.48,.4,.33,.03);
       }
     }
     this.group.add(border.bake());
@@ -149,7 +161,7 @@ export class VillageCenter {
     }
 
     if (state.phase === 'auction' && state.auction) {
-      const tile = TILES[state.auction.tileId];
+      const tile = tilesFor(state.config.map)[state.auction.tileId];
       const leader = state.players.find((p) => p.id === state.auction!.highestBidderId);
       return {
         tag: 'Subasta',
@@ -185,7 +197,7 @@ export class VillageCenter {
     }
 
     if (state.phase === 'awaiting_buy' && state.pendingTileId !== null) {
-      const tile = TILES[state.pendingTileId];
+      const tile = tilesFor(state.config.map)[state.pendingTileId];
       return {
         tag: isMyTurn ? 'Tu decisión' : `Turno: ${current?.name ?? '...'}`,
         title: `¿Comprar ${tile.shortName}?`,

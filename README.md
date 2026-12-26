@@ -58,3 +58,11 @@ curl -fsS https://juego.cassielrom.com/ | grep app-version
 ```
 
 Comprueba que el campo `version` del Worker y la etiqueta `app-version` del HTML coincidan con `src/shared/version.ts`.
+
+## Versión 2.4 · Negocios de México
+
+En el selector de mapa puedes jugar en el valle o elegir el barrio y uno de sus ocho personajes. El anfitrión elige el mapa al crear una sala. Las partidas anteriores siguen usando el valle. Cada tercera adquisición del barrio otorga $75, incluidas subastas y las dos propiedades del reparto rápido. Cada mapa conserva sus propias cartas, nombres y etapas de mejora.
+
+**Hora pico** dura ocho rondas, con $1000 de salida y sin subastas. Desde la quinta ronda se duplican las rentas. Se puede jugar en los dos mapas. En Ajustes se controlan por separado música, efectos y movimiento reducido. El secuenciador Web Audio alterna tres melodías cada 32 tiempos.
+
+Con el Worker local activo, `npm run test:barrio` prueba móvil y escritorio, mide las señales de Web Audio y verifica cada apoyo en el recorrido hasta la Taquería, la compra y el bono. Las capturas se guardan en `test-results/`. Usa `E2E_HTTP` para probar otra URL con la misma versión. El evento DOM `rancho:step` indica la casilla y la distancia en píxeles entre el pie de la ficha y el centro proyectado de la cara superior antes de separar ocupantes.

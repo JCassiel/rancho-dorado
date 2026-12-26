@@ -3,7 +3,7 @@ import {
   AVATARS,
   BOARD_SIZE,
   BUYABLE_TYPES,
-  CARD_BY_ID,
+  cardFor, roster, tilesFor,
   CHANCE_CARDS,
   COMMUNITY_CARDS,
   GROUP_META,
@@ -98,7 +98,7 @@ function createEmptyStats(): PlayerStats {
 export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
   const mode = partial?.mode ?? 'classic';
   const defaultMaxRounds =
-    mode === 'quick'
+    mode === 'sprint' ? 8 : mode === 'quick'
       ? 20
       : mode === 'coop'
         ? 25
@@ -112,11 +112,12 @@ export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
 
   return {
     mode,
-    startingMoney: partial?.startingMoney ?? (mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
+    map: partial?.map === 'mexico' ? 'mexico' : 'valle',
+    startingMoney: partial?.startingMoney ?? (mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
     maxRounds: partial?.maxRounds !== undefined ? partial.maxRounds : defaultMaxRounds,
     turnTimerSec: partial?.turnTimerSec !== undefined ? partial.turnTimerSec : null,
     botDifficulty: partial?.botDifficulty ?? 'medium',
-    auctionEnabled: partial?.auctionEnabled !== undefined ? partial.auctionEnabled : mode !== 'coop',
+    auctionEnabled: partial?.auctionEnabled !== undefined ? partial.auctionEnabled : mode !== 'coop' && mode !== 'sprint',
     weatherEvents: partial?.weatherEvents !== undefined ? partial.weatherEvents : true,
     seed: partial?.seed,
     coopTarget: partial?.coopTarget ?? 2500,
@@ -180,8 +181,8 @@ function setTurnDeadline(state: GameState, now = nowMs()): void {
   }
 }
 
-function getTile(tileId: number): Tile {
-  return TILES[((tileId % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE];
+function getTile(state: GameState, tileId: number): Tile {
+  return tilesFor(state.config.map)[((tileId % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE];
 }
 
 function getCurrentPlayer(state: GameState): Player | undefined {
@@ -347,7 +348,7 @@ export function groupHasImprovements(state: GameState, group: NonNullable<Tile['
 }
 
 export function calculateRent(state: GameState, tileId: number, diceTotal: number): number {
-  const tile = getTile(tileId);
+  const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
   if (!prop || !prop.ownerId || prop.mortgaged) return 0;
 
@@ -376,6 +377,7 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
   if (rent <= 0) return 0;
 
   let mult = state.marketMultiplier || 1;
+  if(state.config.mode==='sprint' && state.roundNumber>=5) mult*=2;
   if (state.activeEvent) {
     if (state.activeEvent.bonusGroup && tile.group === state.activeEvent.bonusGroup) {
       mult *= 1.25;
@@ -394,7 +396,7 @@ export function calculateNetWorth(state: GameState, playerId: string): number {
   let total = player.money;
   for (const [tidStr, prop] of Object.entries(state.properties)) {
     if (prop.ownerId !== playerId) continue;
-    const tile = getTile(Number(tidStr));
+    const tile = getTile(state, Number(tidStr));
     total += prop.mortgaged ? getMortgageValue(tile) : (tile.price ?? 0);
     if (prop.level > 0 && tile.upgradeCost) {
       total += prop.level * Math.floor(tile.upgradeCost / 2);
@@ -505,7 +507,8 @@ export function addBotPlayer(
   }
 
   const usedAvatars = new Set(state.players.map((p) => p.avatar));
-  const freeAvatar = AVATARS.find((a) => !usedAvatars.has(a.id)) ?? AVATARS[state.players.length % AVATARS.length];
+  const available = roster(state.config.map);
+  const freeAvatar = available.find((a) => !usedAvatars.has(a.id)) ?? available[state.players.length % available.length];
   const usedNames = new Set(state.players.map((p) => p.name));
   const botName = BOT_NAMES.find((n) => !usedNames.has(n)) ?? `Bot ${state.players.length + 1}`;
   const botDiff: BotDifficulty = difficulty ?? state.config.botDifficulty ?? 'medium';
@@ -777,7 +780,7 @@ function drawCard(state: GameState, deck: CardDeckType): Card {
   }
   const cardId = list.shift()!;
   list.push(cardId);
-  return CARD_BY_ID[cardId];
+  return cardFor(cardId,state.config.map);
 }
 
 function handleCardEffect(state: GameState, player: Player, card: Card, diceTotal: number): void {
@@ -946,7 +949,7 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
 }
 
 function resolveLanding(state: GameState, player: Player, diceTotal: number, allowCards = true): void {
-  const tile = getTile(player.position);
+  const tile = getTile(state, player.position);
 
   if (tile.type === 'start' || tile.type === 'jail') {
     state.phase = 'turn_end';
@@ -1139,6 +1142,13 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
   return { state };
 }
 
+function neighborhoodBonus(state:GameState, player:Player) {
+  if (state.config.map !== 'mexico' || player.stats.propertiesBought % 3 !== 0) return;
+  player.money += 75;
+  recordMoneyEvent(state, player.id, 75, 'Bono del barrio', 'festival');
+  addLog(state, player.name + ' reúne tres adquisiciones y gana $75.', 'good');
+}
+
 export function buyProperty(inputState: GameState, playerId: string): EngineResult {
   const state = cloneState(inputState);
   if (state.phase !== 'awaiting_buy' || state.pendingTileId === null) {
@@ -1148,7 +1158,7 @@ export function buyProperty(inputState: GameState, playerId: string): EngineResu
   if (!current || current.id !== playerId) {
     return { state: inputState, error: 'No es tu turno.' };
   }
-  const tile = getTile(state.pendingTileId);
+  const tile = getTile(state, state.pendingTileId);
   const prop = state.properties[tile.id];
   if (!prop || prop.ownerId) {
     return { state: inputState, error: 'Esta propiedad ya tiene dueño.' };
@@ -1169,6 +1179,7 @@ export function buyProperty(inputState: GameState, playerId: string): EngineResu
   state.updatedAt = nowMs();
 
   recordMoneyEvent(state, current.id, -price, `Compra: ${tile.name}`, 'buy', { tileId: tile.id });
+  neighborhoodBonus(state,current);
   addLog(state, `🏡 ${current.emoji} ${current.name} compró ${tile.name} por $${price}.`, 'good');
   return { state };
 }
@@ -1182,7 +1193,7 @@ export function declineProperty(inputState: GameState, playerId: string, now = n
   if (!current || current.id !== playerId) {
     return { state: inputState, error: 'No es tu turno.' };
   }
-  const tile = getTile(state.pendingTileId);
+  const tile = getTile(state, state.pendingTileId);
   const bidders = getActivePlayers(state).filter((p) => p.money >= 10);
   if (!state.config.auctionEnabled || bidders.length < 2) {
     state.pendingTileId = null;
@@ -1239,7 +1250,7 @@ export function placeBid(
   state.auction.endsAt = now + AUCTION_DURATION_MS;
   state.updatedAt = now;
 
-  const tile = getTile(state.auction.tileId);
+  const tile = getTile(state, state.auction.tileId);
   addLog(state, `🔨 ${player.emoji} ${player.name} pujó $${cleanAmount} por ${tile.name}.`, 'info');
   return { state };
 }
@@ -1275,7 +1286,7 @@ export function resolveAuction(inputState: GameState): EngineResult {
     return { state: inputState };
   }
   const { tileId, highestBid, highestBidderId } = state.auction;
-  const tile = getTile(tileId);
+  const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
 
   if (highestBidderId && highestBid > 0 && prop && !prop.ownerId) {
@@ -1288,6 +1299,7 @@ export function resolveAuction(inputState: GameState): EngineResult {
       prop.level = 0;
       prop.mortgaged = false;
       recordMoneyEvent(state, winner.id, -highestBid, `Subasta: ${tile.name}`, 'auction', { tileId });
+      neighborhoodBonus(state,winner);
       addLog(state, `🎉 ${winner.emoji} ${winner.name} ganó ${tile.name} en subasta por $${highestBid}.`, 'good');
     } else {
       addLog(state, `La subasta de ${tile.name} quedó desierta.`, 'info');
@@ -1309,7 +1321,7 @@ export function buildImprovement(inputState: GameState, playerId: string, tileId
     return { state: inputState, error: 'La partida no está activa.' };
   }
   const player = getPlayer(state, playerId);
-  const tile = getTile(tileId);
+  const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
   if (!player || player.bankrupt || !tile || tile.type !== 'property' || !tile.group || !tile.upgradeCost || !prop) {
     return { state: inputState, error: 'No puedes construir en esta casilla.' };
@@ -1349,7 +1361,7 @@ export function buildImprovement(inputState: GameState, playerId: string, tileId
 export function sellImprovement(inputState: GameState, playerId: string, tileId: number): EngineResult {
   const state = cloneState(inputState);
   const player = getPlayer(state, playerId);
-  const tile = getTile(tileId);
+  const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
   if (!player || player.bankrupt || !tile || tile.type !== 'property' || !tile.group || !tile.upgradeCost || !prop) {
     return { state: inputState, error: 'Casilla no válida.' };
@@ -1378,7 +1390,7 @@ export function sellImprovement(inputState: GameState, playerId: string, tileId:
 export function mortgageProperty(inputState: GameState, playerId: string, tileId: number): EngineResult {
   const state = cloneState(inputState);
   const player = getPlayer(state, playerId);
-  const tile = getTile(tileId);
+  const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
   if (!player || player.bankrupt || !BUYABLE_TYPES.has(tile.type) || !prop) {
     return { state: inputState, error: 'Propiedad no válida.' };
@@ -1405,7 +1417,7 @@ export function mortgageProperty(inputState: GameState, playerId: string, tileId
 export function unmortgageProperty(inputState: GameState, playerId: string, tileId: number): EngineResult {
   const state = cloneState(inputState);
   const player = getPlayer(state, playerId);
-  const tile = getTile(tileId);
+  const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
   if (!player || player.bankrupt || !BUYABLE_TYPES.has(tile.type) || !prop) {
     return { state: inputState, error: 'Propiedad no válida.' };

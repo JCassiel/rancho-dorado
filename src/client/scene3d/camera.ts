@@ -45,8 +45,8 @@ export function computeFollowFrame(
   }
 
   // Idle follow: gently bias slightly inward so neighboring cards & inner context stay visible
-  const tx = playerPos.x * (Math.abs(playerPos.z)>12 ? .84 : .88);
-  const tz = playerPos.z * 0.82;
+  const tx = playerPos.x * .975;
+  const tz = playerPos.z * .975;
   return {
     targetX: clamp(tx, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
     targetZ: clamp(tz, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
@@ -126,7 +126,7 @@ export class OrbitCameraController {
       this.camera.fov = nextFov;
       this.camera.updateProjectionMatrix();
     }
-    this.preferredFollowRadius = portrait ? Math.max(20,11/this.camera.aspect) : 21.0;
+    this.preferredFollowRadius = portrait ? Math.max(17,9/this.camera.aspect) : 17.5;
   }
 
   private setAutoFollowState(next: boolean): void {
@@ -239,7 +239,7 @@ export class OrbitCameraController {
       destinationPos,
       this.preferredFollowRadius * (wideCorner ? 1.12 : 1),
     );
-    const portraitSouthOffset = this.isPortrait() ? 1.18 : 0.4;
+    const portraitSouthOffset = this.isPortrait() ? 1.55 : 0.75;
     this.desiredTarget.set(
       frame.targetX,
       0,

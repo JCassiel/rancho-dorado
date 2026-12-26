@@ -312,3 +312,38 @@ describe('Movimientos compuestos y fondo vecinal', () => {
     expect(result.phase).toBe('finished');
   });
 });
+
+describe('Negocios de México',()=>{
+  it('keeps maps isolated, including drawn cards and cash effects',()=>{
+    for(const map of ['mexico','valle'] as const){
+      const {state,p1}=setupTwoPlayerGame({map,mode:'classic'});
+      state.communityDeck=['co15'];
+      const next=rollDice(state,p1.playerId,()=>0).state;
+      expect(next.lastCard?.card.title).toBe(map==='mexico'?'Corte de estreno':'Herradura Nueva');
+      expect(next.players[0].money).toBe(STARTING_MONEY-45);
+    }
+  });
+  it('awards a third acquisition once in quick mode and preserves rents',()=>{
+    const {state,p1}=setupTwoPlayerGame({mode:'quick',map:'mexico'});
+    expect(state.players[0].stats.propertiesBought).toBe(2);
+    const id=Number(Object.keys(state.properties).find(k=>!state.properties[Number(k)].ownerId));
+    state.pendingTileId=id;
+    state.phase='awaiting_buy';
+    const result=buyProperty(state,p1.playerId).state;
+    expect(result.recentMoneyEvents.at(-1)?.delta).toBe(75);
+    expect(result.players[0].stats.propertiesBought).toBe(3);
+    expect(buyProperty(result,p1.playerId).error).toBeDefined();
+    expect(calculateRent(result,id,6)).toBeGreaterThan(0);
+  });
+});
+
+it('doubles rent only in the second half of Hora pico',()=>{
+  const {state,p1}=setupTwoPlayerGame({mode:'sprint'});
+  expect(state.config.maxRounds).toBe(8);
+  expect(state.config.auctionEnabled).toBe(false);
+  state.properties[9].ownerId=p1.playerId;
+  state.roundNumber=4;
+  const base=calculateRent(state,9,4);
+  state.roundNumber=5;
+  expect(calculateRent(state,9,4)).toBe(2*base);
+});

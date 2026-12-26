@@ -172,6 +172,7 @@ export class AudioEngine {
    * Nunca lanza errores si el navegador bloquea Autoplay o no soporta WebAudio.
    */
   unlock(): void {
+    if(typeof navigator!=='undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try {
       const AudioCtx =
         typeof window !== 'undefined'
@@ -279,6 +280,7 @@ export class AudioEngine {
     this.loopTimer = window.setInterval(() => this.scheduleAhead(), 180);
   }
 
+  private tune=0;
   private scheduleAhead(): void {
     if (!this.ctx || !this.musicGain) return;
     if (this.ctx.state !== 'running') return;
@@ -295,6 +297,7 @@ export class AudioEngine {
       this.scheduleBeat(this.beatIndex, this.nextBeatTime, beatSec, harmony);
       this.nextBeatTime += beatSec;
       this.beatIndex = (this.beatIndex + 1) % 32;
+      if(!this.beatIndex) this.tune=(this.tune+1)%3;
     }
   }
 
@@ -330,7 +333,14 @@ export class AudioEngine {
       2, null, 4, 5, 4, null, 3, 2,
       1, null, 2, 0, 0, null, null, null,
     ];
-    const deg = melodyPattern[beat % melodyPattern.length];
+    const melodies = [
+      melodyPattern,
+      [4,2,null,1, 3,4,2,null, 5,null,4,1, 2,null,null,3,
+       0,2,4,null, 6,5,null,3, 4,1,null,2, 0,null,null,null],
+      [null,3,5,4, 1,null,3,2, null,0,4,6, 5,null,3,null,
+       null,2,1,3, 4,null,6,4, 2,3,null,1, 0,null,0,null],
+    ];
+    const deg=melodies[this.tune][beat];
     if (deg !== null) {
       const freq = harmony.scale[deg % harmony.scale.length];
       this.playPastoralFlute(freq, time + 0.02, beatSec * 1.55, 0.036);
@@ -470,6 +480,11 @@ export class AudioEngine {
     } catch {
       // Ignorar errores de audio.
     }
+  }
+
+  playError() {
+    this.sfxTone(293,196,.12,'triangle',.14);
+    this.sfxTone(185,112,.16,'triangle',.12,.1);
   }
 
   playClick(): void {

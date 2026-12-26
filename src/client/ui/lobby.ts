@@ -1,6 +1,6 @@
-import { AVATARS, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
+import { AVATARS, roster, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
 import { MODE_DESCRIPTIONS } from '../../shared/content';
-import type { AvatarId, BotDifficulty, GameConfig, GameMode, GameState } from '../../shared/types';
+import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState } from '../../shared/types';
 import { getLevelFromXp } from '../../shared/achievements';
 import type { PlayerProfile } from '../progression';
 import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
@@ -15,6 +15,7 @@ function esc(str: string): string {
 }
 
 export interface LobbyCallbacks {
+  onMapChange: (map:MapId)=>void;
   onNameChange: (name: string) => void;
   onAvatarChange: (avatar: AvatarId) => void;
   onTabChange: (tab: 'local' | 'online') => void;
@@ -40,6 +41,7 @@ export interface LobbyCallbacks {
 export function renderLobby(
   root: HTMLElement,
   opts: {
+    map:MapId;
     name: string;
     avatar: AvatarId;
     tab: 'local' | 'online';
@@ -92,7 +94,7 @@ export function renderLobby(
             <div class="brand-emblem">${pxIcon('barn', 34)}</div>
             <div class="brand-copy">
               <h1>Rancho Dorado</h1>
-              <p>Sala de espera · ${state.players.length}/${MAX_PLAYERS} vecinos listos</p>
+              <p>${state.config.map==='mexico'?'Negocios de México':'Valle'} · ${state.players.length}/${MAX_PLAYERS} vecinos listos</p>
             </div>
           </header>
 
@@ -239,6 +241,12 @@ export function renderLobby(
           </div>
 
           <div class="field-group">
+            <span class="field-label">Elige el mapa</span>
+            <div class="map-picker">
+              <button data-map="valle" aria-pressed="${opts.map==='valle'}">${pxIcon('barn',26)} Valle Dorado</button>
+              <button data-map="mexico" aria-pressed="${opts.map==='mexico'}">${pxIcon('coin',26)} Negocios de México</button>
+            </div>
+            ${opts.map==='mexico'?'<p class="barrio-tip">Sorpresas en el buzón y el pregón. Cada 3 adquisiciones ganas $75. Cuentan las subastas y el reparto rápido.</p>':''}
             <label class="field-label" for="input-name">Tu nombre en el pueblo</label>
             <input
               id="input-name"
@@ -253,7 +261,7 @@ export function renderLobby(
 
           <div class="field-group">
             <div class="field-label-row">
-              <span class="field-label">Elige tu aldeano</span>
+              <span class="field-label">${opts.map==='mexico'?'Tu personaje':'Elige tu aldeano'}</span>
               <span class="field-hint">${esc(selectedAvatarDef.name)} · ${esc(selectedAvatarDef.title)}</span>
             </div>
 
@@ -269,7 +277,7 @@ export function renderLobby(
             </div>
 
             <div class="avatar-picker-grid">
-              ${AVATARS.map(
+              ${roster(opts.map).map(
                 (a) => `
                 <button
                   type="button"
@@ -366,6 +374,7 @@ export function renderLobby(
 
   root.querySelector('#tab-local')?.addEventListener('click', () => cb.onTabChange('local'));
   root.querySelector('#tab-online')?.addEventListener('click', () => cb.onTabChange('online'));
+  root.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(btn=>btn.onclick=()=>cb.onMapChange(btn.dataset.map as MapId));
   root.querySelector<HTMLInputElement>('#input-name')?.addEventListener('input', (e) => {
     cb.onNameChange((e.target as HTMLInputElement).value);
   });

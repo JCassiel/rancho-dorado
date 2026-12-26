@@ -58,8 +58,12 @@ function createClient(code) {
   }
 
   return {
-    get session() { return session; },
-    get state() { return lastState; },
+    get session() {
+      return session;
+    },
+    get state() {
+      return lastState;
+    },
     waitOpen,
     waitFor,
     send,
@@ -68,12 +72,17 @@ function createClient(code) {
 }
 
 async function run() {
+  const city = process.env.E2E_MAP === 'mexico';
   console.log('1) Checking /api/health...');
   const h = await fetch(`${BASE_HTTP}/api/health`).then((r) => r.json());
   assert.equal(h.ok, true);
 
   console.log('2) Creating room via POST /api/rooms...');
-  const created = await fetch(`${BASE_HTTP}/api/rooms`, { method: 'POST' }).then((r) => r.json());
+  const created = await fetch(`${BASE_HTTP}/api/rooms`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: city ? JSON.stringify({ config: { mode: 'online', map: 'mexico' } }) : undefined,
+  }).then((r) => r.json());
   assert.ok(created.code && created.code.length === 5, `Unexpected room code: ${JSON.stringify(created)}`);
   console.log(`   Room created: ${created.code}`);
 
@@ -82,10 +91,10 @@ async function run() {
   const c2 = createClient(created.code);
   await Promise.all([c1.waitOpen(), c2.waitOpen()]);
 
-  c1.send({ type: 'JOIN', name: 'Lupita', avatar: 'fox' });
+  c1.send({ type: 'JOIN', name: 'Lupita', avatar: city ? 'doctor' : 'fox' });
   await c1.waitFor((x) => x.session && x.state?.players.length === 1, 'c1 join');
 
-  c2.send({ type: 'JOIN', name: 'Mateo', avatar: 'cow' });
+  c2.send({ type: 'JOIN', name: 'Mateo', avatar: city ? 'bici' : 'cow' });
   await c2.waitFor((x) => x.session && x.state?.players.length === 2, 'c2 join');
   await c1.waitFor((x) => x.state?.players.length === 2, 'c1 sees c2');
 
@@ -94,13 +103,20 @@ async function run() {
   await c1.waitFor((x) => x.state?.phase === 'rolling', 'c1 rolling');
   await c2.waitFor((x) => x.state?.phase === 'rolling', 'c2 rolling');
 
+  for (const client of [c1, c2]) {
+    assert.equal(client.state.config.map, city ? 'mexico' : 'valle');
+    assert.equal(client.state.players[0].avatar, city ? 'doctor' : 'fox');
+  }
+
   console.log('5) Client 1 rolling dice...');
   c1.send({ type: 'ROLL_DICE' });
   await c1.waitFor((x) => x.state?.lastDice !== null, 'c1 dice result');
   await c2.waitFor((x) => x.state?.lastDice !== null, 'c2 synced dice');
 
   const phaseAfterRoll = c1.state.phase;
-  console.log(`   After roll phase=${phaseAfterRoll}, dice=${c1.state.lastDice}, pos=${c1.state.players[0].position}`);
+  console.log(
+    `   After roll phase=${phaseAfterRoll}, dice=${c1.state.lastDice}, pos=${c1.state.players[0].position}`,
+  );
 
   if (phaseAfterRoll === 'awaiting_buy') {
     c1.send({ type: 'BUY_PROPERTY' });
@@ -126,7 +142,9 @@ async function run() {
   await c2Rec.waitOpen();
   c2Rec.send({ type: 'RECONNECT', playerId: savedP2Id, sessionToken: savedP2Tok });
   await c2Rec.waitFor(
-    (x) => x.session?.playerId === savedP2Id && x.state?.players.find((p) => p.id === savedP2Id)?.connected === true,
+    (x) =>
+      x.session?.playerId === savedP2Id &&
+      x.state?.players.find((p) => p.id === savedP2Id)?.connected === true,
     'c2 reconnected',
   );
   console.log('   Client 2 reconnected cleanly with preserved identity and state.');

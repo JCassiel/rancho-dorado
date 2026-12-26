@@ -1,5 +1,5 @@
 import './style.css';
-import { TILES } from '../shared/board';
+import { tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions } from '../shared/achievements';
 import { MODE_DESCRIPTIONS, SEASON_META } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
@@ -55,6 +55,7 @@ const urlCode =
 const saved = loadSession();
 let profile: PlayerProfile = resetDailyMissionsIfNeeded(loadProfile(), getDailySeedString());
 saveProfile(profile);
+profile.settings.reducedMotion ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
 applyAccessibilitySettings(profile.settings);
 audio.setMusicVolume(profile.settings.musicVolume);
 audio.setSfxVolume(profile.settings.sfxVolume);
@@ -63,6 +64,7 @@ audio.setMuted(profile.settings.muted);
 let name = saved?.name ?? '';
 let avatar: AvatarId = (saved?.avatar as AvatarId) || 'fox';
 let lobbyTab: 'local' | 'online' = urlCode ? 'online' : 'local';
+let selectedMap: 'mexico'|'valle' = roster('mexico').some(a=>a.id===avatar)?'mexico':'valle';
 let selectedMode: GameMode = 'solo_bots';
 let botCount = 2;
 let shared = false;
@@ -131,6 +133,7 @@ function ensureToastLayer(): HTMLElement {
 }
 
 function showToast(msg: string, tone: 'info' | 'achievement' | 'good' = 'info', icon: PixelIconName = 'sunflower'): void {
+  if(icon==='warning') audio.playError();
   const container = ensureToastLayer();
   const el = document.createElement('div');
   el.className = `toast ${tone === 'achievement' ? 'toast-ach' : tone === 'good' ? 'toast-good' : ''}`;
@@ -162,6 +165,20 @@ function showFloatingMoney(ev: MoneyEvent): void {
     el.style.top = '44%';
   }
   fxLayerEl.appendChild(el);
+  if(!profile.settings.reducedMotion){
+    const flash=document.createElement('div');
+    flash.className=ev.delta<0 && ev.kind!=='buy'?'edge-flash cost':'edge-flash';
+    if(ev.kind==='buy' || ev.kind==='festival' || ev.kind==='start'){
+      for(let i=0;i<14;i++){
+        const coin=document.createElement('i');
+        coin.style.left=(i*7+3)+'%';
+        coin.style.animationDelay=(i%5)*64+'ms';
+        flash.appendChild(coin);
+      }
+    }
+    fxLayerEl.appendChild(flash);
+    setTimeout(()=>flash.remove(),1400);
+  }
   window.setTimeout(() => el.remove(), 1450);
 }
 
@@ -217,6 +234,7 @@ function processMoneyEvents(nextState: GameState): void {
     world3d?.spawnMoneyEvent(ev, nextState);
     if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta<0) world3d?.celebratePlayer(ev.playerId);
     else if (ev.delta < 0) world3d?.setPlayerMood(ev.playerId, 'sad');
+    if(ev.kind==='festival' && nextState.config.map==='mexico' && ev.delta===75) showToast('¡Tres adquisiciones! +$75','good','coin');
     if (ev.kind === 'start') {
       const p = nextState.players.find((pl) => pl.id === ev.playerId);
       showStartCelebrationBanner(p?.name || 'Granjero');
@@ -343,6 +361,7 @@ function handleIncomingState(nextState: GameState): void {
         saveProfile(profile);
       }
       if (state.phase === 'finished' && prev && prev.phase !== 'finished') {
+        world3d?.setCameraMode('overview');
         audio.playWin();
         if (state.winnerId) world3d?.celebratePlayer(state.winnerId);
         if (state.config.mode === 'daily') {
@@ -396,6 +415,8 @@ function mountGameShell(): void {
   gameShellMounted = true;
 
   world3d = new RanchoWorld3D(vp, {
+    map:state?.config.map,
+    onStep:()=>audio.playStep(),
     quality: profile.settings.quality,
     shadows: profile.settings.shadows,
     reducedMotion: profile.settings.reducedMotion,
@@ -503,7 +524,7 @@ function startLocalGame(resume?: LocalSave): void {
     shared, resume,
     name: name.trim() || 'Granjero',
     avatar,
-    config: { ...preset, mode: selectedMode },
+    config: { ...preset, mode: selectedMode, map:selectedMap },
     botCount,
     botDifficulty,
     onState: (s) => {
@@ -596,7 +617,7 @@ async function handleCreateRoom(): Promise<void> {
   busy = true;
   renderLobbyView();
   try {
-    const data = await createRoom({ mode: 'online' });
+    const data = await createRoom({ mode: 'online',map:selectedMap });
     joinCode = data.code;
     connectToRoom(data.code, 'join');
   } catch (err) {
@@ -692,7 +713,7 @@ function renderModalHtml(): string {
   if (activeModal === 'rules') {
     titleIcon = 'book';
     title = 'Reglas de Rancho Dorado';
-    body = renderRulesHtml();
+    body = renderRulesHtml(state?.config.map ?? selectedMap);
   } else if (activeModal === 'tutorial') {
     titleIcon = 'lamp';
     title = 'Guía del Valle';
@@ -712,7 +733,7 @@ function renderModalHtml(): string {
     body = renderPlayersModalHtml(state, myPlayerId);
   } else if (activeModal === 'props' && state && myPlayerId) {
     titleIcon = 'barn';
-    title = 'Mis Fincas';
+    title = state?.config.map==='mexico'?'Mis locales':'Mis Fincas';
     body = renderMyPropertiesHtml(state, myPlayerId);
   } else if (activeModal === 'trade' && state && myPlayerId) {
     titleIcon = 'trade';
@@ -720,7 +741,7 @@ function renderModalHtml(): string {
     body = renderTradeModalHtml(state, myPlayerId, tradePartnerId);
   } else if (activeModal === 'tile' && state && myPlayerId && inspectedTileId !== null) {
     titleIcon = 'house';
-    title = TILES[inspectedTileId].name;
+    title = tilesFor(state.config.map)[inspectedTileId].name;
     body = renderTileInspectorHtml(state, inspectedTileId, myPlayerId);
   } else if (activeModal === 'card' && state?.lastCard) {
     titleIcon = state.lastCard.card.deck === 'chance' ? 'board' : 'mailbox';
@@ -928,7 +949,7 @@ function bindModalEvents(container: HTMLElement): void {
     world3d?.setQuality(profile.settings.quality, profile.settings.shadows);
   });
   container.querySelector<HTMLInputElement>('#chk-reduced')?.addEventListener('change', (e) => {
-    profile.settings.reducedMotion = (e.target as HTMLInputElement).checked;
+    profile.settings.reducedMotion = (e.target as HTMLInputElement).checked || matchMedia('(prefers-reduced-motion: reduce)').matches;
     saveProfile(profile);
     applyAccessibilitySettings(profile.settings);
     world3d?.setReducedMotion(profile.settings.reducedMotion);
@@ -1072,6 +1093,7 @@ function renderLobbyView(): void {
     {
       name,
       avatar,
+      map:selectedMap,
       tab: lobbyTab,
       shared, savedRound:readLocalSave()?.state.roundNumber,
       selectedMode,
@@ -1086,6 +1108,14 @@ function renderLobbyView(): void {
       muted: audio.getSettings().muted,
     },
     {
+      onMapChange: map=>{
+        if(map===selectedMap) return;
+        selectedMap=map;
+        avatar=roster(map)[0].id;
+        audio.unlock();
+        audio.playClick();
+        renderLobbyView();
+      },
       onNameChange: (v) => (name = v),
       onAvatarChange: (a) => {
         audio.unlock();
@@ -1181,6 +1211,7 @@ function renderHudAndModal(): void {
     isAutoFollowing = world3d.isAutoFollowing();
   }
 
+  const previousBalance=hudLayerEl.querySelector('.hud-money-pill strong')?.textContent;
   hudLayerEl.innerHTML = `
     <header class="hud-top-wrap">
       <div class="hud-ribbon">
@@ -1218,9 +1249,14 @@ function renderHudAndModal(): void {
             </div>`
           : state.activeEvent ? `<div class="hud-sub-ribbons"><div class="hud-event-chip">${pxIcon('sunflower',15)} ${esc(state.activeEvent.title)}</div></div>` : ''
       }
+      ${state.config.map==='mexico' ? `<div class="hud-sub-ribbons"><div class="hud-event-chip street-chip">
+        Negocios de México <span aria-hidden="true">·</span>
+        <span aria-label="Progreso del bono">${[0,1,2].map(i=>i<(me?.stats.propertiesBought??0)%3?'◆':'◇').join('')}</span> +$75
+      </div></div>`:''}
+      ${state.config.mode==='sprint'? `<div class="hud-sub-ribbons"><div class="hud-event-chip">Hora pico · ${state.roundNumber>=5?'Rentas ×2':'Rentas ×2 desde R5'}</div></div>`:''}
     </header>
 
-    <aside class="desktop-villagers-rail" aria-label="Vecinos">
+    <aside class="desktop-villagers-rail"  aria-label="Vecinos">
       <div class="dvr-head">
         ${pxIcon(getSeasonIconName(state.season), 16)}
         <span>${esc(sMeta.label)} · R${state.roundNumber}</span>
@@ -1235,7 +1271,7 @@ function renderHudAndModal(): void {
               <span class="dvr-portrait">${pxPortrait(p.avatar, 36)}</span>
               <span class="dvr-info">
                 <strong>${esc(p.name)}${p.id === myPlayerId ? ' (tú)' : ''}</strong>
-                <span class="dvr-stats tabular">$${p.money} · ${pCount} finca${pCount === 1 ? '' : 's'}</span>
+                <span class="dvr-stats tabular">$${p.money} · ${pCount} prop.</span>
               </span>
             </button>`;
           })
@@ -1273,13 +1309,13 @@ function renderHudAndModal(): void {
       </div>
 
       <div class="dock-action-slot">
-        ${moving ? '<div class="action-parchment">Recorriendo el valle…</div>' : renderActionDock(state, myPlayerId)}
+        ${moving ? '<div class="action-parchment">En camino…</div>' : renderActionDock(state, myPlayerId)}
       </div>
 
       <nav class="dock-nav-bar" aria-label="Paneles del pueblo">
         <button type="button" class="dock-nav-btn ${activeModal === 'props' ? 'active' : ''}" id="tab-props">
           ${pxIcon('barn', 20)}
-          <span>Fincas</span>
+          <span>${state.config.map==='mexico'?'Locales':'Fincas'} ${Object.values(state.properties).filter(p=>p.ownerId===myPlayerId).length}</span>
         </button>
         <button type="button" class="dock-nav-btn ${activeModal === 'players' ? 'active' : ''}" id="tab-players">
           ${pxIcon('users', 20)}
@@ -1302,6 +1338,17 @@ function renderHudAndModal(): void {
     </footer>
   `;
 
+  const counter=hudLayerEl.querySelector<HTMLElement>('.hud-money-pill strong');
+  if(counter && me && previousBalance && myMoneyFlash && !profile.settings.reducedMotion){
+    const before=Number(previousBalance.slice(1)), start=performance.now();
+    function count(now:number){
+      if(!counter?.isConnected || !me) return;
+      const t=Math.min(1,Math.max(0,(now-start)/390));
+      counter.textContent='$'+Math.round(me.money+(before-me.money)*(1-t)**3);
+      if(t<1) requestAnimationFrame(count);
+    }
+    requestAnimationFrame(count);
+  }
   if (world3d) world3d.paused = !!localCtrl && activeModal === 'settings';
   localCtrl?.pause(moving || !!activeModal || handoff);
   const hasModal = Boolean(activeModal && !(moving && activeModal === 'card')) || state.phase === 'finished';

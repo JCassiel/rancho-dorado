@@ -142,8 +142,8 @@ export class DiceAndEffects {
     }
   }
 
-  public setDiceColor(color:string){
-    for(const mat of this.diceMeshes[0].material as THREE.MeshStandardMaterial[]) mat.color.set(color)
+  public setDiceColor(color: string) {
+    for (const mat of this.diceMeshes[0].material as THREE.MeshStandardMaterial[]) mat.color.set(color);
   }
 
   public rollDice(
@@ -179,12 +179,7 @@ export class DiceAndEffects {
     }
   }
 
-  public spawnMoneyTransfer(
-    fromPos: THREE.Vector3,
-    toPos: THREE.Vector3,
-    count = 6,
-    isGain = true,
-  ): void {
+  public spawnMoneyTransfer(fromPos: THREE.Vector3, toPos: THREE.Vector3, count = 6, isGain = true): void {
     const clamped = Math.min(Math.max(count, 2), 14);
     for (let i = 0; i < clamped; i++) {
       const mesh = new THREE.Mesh(this.coinGeo, isGain ? this.coinGainMat : this.coinLossMat);
@@ -193,8 +188,12 @@ export class DiceAndEffects {
       this.group.add(mesh);
       this.coins.push({
         mesh,
-        from: fromPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.6, (Math.random() - 0.5) * 0.4)),
-        to: toPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.7, (Math.random() - 0.5) * 0.4)),
+        from: fromPos
+          .clone()
+          .add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.6, (Math.random() - 0.5) * 0.4)),
+        to: toPos
+          .clone()
+          .add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.7, (Math.random() - 0.5) * 0.4)),
         t: -i * 0.055,
         duration: 0.75,
         arcHeight: 2.2 + Math.random() * 1.4,
@@ -227,11 +226,31 @@ export class DiceAndEffects {
     }
   }
 
-  public update(dt: number, elapsed: number): void {
+  public spawnDust(pos: THREE.Vector3) {
+    for (let i = 0; i < 5; i++) {
+      const angle = i * 2.4;
+      const mesh = new THREE.Mesh(
+        this.confettiGeo,
+        new THREE.MeshBasicMaterial({ color: i % 2 ? '#fff399' : '#ffce92', side: THREE.DoubleSide }),
+      );
+      mesh.position.copy(pos).y += 0.11;
+      this.group.add(mesh);
+      this.confetti.push({
+        mesh,
+        vel: new THREE.Vector3(Math.sin(angle) * 1.4, 1.7 + i * 0.15, Math.cos(angle) * 1.4),
+        rotVel: new THREE.Vector3(1, 3, 4),
+        life: 0,
+        maxLife: 0.32,
+      });
+    }
+  }
+
+  public update(dt: number, elapsed: number, reduced = false): void {
     // Dice animation
     if (this.diceAnim.active) {
       this.diceAnim.t += dt;
       const p = Math.min(this.diceAnim.t / this.diceAnim.duration, 1);
+      if (reduced && p < 1) return;
       if (p < 1) {
         const bounce = Math.abs(Math.sin(p * Math.PI * 2.6)) * (1 - p) * 2.8;
         const spin = (1 - p) * 11;
@@ -285,6 +304,7 @@ export class DiceAndEffects {
       }
     }
 
+    if (reduced) return;
     // Weather particles
     const posAttr = this.weatherPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
     const arr = posAttr.array as Float32Array;
@@ -292,7 +312,11 @@ export class DiceAndEffects {
     const isWinter = this.currentSeason === 'invierno';
     for (let i = 0; i < this.weatherVel.length; i++) {
       const idx = i * 3;
-      const speed = isRain ? this.weatherVel[i] * 7.5 : isWinter ? this.weatherVel[i] * 1.1 : this.weatherVel[i] * 0.45;
+      const speed = isRain
+        ? this.weatherVel[i] * 7.5
+        : isWinter
+          ? this.weatherVel[i] * 1.1
+          : this.weatherVel[i] * 0.45;
       arr[idx + 1] -= speed * dt;
       if (!isRain) {
         arr[idx] += Math.sin(elapsed * 0.7 + i) * 0.25 * dt;

@@ -32,7 +32,7 @@ import {
 import { getDailySeedString, hashSeed, mulberry32 } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, GameConfig, GameState } from '../shared/types';
 
-import { AVATARS } from '../shared/board';
+import { roster } from '../shared/board';
 
 const SLOT = 'rancho.local.v1';
 export interface LocalSave {
@@ -106,7 +106,7 @@ export class LocalController {
     s = host.state;
     this.myPlayerId = host.session!.playerId;
 
-    const choices = AVATARS.filter((a) => a.id !== opts.avatar && a.name !== opts.name);
+    const choices = roster(s.config.map).filter((a) => a.id !== opts.avatar && a.name !== opts.name);
     const count = Math.max(opts.config.mode === 'teams' ? 3 : 1, Math.min(5, opts.botCount));
     for (let i = 0; i < count; i++) {
       const b = this.shared

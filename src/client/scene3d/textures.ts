@@ -7,6 +7,7 @@ export type TileCardOrientation = 'vertical' | 'horizontal-left' | 'horizontal-r
 export type TileHighlightKind = 'none' | 'active' | 'destination' | 'selected' | 'pending';
 
 export interface TileCardVisualState {
+  occupied?:boolean;
   ownerName: string | null;
   ownerColor: string | null;
   ownerSymbol: string | null;
@@ -243,7 +244,7 @@ function getTileHeaderAccent(tile: Tile): { color: string; label: string } {
     case 'utility':
       return { color: '#2E7C99', label: 'SERVICIO' };
     case 'chance':
-      return { color: '#3F8B4F', label: 'TABLÓN' };
+      return { color: '#3F8B4F', label: tile.name==='Pregón'?'PREGÓN':'TABLÓN' };
     case 'community':
       return { color: '#C98218', label: 'BUZÓN' };
     case 'tax':
@@ -253,7 +254,7 @@ function getTileHeaderAccent(tile: Tile): { color: string; label: string } {
     case 'jail':
       return { color: '#7A4E2D', label: 'LA POSADA' };
     case 'rest':
-      return { color: '#3F8B4F', label: 'LA FERIA' };
+      return { color: '#3F8B4F', label: tile.name==='Kiosco'?'KIOSCO':'LA FERIA' };
     case 'go_to_jail':
       return { color: '#CC593D', label: 'SIESTA' };
     default:
@@ -680,16 +681,16 @@ export function createTileTexture(
     ctx.strokeStyle = '#62371c';
     ctx.lineWidth = 12;
     ctx.strokeRect(5, 5, w - 10, h - 10);
-    const x = side ? 355 : 28,
+    const x = side ? (visual.occupied?465:355) : 28,
       width = w - 28 - x;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#422318';
     ctx.font = '700 58px Fredoka, sans-serif';
-    ctx.fillText(tile.shortName, x + width / 2, side ? 96 : 404, width);
+    ctx.fillText(tile.shortName, x + width / 2, side ? 96 : (visual.occupied?478:404), width);
     const priceLabel = '$' + tile.price + (visual.ownerName && tile.group ? ' · N' + visual.level : '');
-    drawPricePill(ctx, x, side ? 143 : 459, width, 86, priceLabel, '#53301d', '#ce8830', '#ffe592', 54);
-    drawOwnerPill(ctx, x, side ? 248 : 572, width, side ? 103 : 121, visual, 50);
+    drawPricePill(ctx, x, side ? 143 : (visual.occupied?522:459), width, 86, priceLabel, '#53301d', '#ce8830', '#ffe592', 54);
+    drawOwnerPill(ctx, x, side ? 248 : (visual.occupied?615:572), width, side ? 103 : (visual.occupied?92:121), visual, 50);
 
     drawHighlightBorder(ctx, w, h, visual.highlighted);
     return finalizeTexture(canvas, maxAnisotropy);

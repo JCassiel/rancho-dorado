@@ -457,6 +457,14 @@ interface PortraitPalette {
 }
 
 const PORTRAITS: Record<AvatarId, PortraitPalette> = {
+  doctor: {bg:'#79e7c4',bgDark:'#37b89e',skin:'#bf8057',hair:'#392b42',hat:'#00867e',hatTrim:'#eeff90',shirt:'#fff',accent:'#00867e',style:'leafBonnet'},
+  pregon: {bg:'#ffe8a7',bgDark:'#ffa661',skin:'#cd875c',hair:'#372624',hat:'#ec622a',hatTrim:'#ffcb22',shirt:'#e25f34',accent:'#fff',style:'beret'},
+  skater: {bg:'#cdcfff',bgDark:'#a79afa',skin:'#eca272',hair:'#282132',hat:'#5945ac',hatTrim:'#fff',shirt:'#5945ac',accent:'#ffe080',style:'bandana'},
+  tendera: {bg:'#ffcbdb',bgDark:'#f7829d',skin:'#ad6646',hair:'#3b2733',hat:'#ed4679',hatTrim:'#ffe1a2',shirt:'#ce4370',accent:'#fff',style:'flowerCrown'},
+  tacos: {bg:'#ffb891',bgDark:'#ed7162',skin:'#ce8555',hair:'#392419',hat:'#fff',hatTrim:'#d64c2a',shirt:'#bc3929',accent:'#fff',style:'bakerHat'},
+  bici: {bg:'#acecff',bgDark:'#7abeec',skin:'#ab6440',hair:'#312038',hat:'#2672c6',hatTrim:'#fadc43',shirt:'#2672c6',accent:'#fff',style:'minerHat'},
+  abuela: {bg:'#f4d1ff',bgDark:'#df9ae5',skin:'#da935d',hair:'#f4e8dd',hat:'#953f87',hatTrim:'#ffc193',shirt:'#834185',accent:'#ffb050',style:'kerchief'},
+  musico: {bg:'#ffe5a3',bgDark:'#f7ab50',skin:'#ad623a',hair:'#302035',hat:'#4b2c26',hatTrim:'#ffc531',shirt:'#ae6712',accent:'#fff',style:'strawHat'},
   fox: {
     bg: '#FDE4C8',
     bgDark: '#E8B88A',
@@ -645,7 +653,15 @@ export function pxPortrait(avatarId: AvatarId, size = 40, extraClass = ''): stri
     `</svg>`;
 }
 
-export function getTileIconName(tileId: number, tileType: TileType): PixelIconName {
+export function getTileIconName(tileId: number, tileType: TileType,map?:string): PixelIconName {
+  if(map==='mexico'){
+    if(tileType==='station')return 'cart';
+    if(tileType==='utility')return tileId===12?'well':'coin';
+    if(tileType==='property') {
+      const storefronts:Record<number,PixelIconName>={6:'book',8:'gift',9:'inn',11:'clinic',13:'clinic',14:'inn',16:'hammer',19:'inn',21:'market',24:'market',26:'hammer',27:'cart',31:'inn',32:'sunflower',37:'star',39:'market'};
+      return storefronts[tileId]??'store';
+    }
+  }
   const byId: Record<number, PixelIconName> = {
     0: 'sun',
     1: 'pumpkin',
@@ -719,6 +735,7 @@ export function getModeIconName(mode: GameMode): PixelIconName {
       return 'bot';
     case 'classic':
       return 'sunflower';
+    case 'sprint': return 'coin';
     case 'quick':
       return 'lightning';
     case 'coop':

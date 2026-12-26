@@ -32,7 +32,8 @@ export type AvatarId =
   | 'owl'
   | 'cat'
   | 'dog'
-  | 'duck';
+  | 'duck'
+  | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico';
 
 export type AccessibleShape =
   | 'circle'
@@ -65,6 +66,7 @@ export interface AvatarDef {
 export type GameMode =
   | 'classic'
   | 'quick'
+  | 'sprint'
   | 'coop'
   | 'teams'
   | 'solo_bots'
@@ -80,7 +82,10 @@ export type WeatherType = 'sol' | 'lluvia' | 'atardecer' | 'niebla';
 
 export type TeamId = 'sol' | 'rio';
 
+export type MapId = 'valle' | 'mexico';
+
 export interface GameConfig {
+  map?: MapId;
   mode: GameMode;
   startingMoney: number;
   maxRounds: number | null;

@@ -1,20 +1,18 @@
 import * as THREE from 'three';
-import { AVATARS, BOARD_SIZE, TILES } from '../../shared/board';
+import { AVATARS, BOARD_SIZE, tilesFor } from '../../shared/board';
 import type { GameState, MoneyEvent, Season, WeatherType } from '../../shared/types';
 import { OrbitCameraController, type CameraMode } from './camera';
 import { CharacterRig, type CharacterMood } from './characters';
 import { DiceAndEffects } from './diceAndEffects';
 import { PropertyVisualizer } from './propertyMeshes';
-import {
-  createTileTexture,
-  type TileCardOrientation,
-  type TileHighlightKind,
-} from './textures';
+import { createTileTexture, type TileCardOrientation, type TileHighlightKind } from './textures';
 import { VillageCenter } from './villagers';
 
 export type QualityLevel = 'auto' | 'high' | 'medium' | 'low';
 
 export interface RanchoWorldOptions {
+  map?: GameState['config']['map'];
+  onStep?: () => void;
   onTileClick?: (tileId: number) => void;
   onAutoFollowChange?: (following: boolean) => void;
   quality?: QualityLevel;
@@ -26,6 +24,7 @@ export interface RanchoWorldOptions {
 interface MoveAnimTask {
   playerId: string;
   path: number[];
+  origin: THREE.Vector3;
   stepIndex: number;
   stepT: number;
   stepDuration: number;
@@ -65,11 +64,18 @@ export function getTileWorldPos(tileId: number): THREE.Vector3 {
   return new THREE.Vector3(cornerPos, 0, (i - 35) * step);
 }
 
-// Keep pawns on the path just inside the property lots.
-export function getPawnAnchorPos(tileId:number) {
-  const p=getTileWorldPos(tileId);
-  const side=tileId%10===0 ? 9.37 : 9.64
-  return p.set(Math.abs(p.x)>11?Math.sign(p.x)*side:p.x*.79,.14,Math.abs(p.z)>11?Math.sign(p.z)*side:p.z*.79)
+// Use the same top plane for mesh construction, travel and resting poses.
+export function getPawnAnchorPos(tileId: number, index = 0, count = 1) {
+  const p = getTileWorldPos(tileId);
+  p.y = tileId % 10 === 0 ? 0.22 : 0.16;
+  if (count === 1) return p;
+  const columns = Math.ceil(count / 2);
+  const firstRow = count <= 3 ? count : columns;
+  const second = index >= firstRow;
+  const n = second ? count - firstRow : firstRow;
+  const offset = ((index % firstRow) - (n - 1) / 2) * (count === 2 ? 0.96 : 0.66);
+  const depth = count <= 3 ? 0 : ((second ? firstRow : -(count - firstRow)) * 0.72) / count;
+  return p.add(new THREE.Vector3(offset, 0, depth));
 }
 
 export class RanchoWorld3D {
@@ -137,8 +143,8 @@ export class RanchoWorld3D {
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.shadowMap.enabled = opts.shadows !== false;
-      this.renderer.shadowMap.autoUpdate=false;
-      this.renderer.shadowMap.needsUpdate=true;
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.setPixelRatio(this.pixelRatio(opts.quality ?? 'auto'));
       this.renderer.setSize(width, height);
@@ -160,8 +166,8 @@ export class RanchoWorld3D {
     this.sunLight = new THREE.DirectionalLight('#fff3df', 1.36);
     this.sunLight.position.set(14, 34, 18);
     this.sunLight.castShadow = opts.shadows !== false;
-    const resolution = opts.quality==='high'?1024:512;
-    this.sunLight.shadow.mapSize.set(resolution,resolution);
+    const resolution = opts.quality === 'high' ? 1024 : 512;
+    this.sunLight.shadow.mapSize.set(resolution, resolution);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 80;
     const d = 20;
@@ -188,9 +194,42 @@ export class RanchoWorld3D {
     skirt.receiveShadow = true;
     this.scene.add(skirt);
 
+    if (opts.map === 'mexico') {
+      // Woven tablecloth. A single repeating texture keeps the apron inexpensive.
+      const cloth = document.createElement('canvas');
+      cloth.width = cloth.height = 256;
+      const ctx = cloth.getContext('2d')!;
+      ctx.fillStyle = '#14565e';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.translate(128, 128);
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        for (const [y, w, c] of [
+          [122, 6, '#217177'],
+          [111, 3, '#448d87'],
+          [99, 7, '#21676c'],
+        ] as const) {
+          ctx.fillStyle = c;
+          ctx.fillRect(-128, y, 256, w);
+        }
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = i === 0 ? '#559b8a' : '#286e71';
+          ctx.fillRect(9 + i * 15, -9, 13, 18);
+        }
+      }
+      const map = new THREE.CanvasTexture(cloth);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(56, 56);
+      const mat = new THREE.Mesh(new THREE.PlaneGeometry(168, 168), new THREE.MeshBasicMaterial({ map }));
+      mat.rotation.x = -Math.PI / 2;
+      mat.position.y = -1.04;
+      mat.receiveShadow = true;
+      this.scene.add(mat);
+    }
     this.buildBoardTiles();
 
-    this.village = new VillageCenter(this.maxAnisotropy);
+    this.village = new VillageCenter(this.maxAnisotropy, this.opts.map === 'mexico');
     this.scene.add(this.village.group);
 
     this.effects = new DiceAndEffects();
@@ -212,7 +251,7 @@ export class RanchoWorld3D {
     const sideMat = new THREE.MeshStandardMaterial({ color: '#9C6B3B', roughness: 0.86 });
     const { cardWidth, cardDepth, cornerSize } = BOARD_LAYOUT;
 
-    for (const tile of TILES) {
+    for (const tile of tilesFor(this.opts.map)) {
       const orientation = getTileOrientation(tile.id);
       const isCorner = orientation === 'corner';
       const isHoriz = orientation === 'horizontal-left' || orientation === 'horizontal-right';
@@ -243,14 +282,14 @@ export class RanchoWorld3D {
 
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials);
       const pos = getTileWorldPos(tile.id);
-      mesh.position.set(pos.x, isCorner ? 0.02 : -0.01, pos.z);
+      mesh.position.set(pos.x, getPawnAnchorPos(tile.id).y - h / 2, pos.z);
       mesh.receiveShadow = true;
       mesh.userData.tileId = tile.id;
       this.scene.add(mesh);
       this.tileMeshes[tile.id] = mesh;
 
       if (tile.price != null) {
-        const pv = new PropertyVisualizer(tile.id);
+        const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.shortName : undefined);
         pv.group.position.set(isHoriz ? -1.14 : 0, 0.17, isHoriz ? 0.23 : -0.83);
         if (isHoriz) pv.group.scale.setScalar(tile.id >= 37 ? 0.72 : 0.84);
         mesh.add(pv.group);
@@ -279,7 +318,7 @@ export class RanchoWorld3D {
     const activePlayerId = state.turnOrder[state.currentTurnIndex];
     const activeTileId = state.players.find((p) => p.id === activePlayerId && !p.bankrupt)?.position ?? null;
 
-    for (const tile of TILES) {
+    for (const tile of tilesFor(this.opts.map)) {
       const prop = state.properties[tile.id];
       const owner = prop?.ownerId ? playerById.get(prop.ownerId) : undefined;
       const avatarDef = owner ? AVATARS.find((a) => a.id === owner.avatar) : undefined;
@@ -302,14 +341,16 @@ export class RanchoWorld3D {
       const level = prop?.level ?? 0;
       const mortgaged = prop?.mortgaged ?? false;
 
-      const key = `${ownerName ?? ''}|${ownerColor ?? ''}|${ownerSymbol ?? ''}|${level}|${mortgaged}|${this.colorblind}|${orientation}|${highlighted}`;
+      const occupied = state.players.some((p) => !p.bankrupt && p.position === tile.id);
+      const key = `${occupied}|${ownerName ?? ''}|${ownerColor ?? ''}|${ownerSymbol ?? ''}|${level}|${mortgaged}|${this.colorblind}|${orientation}|${highlighted}`;
       if (key !== this.tileVisualKeys[tile.id]) {
         this.tileVisualKeys[tile.id] = key;
-        if(this.renderer)this.renderer.shadowMap.needsUpdate=true;
+        if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
         const oldTex = this.tileTextures[tile.id];
         const newTex = createTileTexture(
           tile,
           {
+            occupied,
             ownerName,
             ownerColor,
             ownerSymbol,
@@ -328,7 +369,14 @@ export class RanchoWorld3D {
         oldTex?.dispose();
       }
 
-      this.propertyVisuals.get(tile.id)?.updateState(level,mortgaged);
+      const building = this.propertyVisuals.get(tile.id);
+      if (building) {
+        building.updateState(level, mortgaged);
+        const side = orientation !== 'vertical';
+        building.group.position.set(side ? -1.43 : 0, 0.17, side ? 0.1 : -1.42);
+        building.group.visible = !occupied;
+        building.group.scale.setScalar(side ? 0.79 : 0.9);
+      }
     }
   }
 
@@ -384,7 +432,12 @@ export class RanchoWorld3D {
     }
   }
 
-  public syncState(state: GameState, myPlayerId: string | null = null, selectedTileId: number | null = null, movingId?:string): void {
+  public syncState(
+    state: GameState,
+    myPlayerId: string | null = null,
+    selectedTileId: number | null = null,
+    movingId?: string,
+  ): void {
     this.lastState = state;
     this.myPlayerId = myPlayerId;
     this.selectedTileId = selectedTileId;
@@ -423,19 +476,19 @@ export class RanchoWorld3D {
       rig.group.visible = !p.bankrupt;
       if (p.bankrupt) continue;
 
-      if (movingId===p.id || this.activeMove?.playerId === p.id || (this.diceRollFollowPos && this.lastState?.lastMove?.playerId===p.id)) continue;
+      if (
+        movingId === p.id ||
+        this.activeMove?.playerId === p.id ||
+        (this.diceRollFollowPos && this.lastState?.lastMove?.playerId === p.id)
+      )
+        continue;
 
       const occupants = tileOccupants.get(p.position) ?? [p.id];
       const idx = occupants.indexOf(p.id);
-      const anchor = getPawnAnchorPos(p.position);
-      const row = Math.floor(idx / 3);
-      const offset = ((idx % 3) - (Math.min(3, occupants.length - row * 3) - 1) / 2) * 1.13;
-      const side = p.position % 10 !== 0 && Math.floor(p.position / 10) % 2 === 1;
-      rig.group.position.set(
-        anchor.x + (side ? -Math.sign(anchor.x) * row * 1.32 : offset),
-        anchor.y,
-        anchor.z + (side ? offset : -Math.sign(anchor.z) * row * 1.32),
-      );
+      rig.group.scale.setScalar(occupants.length === 1 ? 1.42 : occupants.length === 2 ? 1.04 : 0.73);
+      rig.group.position.copy(getPawnAnchorPos(p.position, idx, occupants.length));
+      rig.active = p.id === state.turnOrder[state.currentTurnIndex];
+      rig.waiting = p.inJail;
       rig.group.rotation.y = -0.23;
       this.playerPositions.set(p.id, p.position);
     }
@@ -446,7 +499,7 @@ export class RanchoWorld3D {
       const activePlayer = state.players.find((p) => p.id === activeId && !p.bankrupt);
       if (activePlayer) {
         const activePos = getTileWorldPos(activePlayer.position);
-        this.cameraCtrl.setFollowFraming(activePos, null, !this.hasSyncedOnce);
+        this.cameraCtrl.setFollowFraming(activePos, null, this.reducedMotion || !this.hasSyncedOnce);
         this.hasSyncedOnce = true;
       }
     }
@@ -460,12 +513,11 @@ export class RanchoWorld3D {
     passedStart = false,
     onDone?: () => void,
   ): void {
-    const startTileId = this.playerPositions.get(playerId) ?? (path[0] ?? 0);
+    const startTileId = this.playerPositions.get(playerId) ?? path[0] ?? 0;
     const destTileId = path.length > 0 ? path[path.length - 1] : startTileId;
     const startPos = getTileWorldPos(startTileId);
     const destPos = getTileWorldPos(destTileId);
 
-    this.resumeAutoFollowForRoll();
     this.destinationTileId = destTileId;
     if (this.lastState) this.refreshTileTextures(this.lastState);
 
@@ -484,6 +536,7 @@ export class RanchoWorld3D {
       this.activeMove = {
         playerId,
         path,
+        origin: rig?.group.position.clone() ?? getPawnAnchorPos(startTileId),
         stepIndex: 0,
         stepT: 0,
         stepDuration: this.reducedMotion ? 0.015 : 0.19,
@@ -496,11 +549,11 @@ export class RanchoWorld3D {
 
     if (withDice && dice) {
       // Roll dice near active player (slightly inward toward board) so follow camera shows both!
-      const diceOrigin = getPawnAnchorPos(startTileId).multiplyScalar(.64);
+      const diceOrigin = getPawnAnchorPos(startTileId).multiplyScalar(0.64);
       diceOrigin.z -= 1.4;
       this.diceRollFollowPos = startPos.clone();
       this.diceRollDestPos = diceOrigin;
-      this.cameraCtrl.setFollowFraming(startPos, diceOrigin);
+      if (!this.reducedMotion) this.cameraCtrl.setFollowFraming(startPos, diceOrigin);
       this.effects.rollDice(dice, this.reducedMotion, startMove, diceOrigin);
     } else {
       startMove();
@@ -508,6 +561,7 @@ export class RanchoWorld3D {
   }
 
   public spawnMoneyEvent(ev: MoneyEvent, state: GameState): void {
+    if (this.reducedMotion) return;
     const pPos = this.getPlayerWorldPos(ev.playerId) ?? new THREE.Vector3(0, 1, 0);
     const otherPos = ev.otherPlayerId
       ? (this.getPlayerWorldPos(ev.otherPlayerId) ?? new THREE.Vector3(0, 1, 0))
@@ -524,12 +578,14 @@ export class RanchoWorld3D {
     void state;
   }
 
-  public effectsColor(color:string){this.effects.setDiceColor(color)}
+  public effectsColor(color: string) {
+    this.effects.setDiceColor(color);
+  }
 
   public celebratePlayer(playerId: string): void {
     this.setPlayerMood(playerId, 'celebrate');
     const pos = this.getPlayerWorldPos(playerId);
-    if (pos) this.effects.spawnStartCelebration(pos, 18);
+    if (pos && !this.reducedMotion) this.effects.spawnStartCelebration(pos, 18);
   }
 
   public setPlayerMood(playerId: string, mood: CharacterMood): void {
@@ -579,7 +635,7 @@ export class RanchoWorld3D {
   }
 
   public resumeAutoFollowForRoll(): void {
-    if (!this.cameraCtrl.isAutoFollowing()) {
+    if (this.cameraCtrl.getMode() === 'follow' && !this.cameraCtrl.isAutoFollowing()) {
       this.enableAutoFollow();
     }
   }
@@ -593,15 +649,15 @@ export class RanchoWorld3D {
   }
 
   private pixelRatio(quality: QualityLevel) {
-    const limit=quality==='low'?1:quality==='high'?2:1.5
-    return Math.min(window.devicePixelRatio||1,limit)
+    const limit = quality === 'low' ? 1 : quality === 'high' ? 2 : 1.5;
+    return Math.min(window.devicePixelRatio || 1, limit);
   }
 
   public setQuality(quality: QualityLevel, shadows: boolean): void {
     this.opts.quality = quality;
     if (!this.renderer) return;
     this.renderer.shadowMap.enabled = shadows;
-    this.renderer.shadowMap.needsUpdate=true;
+    this.renderer.shadowMap.needsUpdate = true;
     this.sunLight.castShadow = shadows;
     this.renderer.setPixelRatio(this.pixelRatio(quality));
   }
@@ -641,7 +697,7 @@ export class RanchoWorld3D {
   }
 
   private updateMoveAnimation(dt: number): void {
-    if (this.diceRollFollowPos) {
+    if (!this.reducedMotion && this.diceRollFollowPos) {
       this.cameraCtrl.setFollowFraming(this.diceRollFollowPos, this.diceRollDestPos);
     }
 
@@ -656,9 +712,10 @@ export class RanchoWorld3D {
       return;
     }
 
-    const fromId = m.stepIndex === 0 ? (this.playerPositions.get(m.playerId) ?? m.path[0]) : m.path[m.stepIndex - 1];
+    const fromId =
+      m.stepIndex === 0 ? (this.playerPositions.get(m.playerId) ?? m.path[0]) : m.path[m.stepIndex - 1];
     const toId = m.path[m.stepIndex];
-    const fromPos = getPawnAnchorPos(fromId);
+    const fromPos = m.stepIndex === 0 ? m.origin : getPawnAnchorPos(fromId);
     const toPos = getPawnAnchorPos(toId);
 
     m.stepT += dt;
@@ -667,7 +724,8 @@ export class RanchoWorld3D {
     const u = Math.min(m.stepT / duration, 1);
 
     rig.group.position.lerpVectors(fromPos, toPos, u);
-    rig.group.position.y = 0.2 + (this.reducedMotion ? 0 : Math.sin(u * Math.PI) * 0.62);
+    rig.group.scale.setScalar(1.42);
+    if (!this.reducedMotion) rig.group.position.y += Math.sin(u * Math.PI) * 0.54;
 
     const dx = toPos.x - fromPos.x;
     const dz = toPos.z - fromPos.z;
@@ -676,11 +734,17 @@ export class RanchoWorld3D {
     }
 
     // Smoothly frame both active pawn and its destination card
-    this.cameraCtrl.setFollowFraming(rig.group.position, toPos);
+    const ahead = getPawnAnchorPos(m.path[m.stepIndex + 1] ?? toId);
+    if (!this.reducedMotion)
+      this.cameraCtrl.setFollowFraming(rig.group.position, toPos.clone().lerp(ahead, u * 0.65));
 
     if (u >= 1) {
+      rig.group.position.copy(toPos);
+      this.reportLanding(toId, rig);
+      if (!this.reducedMotion || m.stepIndex === m.path.length - 1) this.opts.onStep?.();
+      if (!this.reducedMotion) this.effects.spawnDust(toPos);
       this.playerPositions.set(m.playerId, toId);
-      if (toId === 0 && m.passedStart) {
+      if (!this.reducedMotion && toId === 0 && m.passedStart) {
         this.effects.spawnStartCelebration(getTileWorldPos(0), 24);
       }
       m.stepIndex += 1;
@@ -692,14 +756,27 @@ export class RanchoWorld3D {
         this.activeMove = null;
         this.destinationTileId = null;
         if (this.lastState) this.refreshTileTextures(this.lastState);
-        this.cameraCtrl.setFollowFraming(finalPos, null);
-        if(this.lastState) this.syncState(this.lastState,this.myPlayerId,this.selectedTileId);
+        this.cameraCtrl.setFollowFraming(finalPos, null, this.reducedMotion);
+        if (this.lastState) this.syncState(this.lastState, this.myPlayerId, this.selectedTileId);
         cb?.();
       }
     }
   }
 
-  paused=false;
+  private reportLanding(id: number, rig: CharacterRig) {
+    const tile = this.tileMeshes[id];
+    const center = tile.localToWorld(
+      new THREE.Vector3(0, (tile.geometry as THREE.BoxGeometry).parameters.height / 2, 0),
+    );
+    const foot = rig.group.getWorldPosition(new THREE.Vector3());
+    const a = this.projectWorldToScreen(center),
+      b = this.projectWorldToScreen(foot);
+    const error = Math.hypot(a.x - b.x, a.y - b.y);
+    console.assert(error < 1e-5 && center.distanceTo(foot) < 1e-8, 'Aterrizaje fuera del centro', id, error);
+    this.container.dispatchEvent(new CustomEvent('rancho:step', { bubbles: true, detail: { id, error } }));
+  }
+
+  paused = false;
   private animate(now: number): void {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame((t) => this.animate(t));
@@ -708,16 +785,17 @@ export class RanchoWorld3D {
     // Keep the pawn and camera in step even when a frame is delayed.
     const dt = Math.min(frameTime, 0.2);
     this.lastTime = now;
-    if(this.paused)return;
+    if (this.paused) return;
     this.elapsed += dt;
 
     const steps = Math.max(1, Math.ceil(dt / 0.04));
+    const stepIndex = this.activeMove?.stepIndex;
     for (let i = 0; i < steps; i++) {
-      this.updateMoveAnimation(dt / steps);
+      if (this.activeMove?.stepIndex === stepIndex) this.updateMoveAnimation(dt / steps);
       this.cameraCtrl.update(dt / steps);
     }
     this.village.update(dt, this.elapsed, this.reducedMotion);
-    this.effects.update(dt, this.elapsed);
+    this.effects.update(dt, this.elapsed, this.reducedMotion);
 
     for (const pv of this.propertyVisuals.values()) {
       pv.update(dt, this.reducedMotion);
@@ -726,8 +804,8 @@ export class RanchoWorld3D {
       rig.update(dt, this.elapsed, this.reducedMotion);
     }
 
-
-    if(this.renderer && (this.activeMove || this.diceRollFollowPos))this.renderer.shadowMap.needsUpdate=true;
+    if (this.renderer && (this.activeMove || this.diceRollFollowPos))
+      this.renderer.shadowMap.needsUpdate = true;
     this.renderer?.render(this.scene, this.cameraCtrl.camera);
   }
 
@@ -745,7 +823,10 @@ export class RanchoWorld3D {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
         const materials = Array.isArray(object.material) ? object.material : [object.material];
-        for (const mat of materials) mat.dispose();
+        for (const mat of materials) {
+          mat.map?.dispose();
+          mat.dispose();
+        }
       }
     });
     this.sunLight.shadow.dispose();

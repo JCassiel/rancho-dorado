@@ -1,3 +1,4 @@
+import { Diorama } from './propertyMeshes';
 import * as THREE from 'three';
 import type { AvatarId } from '../../shared/types';
 
@@ -17,6 +18,12 @@ export class CharacterRig {
   private mood: CharacterMood = 'idle';
   private moodTimer = 0;
   private seed: number;
+  active = false;
+  waiting = false;
+  private eyes: THREE.Mesh[];
+  private mouth: THREE.Mesh;
+  private halo: THREE.Mesh;
+  private stride = 0;
 
   constructor(avatar: AvatarId, colorHex: string) {
     this.seed = Math.random() * 10;
@@ -43,6 +50,19 @@ export class CharacterRig {
     ring.position.y = 0.04;
     ring.receiveShadow = true;
     this.group.add(ring);
+    this.halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.397, 0.027, 6, 28),
+      new THREE.MeshBasicMaterial({ color: '#ffd73c' }),
+    );
+    this.halo.rotation.x = Math.PI / 2;
+    this.halo.position.y = 0.04;
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.437, 24),
+      new THREE.MeshBasicMaterial({ color: '#28102e', transparent: true, opacity: 0.26, depthWrite: false }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.009;
+    this.group.add(shadow, this.halo);
 
     this.group.add(this.bodyPivot);
 
@@ -55,7 +75,7 @@ export class CharacterRig {
     this.bodyPivot.add(this.leftLeg, this.rightLeg);
 
     // Torso (shirt/overalls or dress)
-    const isDress = avatar!=='fox' && hash % 4 === 1;
+    const isDress = avatar !== 'fox' && hash % 4 === 1;
     const torso = isDress
       ? new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 10), outfitMat)
       : new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 6, 10), outfitMat);
@@ -95,7 +115,7 @@ export class CharacterRig {
 
     // Hair cap
     const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.205, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.40),
+      new THREE.SphereGeometry(0.205, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.4),
       hairMat,
     );
     hair.position.set(0, 0.81, -0.02);
@@ -121,10 +141,118 @@ export class CharacterRig {
       this.bodyPivot.add(cheek);
     }
     // Stylized farmer/villager hats & accessories
-    this.addAccessory(avatar === 'fox' ? 0 : hash % 6, outfitMat, darkMat, goldMat);
+    // Rigid details share one draw call per articulated section.
+    const hat = new Diorama(),
+      gear = new Diorama();
+    const white = '#fff4dc',
+      ink = '#322039',
+      gold = '#ffbf2f',
+      jade = '#118878';
+    for (const k of [-1, 1]) {
+      hat.ball(SKIN_TONES[hash % 4], k * 0.18, 0.78, 0, 0.047);
+      hat.ball(white, k * 0.065 - 0.009, 0.801, 0.211, 0.012);
+      gear.box(white, k * 0.075, 0.61, 0.138, 0.104, 0.059, 0.051, k * 0.56);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.096, 0.19), darkMat);
+      boot.position.set(0, -0.091, 0.02);
+      (k < 0 ? this.leftLeg : this.rightLeg).add(boot);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.063, 8, 6), skinMat);
+      hand.position.y = -0.13;
+      (k < 0 ? this.leftArm : this.rightArm).add(hand);
+    }
+    gear.box(ink, 0, 0.337, 0.104, 0.292, 0.055, 0.09);
+    gear.box(gold, 0, 0.337, 0.164, 0.071, 0.06, 0.04);
+    const glasses = () => {
+      for (const k of [-1, 1])
+        hat.add(new THREE.TorusGeometry(0.057, 0.009, 5, 12), ink, k * 0.069, 0.795, 0.217);
+      hat.box(ink, 0, 0.8, 0.215, 0.04, 0.016, 0.02);
+    };
+    switch (avatar) {
+      case 'doctor':
+        glasses();
+        // A prickly pear hood with blossoms and a copper stethoscope.
+        hat.ball(jade, 0, 0.932, -0.085, 0.214);
+        for (const k of [-1, 1]) {
+          hat.ball(jade, k * 0.18, 1.022, 0, 0.079);
+          hat.ball('#ff4a7a', k * 0.19, 1.096, 0, 0.038);
+          gear.box(white, k * 0.095, 0.475, 0.152, 0.135, 0.288, 0.055, k * -0.13);
+        }
+        hat.ball('#8ad045', 0, 1.128, -0.01, 0.057);
+        gear.add(new THREE.TorusGeometry(0.105, 0.013, 6, 12, Math.PI).rotateZ(Math.PI), ink, 0, 0.571, 0.2);
+        gear.ball(gold, 0.01, 0.425, 0.21, 0.043);
+        break;
+      case 'pregon':
+        this.addAccessory(1, outfitMat, darkMat, goldMat);
+        gear.add(
+          new THREE.CylinderGeometry(0.133, 0.043, 0.23, 10).rotateX(Math.PI / 2),
+          gold,
+          -0.22,
+          0.459,
+          0.21,
+        );
+        gear.ball(ink, -0.22, 0.46, 0.32, 0.084);
+        break;
+      case 'skater':
+        this.addAccessory(5, outfitMat, darkMat, goldMat);
+        hat.box('#9856dc', 0, 0.86, 0.185, 0.35, 0.036, 0.042);
+        gear.add(new THREE.TorusGeometry(0.091, 0.016, 5, 10), gold, 0, 0.51, 0.191);
+        gear.box('#7daa28', -0.267, 0.38, 0.19, 0.121, 0.56, 0.042, -0.22);
+        for (const y of [0.17, 0.59]) gear.ball(ink, -0.267 + (y - 0.38) * 0.22, y, 0.22, 0.045);
+        break;
+      case 'tendera':
+        this.addAccessory(4, outfitMat, darkMat, goldMat);
+        for (const k of [-1, 1]) hat.ball(ink, 0.163 * k, 0.709, -0.08, 0.091);
+        gear.box(white, 0, 0.408, 0.171, 0.3, 0.23, 0.042);
+        gear.box(colorHex, 0, 0.39, 0.199, 0.19, 0.09, 0.02);
+        gear.ball('#ff4c2f', -0.22, 0.43, 0.16, 0.09);
+        gear.ball(jade, -0.22, 0.514, 0.16, 0.041);
+        break;
+      case 'tacos':
+        hat.box(white, 0, 0.981, 0, 0.36, 0.125, 0.32);
+        for (let i = -1; i <= 1; i++) hat.ball(white, i * 0.116, 1.055, 0, 0.103);
+        for (const k of [-1, 1]) hat.box(ink, k * 0.037, 0.747, 0.196, 0.09, 0.026, 0.028, k * -0.23);
+        gear.box(white, 0, 0.43, 0.17, 0.294, 0.292, 0.05);
+        gear.add(new THREE.CylinderGeometry(0.171, 0.147, 0.033, 12), white, 0.185, 0.389, 0.23);
+        for (let i = 0; i < 3; i++) gear.ball(gold, 0.093 + i * 0.09, 0.44, 0.246, 0.057);
+        break;
+      case 'bici':
+        this.addAccessory(3, outfitMat, darkMat, goldMat);
+        gear.box(gold, 0, 0.48, -0.193, 0.48, 0.436, 0.25);
+        for (const k of [-1, 1]) {
+          gear.add(new THREE.TorusGeometry(0.137, 0.023, 6, 14), ink, k * 0.246, 0.224, 0.216);
+          gear.box(jade, k * 0.124, 0.325, 0.219, 0.038, 0.33, 0.033, k * 0.87);
+          gear.ball(white, k * 0.246, 0.224, 0.22, 0.037);
+        }
+        gear.box(ink, 0.244, 0.373, 0.211, 0.035, 0.32, 0.04, 0.07);
+        gear.box(ink, 0.216, 0.53, 0.211, 0.15, 0.032, 0.036);
+        break;
+      case 'abuela':
+        glasses();
+        hat.ball(white, 0, 1.014, -0.073, 0.105);
+        for (let i = -2; i <= 2; i++) hat.ball('#d8d3df', i * 0.081, 0.971 - 0.025 * i * i, 0.057, 0.079);
+        gear.add(new THREE.TorusGeometry(0.082, 0.017, 5, 10), gold, 0.242, 0.386, 0.126);
+        gear.box('#efa72c', 0.245, 0.29, 0.126, 0.245, 0.197, 0.126);
+        for (let i = -1; i <= 1; i++) gear.box(white, 0.245 + i * 0.068, 0.29, 0.194, 0.026, 0.197, 0.019);
+        break;
+      case 'musico':
+        this.addAccessory(0, outfitMat, darkMat, goldMat);
+        gear.ball('#bb5722', -0.138, 0.389, 0.203, 0.141);
+        gear.ball('#e28836', 0.011, 0.486, 0.203, 0.111);
+        gear.box(ink, 0.169, 0.571, 0.23, 0.39, 0.063, 0.053, 0.54);
+        gear.ball(ink, -0.05, 0.445, 0.297, 0.059);
+        gear.ball(gold, 0.347, 0.68, 0.232, 0.055);
+        break;
+      default:
+        this.addAccessory(avatar === 'fox' ? 0 : hash % 6, outfitMat, darkMat, goldMat);
+    }
+    this.bodyPivot.add(hat.bake());
+    this.bodyPivot.add(gear.bake());
+    this.eyes = [eyeL, eyeR];
+    this.mouth = smile;
+    const torsoGear = this.bodyPivot.children.at(-1)!;
     const face = new THREE.Group();
     face.position.y = 0.79;
     for (const part of this.bodyPivot.children.slice(this.bodyPivot.children.indexOf(this.head))) {
+      if (part === torsoGear) continue;
       part.position.y -= 0.79;
       face.add(part);
     }
@@ -215,6 +343,17 @@ export class CharacterRig {
       }
     }
 
+    this.halo.visible = this.active;
+    const sad = this.mood === 'sad' || (this.waiting && this.mood === 'idle');
+    this.halo.scale.setScalar(reducedMotion ? 1 : 1 + 0.068 * Math.sin(elapsed * 5));
+    this.mouth.rotation.z = sad ? 0 : Math.PI;
+    for (const eye of this.eyes)
+      eye.scale.y = sad ? 0.45 : !reducedMotion && (elapsed + this.seed) % 3.7 < 0.102 ? 0.1 : 1;
+    this.bodyPivot.rotation.set(0, 0, 0);
+    this.bodyPivot.position.y = 0;
+    this.leftLeg.rotation.x = this.rightLeg.rotation.x = 0;
+    this.leftArm.rotation.set(0, 0, 0.3);
+    this.rightArm.rotation.set(0, 0, -0.3);
     if (reducedMotion) {
       this.bodyPivot.position.y = 0;
       this.bodyPivot.rotation.set(0, 0, 0);
@@ -222,23 +361,29 @@ export class CharacterRig {
     }
 
     const t = elapsed + this.seed;
-    if (this.mood === 'idle') {
+    if (this.waiting && this.mood === 'idle') {
+      this.bodyPivot.rotation.x = 0.22;
+      this.bodyPivot.position.y = -0.048;
+      this.leftArm.rotation.x = this.rightArm.rotation.x = -1.25;
+      this.bodyPivot.rotation.y = 0.24 * Math.sin(t * 2);
+    } else if (this.mood === 'idle') {
       this.bodyPivot.position.y = Math.sin(t * 2.4) * 0.03;
       this.bodyPivot.rotation.set(0, 0, 0);
-      this.leftArm.rotation.x=this.rightArm.rotation.x=0;
+      this.leftArm.rotation.x = this.rightArm.rotation.x = 0;
       this.leftLeg.rotation.x = 0;
       this.rightLeg.rotation.x = 0;
       this.leftArm.rotation.z = 0.3 + Math.sin(t * 2.0) * 0.06;
       this.rightArm.rotation.z = -0.3 - Math.sin(t * 2.0) * 0.06;
     } else if (this.mood === 'walk') {
-      this.leftLeg.rotation.x = Math.sin(elapsed * 14) * 0.65;
-      this.rightLeg.rotation.x = -Math.sin(elapsed * 14) * 0.65;
-      this.leftArm.rotation.x = -Math.sin(elapsed * 14) * 0.55;
-      this.rightArm.rotation.x = Math.sin(elapsed * 14) * 0.55;
-      this.bodyPivot.rotation.z = Math.sin(elapsed * 14) * 0.08;
+      this.stride += dt * 17;
+      this.leftLeg.rotation.x = Math.sin(this.stride) * 0.65;
+      this.rightLeg.rotation.x = -Math.sin(this.stride) * 0.65;
+      this.leftArm.rotation.x = -Math.sin(this.stride) * 0.55;
+      this.rightArm.rotation.x = Math.sin(this.stride) * 0.55;
+      this.bodyPivot.rotation.z = Math.sin(this.stride) * 0.08;
     } else if (this.mood === 'celebrate') {
       this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 9)) * 0.42;
-      this.bodyPivot.rotation.y += dt * 5.2;
+      this.bodyPivot.rotation.y = Math.sin(elapsed * 9) * 0.46;
       this.leftArm.rotation.z = 2.4;
       this.rightArm.rotation.z = -2.4;
     } else if (this.mood === 'sad') {

@@ -20,7 +20,7 @@ export const UPGRADE_STAGE_NAMES = [
   'Finca Completa',
 ] as const;
 
-export const AVATARS: AvatarDef[] = [
+const FARMERS: AvatarDef[] = [
   {
     id: 'fox',
     name: 'Mateo',
@@ -177,6 +177,21 @@ export const GROUP_META: Record<ColorGroup, { name: string; color: string; bg: s
   lago: { name: 'Cumbres Altas', color: '#2F8A6B', bg: '#D1EFE4', tiles: [31, 32, 34] },
   hacienda: { name: 'Corazón del Valle', color: '#2C588C', bg: '#CFE2F5', tiles: [37, 39] },
 };
+
+export const NEIGHBORS: AvatarDef[] = ([
+  ['doctor','Dra. Nopal','Botarga de genéricos','#00867e','¡Una dosis de buen humor!'],
+  ['pregon','Chispa','Pregonero del centro','#e25f34','¡Se compran tardes de domingo!'],
+  ['skater','Rulo','Patinador de la plaza','#5945ac','Una vuelta más y me sale el truco.'],
+  ['tendera','Lucha','Tenderita de la esquina','#ce4370','¿Te pongo pilón?'],
+  ['tacos','Beto','Taquero del trompo','#bc3929','¿Con todo y doble tortilla?'],
+  ['bici','Veloz','Repartidora en bici','#2672c6','¡Va tu pedido, sin soltar el manubrio!'],
+  ['abuela','Tita','Abuela del mandado','#834185','En mi bolsa siempre cabe un pan más.'],
+  ['musico','Son','Músico callejero','#ae6712','¡Que suene la plaza!'],
+] as const).map(([id,name,title,color,quote],i)=>({
+  ...FARMERS[i],id,name,title,color,quote,personality:title,unlockLevel:0
+}));
+export const AVATARS = [...FARMERS,...NEIGHBORS];
+export const roster = (map?: string) => map === 'mexico' ? NEIGHBORS : FARMERS;
 
 export const TILES: Tile[] = [
   {
@@ -672,4 +687,60 @@ export function getMortgageValue(tile: Tile): number {
 export function getUnmortgageCost(tile: Tile): number {
   const raw = Math.ceil(getMortgageValue(tile) * 1.1);
   return Math.ceil(raw / 5) * 5;
+}
+
+// Both maps share the economic curve, group membership and transport routes.
+// Resolve the theme per room so concurrent Durable Objects never share state.
+const streets = [
+  'Plaza del Sol','Tiendita de la esquina','Buzón vecinal','Tortillería','Predial','Ruta del sur',
+  'Papelería','Pregón','Dulcería','Taquería','Posada del Descanso','Farmacia','Agua potable',
+  'Genéricos','Panadería','Ruta poniente','Ferretería','Buzón vecinal','Peluquería','Fonda',
+  'Kiosco','Frutería','Pregón','Nevería','Mercado','Ruta norte','Taller','Bicicletas','Luz eléctrica',
+  'Mueblería','A la Posada','Cafetería','Florería','Buzón vecinal','Zapatería','Ruta oriente',
+  'Pregón','Cine de barrio','Permiso','Plaza de artesanías'
+];
+export const CITY_TILES: Tile[] = TILES.map((tile,id) => ({
+  ...tile, name: streets[id],
+  shortName: ({0:'SALIDA',1:'Tiendita',10:'Posada',12:'Agua',28:'Luz',37:'Cine',39:'Artesanías'} as Record<number,string>)[id] ?? streets[id],
+  zone: tile.group ? ({
+    huertos:'La Esquina',ribera:'El Callejón',invernaderos:'Los Portales',miel:'Los Oficios',
+    mercado:'El Jardín',bosque:'La Alameda',lago:'El Centro',hacienda:'La Gran Plaza'
+  })[tile.group] : 'Barrio',
+  description: ['community','chance'].includes(tile.type) ? 'Saca una sorpresa del barrio.' :
+    tile.type === 'tax' ? 'Paga $'+tile.taxAmount : tile.type === 'rest' ? 'Descansa en el kiosco.' : tile.description
+}));
+export const tilesFor = (map?: string) => map === 'mexico' ? CITY_TILES : TILES;
+export const stagesFor = (map?: string) => map === 'mexico'
+  ? ['Local','Mostrador','Vitrina','Terraza','Sucursal','Plaza comercial'] : UPGRADE_STAGE_NAMES;
+
+const barrioEvents: Record<string,[string,string,Card['effect']]> = {
+  ch1:['¡Se acabó la salsa!','La fila dio la vuelta a la cuadra. Cobra $135.',{kind:'cash',amount:135}],
+  ch2:['Desfile de faroles','Avanza a Plaza del Sol y cobra $200.',{kind:'move_to',tileId:0,collectStart:true}],
+  ch4:['Última combi','Viaja a la siguiente ruta.',{kind:'nearest_station'}],
+  ch5:['Aguacero','Cambia toldos por $15 cada mejora o $60 por plaza comercial.',{kind:'repairs',perGranero:15,perHacienda:60}],
+  ch6:['¡El cambio!','Regresa tres casillas por tus monedas.',{kind:'move_relative',delta:-3}],
+  ch7:['Serenata de madrugada','Ve a la Posada a descansar.',{kind:'go_to_jail'}],
+  ch9:['Papel picado','Aporta $35 para adornar la calle.',{kind:'cash',amount:-35}],
+  ch10:['Fuga de agua','Ve a la Ferretería. Cobra $200 si pasas por la salida.',{kind:'move_to',tileId:16,collectStart:true}],
+  ch12:['Envases retornables','Recuperas $65 de depósitos.',{kind:'cash',amount:65}],
+  ch13:['Hora de la concha','Ve a la Panadería. Cobra $200 si pasas por la salida.',{kind:'move_to',tileId:14,collectStart:true}],
+  ch14:['El último bolillo','El barrio te premia por compartir. Cobra $90.',{kind:'cash',amount:90}],
+  ch15:['Llanta ponchada','Paga $40 al taller.',{kind:'cash',amount:-40}],
+  ch16:['Baile del kiosco','Avanza al kiosco.',{kind:'move_to',tileId:20,collectStart:true}],
+  ch17:['Festival del taco','Tu receta gana $180.',{kind:'cash',amount:180}],
+  co2:['Ronda de horchata','Invita $15 a cada vecino.',{kind:'to_each_player',amount:15}],
+  co4:['Cortina atorada','Paga $55 de reparación.',{kind:'cash',amount:-55}],
+  co6:['Pintura nueva','Paga $20 por mejora o $65 por plaza comercial.',{kind:'repairs',perGranero:20,perHacienda:65}],
+  co11:['Entrega urgente','Llegaste antes de que se enfriaran los tacos. Cobra $100.',{kind:'cash',amount:100}],
+  co12:['Kermés','Cada vecino te compra $25 en boletos.',{kind:'from_each_player',amount:25}],
+  co13:['Concurso de piñatas','Ganas $130 por tu estrella de siete picos.',{kind:'cash',amount:130}],
+  co15:['Corte de estreno','Paga $45 por un nuevo peinado.',{kind:'cash',amount:-45}],
+  co16:['Tianguis nocturno','Vendiste toda la mercancía. Cobra $95.',{kind:'cash',amount:95}],
+  co18:['Función doble','Avanza al cine de barrio.',{kind:'move_to',tileId:37,collectStart:true}],
+};
+export function cardFor(id:string,map?:string): Card {
+  const event = map === 'mexico' && barrioEvents[id];
+  if(!event) return CARD_BY_ID[id];
+  const [title,text,effect] = event;
+  return {...CARD_BY_ID[id],title,text,effect,icon:'festival'};
 }

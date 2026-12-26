@@ -2703,3 +2703,20 @@ select:focus-visible {
   .ap-buttons {flex-wrap:wrap}
   .ap-buttons button {min-width:0;white-space:normal;padding-inline:9px}
 }
+
+.map-picker { display:grid; grid-template-columns: 1fr 1.25fr; gap:8px; margin:5px 0 12px }
+.map-picker button { display:flex; align-items:center; justify-content:center; gap:6px; color:#512e22; font:inherit; font-weight:800; border-radius:14px; border:2px solid #663922; background:#ffedca; box-shadow:0 3px #8e5831; min-height:54px; cursor:pointer }
+.map-picker button[aria-pressed=true] { background:#187563; color:#fff9db; box-shadow:inset 0 2px #73cdb2,0 3px #11493e }
+.barrio-tip { padding:10px 13px; border-radius:10px; background:#ffdf95; color:#56301e; font-weight:700; line-height:1.3; margin:0 0 10px }
+@keyframes pass-turn { from { transform:translateY(-6px); opacity:.5 } }
+@keyframes coin-hop { 45% {transform:translateY(-3px) scale(1.14)} }
+.hud-turn-btn.is-my-turn .htb-portrait { animation:pass-turn .32s ease-out }
+.hud-money-pill:is(.flash-up,.flash-down) strong { animation:coin-hop .38s ease-out }
+.street-chip { background:#125950; color:#fffbe6; border-color:#073f39; letter-spacing:.02em }
+.street-chip span { color:#ffda65; letter-spacing:.12em }
+.edge-flash { pointer-events:none; position:absolute; inset:0; overflow:hidden; animation:edge-gold .55s ease-out }
+.edge-flash.cost { animation-name:edge-coral }
+.edge-flash i { position:absolute; top:-22px; width:16px; height:16px; background:#ffda52; border-radius:50%; border:2px solid #cf7214; box-shadow:inset 2px 2px #fff3a8; animation:coin-fall .94s ease-in both }
+@keyframes coin-fall { to { transform:translateY(84dvh) rotateY(660deg); opacity:0 } }
+@keyframes edge-gold { 30% { box-shadow:inset 0 0 46px #fabe3288 } }
+@keyframes edge-coral { 30% { box-shadow:inset 0 0 40px #ef6d5470 } }

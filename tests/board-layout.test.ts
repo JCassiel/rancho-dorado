@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BOARD_SIZE, TILES } from '../src/shared/board';
 import { CAMERA_BOUNDS, computeFollowFrame } from '../src/client/scene3d/camera';
 import { getContrastTextColor } from '../src/client/scene3d/textures';
-import { BOARD_LAYOUT, getPawnAnchorPos, getTileOrientation, getTileWorldPos } from '../src/client/scene3d/world';
+import {
+  BOARD_LAYOUT,
+  getPawnAnchorPos,
+  getTileOrientation,
+  getTileWorldPos,
+} from '../src/client/scene3d/world';
 
 describe('Board layout & readable card geometry', () => {
   it('places all 40 tiles without overlapping footprints', () => {
@@ -10,8 +15,18 @@ describe('Board layout & readable card geometry', () => {
     const rects = TILES.map((t) => {
       const p = getTileWorldPos(t.id);
       const o = getTileOrientation(t.id);
-      const w = o === 'corner' ? BOARD_LAYOUT.cornerSize : o === 'vertical' ? BOARD_LAYOUT.cardWidth : BOARD_LAYOUT.cardDepth;
-      const d = o === 'corner' ? BOARD_LAYOUT.cornerSize : o === 'vertical' ? BOARD_LAYOUT.cardDepth : BOARD_LAYOUT.cardWidth;
+      const w =
+        o === 'corner'
+          ? BOARD_LAYOUT.cornerSize
+          : o === 'vertical'
+            ? BOARD_LAYOUT.cardWidth
+            : BOARD_LAYOUT.cardDepth;
+      const d =
+        o === 'corner'
+          ? BOARD_LAYOUT.cornerSize
+          : o === 'vertical'
+            ? BOARD_LAYOUT.cardDepth
+            : BOARD_LAYOUT.cardWidth;
       return { id: t.id, minX: p.x - w / 2, maxX: p.x + w / 2, minZ: p.z - d / 2, maxZ: p.z + d / 2 };
     });
 
@@ -37,13 +52,29 @@ describe('Board layout & readable card geometry', () => {
     expect(getTileOrientation(35)).toBe('horizontal-right');
   });
 
-  it('anchors pawns near card edges so card text stays unobstructed', () => {
-    for (const tile of [1, 8, 13, 24, 37]) {
-      const center = getTileWorldPos(tile);
-      const anchor = getPawnAnchorPos(tile);
-      const dist = Math.hypot(anchor.x - center.x, anchor.z - center.z);
-      expect(dist).toBeGreaterThan(1.5);
+  it('centres the foot on the top face on every side including corners and wraparound', () => {
+    for (let i = -40; i <= 80; i++) {
+      const center = getTileWorldPos(i);
+      const foot = getPawnAnchorPos(i);
+      expect(foot.toArray()).toEqual([center.x, i % 10 === 0 ? 0.22 : 0.16, center.z]);
     }
+  });
+
+  it('keeps all six seats distinct, balanced and inside the narrowest lot', () => {
+    for (let count = 2; count <= 6; count++)
+      for (let tile = 0; tile < 40; tile++) {
+        const center = getPawnAnchorPos(tile);
+        const points = Array.from({ length: count }, (_, i) => getPawnAnchorPos(tile, i, count));
+        const mean = center.clone().setScalar(0);
+        for (const p of points) {
+          mean.add(p);
+          expect(Math.max(Math.abs(p.x - center.x), Math.abs(p.z - center.z)) + 0.44).toBeLessThan(
+            BOARD_LAYOUT.cardWidth / 2,
+          );
+          for (const q of points) if (p !== q) expect(p.distanceTo(q)).toBeGreaterThan(0.64);
+        }
+        expect(mean.divideScalar(count).distanceTo(center)).toBeLessThan(1e-12);
+      }
   });
 
   it('computes high-contrast text color for owner badges', () => {
@@ -72,5 +103,36 @@ describe('Camera auto-follow framing math', () => {
     expect(frame.radius).toBeLessThanOrEqual(34);
     expect(Math.abs(frame.targetX)).toBeLessThanOrEqual(CAMERA_BOUNDS.followTargetLimit);
     expect(Math.abs(frame.targetZ)).toBeLessThanOrEqual(CAMERA_BOUNDS.followTargetLimit);
+  });
+});
+
+describe('Projection of the contact plane', () => {
+  it('matches the projected mesh surface at any camera rotation or pixel ratio', async () => {
+    const { PerspectiveCamera, Mesh, BoxGeometry, Vector3 } = await import('three');
+    for (const [w, h, dpr] of [
+      [320, 568, 2],
+      [390, 844, 3],
+      [844, 390, 2],
+      [1440, 900, 1],
+    ]) {
+      const camera = new PerspectiveCamera(w < h ? 44 : 42, w / h, 0.5, 240);
+      for (const tile of TILES) {
+        const corner = tile.id % 10 === 0,
+          side = getTileOrientation(tile.id).startsWith('horizontal');
+        const mesh = new Mesh(
+          new BoxGeometry(corner || side ? 4.52 : 2.36, corner ? 0.4 : 0.34, side ? 2.36 : 4.52),
+        );
+        const center = getTileWorldPos(tile.id);
+        mesh.position.copy(center).setY(corner ? 0.02 : -0.01);
+        const top = mesh.localToWorld(new Vector3(0, mesh.geometry.parameters.height / 2, 0));
+        for (const angle of [0, Math.PI / 2, Math.PI, 1.5 * Math.PI, 0.37]) {
+          camera.position.copy(center).add(new Vector3(10 * Math.sin(angle), 15, 10 * Math.cos(angle)));
+          camera.lookAt(center);
+          camera.updateMatrixWorld();
+          const delta = top.clone().project(camera).sub(getPawnAnchorPos(tile.id).project(camera));
+          expect((Math.hypot(delta.x * w, delta.y * h) * dpr) / 2).toBeLessThan(1e-6);
+        }
+      }
+    }
   });
 });

@@ -263,8 +263,15 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     id: 'quick',
     name: 'Rápido',
     icon: 'lightning',
-    short: '2 fincas iniciales, 20 rondas y rentas +15%.',
+    short: '2 propiedades iniciales, 20 rondas y rentas +15%.',
     preset: { mode: 'quick', startingMoney: 1200, maxRounds: 20, weatherEvents: true, auctionEnabled: true },
+  },
+  {
+    id: 'sprint',
+    name: 'Hora pico',
+    icon: 'clock',
+    short: '8 rondas sin subastas. Renta doble desde la ronda 5.',
+    preset: { mode:'sprint', startingMoney:1000, maxRounds:8, weatherEvents:true, auctionEnabled:false },
   },
   {
     id: 'coop',

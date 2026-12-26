@@ -176,14 +176,81 @@ function landmark(id: number) {
   return art.bake();
 }
 
+function storefront(id: number, label: string) {
+  const art = new Diorama(),
+    box = art.box.bind(art),
+    ball = art.ball.bind(art);
+  const paint = ['#ee5544', '#008f83', '#a34588', '#3272ca', '#e38515', '#dd3970'][id % 6];
+  const wall = ['#ffb456', '#ffd97d', '#99dbce', '#ff9e82'][id % 4];
+  const night = '#263459';
+  box('#d5c4ae', 0, 0.05, 0, 2, 0.1, 1.35);
+  for (let i = -3; i <= 3; i++) box(i % 2 ? white : honey, i * 0.28, 0.09, 0.63, 0.28, 0.16, 0.09);
+  box(wall, 0, 0.59, -0.14, 1.66, 1, 0.84);
+  box(paint, 0, 1.11, -0.14, 1.8, 0.14, 0.96);
+  box(night, -0.46, 0.48, 0.3, 0.43, 0.76, 0.06);
+  box('#48969c', -0.46, 0.6, 0.34, 0.32, 0.42, 0.04);
+  ball(honey, -0.31, 0.41, 0.38, 0.045);
+  box(night, 0.31, 0.54, 0.3, 0.93, 0.63, 0.06);
+  for (const y of [0.29, 0.54]) {
+    box(white, 0.31, y, 0.39, 0.94, 0.045, 0.16);
+    for (let i = 0; i < 5; i++) {
+      const x = i * 0.165 - 0.02,
+        c = [honey, red, leaf, '#f592bd', white][(id + i) % 5];
+      if ([1, 8, 9, 14, 21, 24, 32].includes(id)) ball(c, x, y + 0.11, 0.41, 0.09);
+      else {
+        box(c, x, y + 0.11, 0.4, 0.12, 0.17, 0.09);
+        box(white, x, y + 0.13, 0.45, 0.12, 0.04, 0.02);
+      }
+    }
+  }
+  for (let i = -4; i <= 4; i++) {
+    const color = i % 2 ? white : paint;
+    art.add(new T.BoxGeometry(0.193, 0.08, 0.48).rotateX(0.3), color, i * 0.19, 0.94, 0.44);
+    ball(color, i * 0.19, 0.84, 0.65, 0.098);
+  }
+  if (id === 11 || id === 13) {
+    for (const r of [0, Math.PI / 2]) box('#1acf9e', -0.46, 0.61, 0.38, 0.09, 0.31, 0.03, r);
+  } else if (id === 26 || id === 27) {
+    art.add(new T.TorusGeometry(0.22, 0.075, 6, 14), night, -0.76, 0.36, 0.52);
+  } else if (id === 9) {
+    art.add(new T.CylinderGeometry(0.16, 0.06, 0.41, 10), '#a52c19', -0.77, 0.44, 0.49);
+    ball(honey, -0.77, 0.73, 0.49, 0.09);
+  } else {
+    box(wood, -0.82, 0.37, 0.44, 0.06, 0.55, 0.06);
+    ball(leaf, -0.82, 0.64, 0.44, 0.22);
+    ball('#9bd244', -0.86, 0.79, 0.42, 0.15);
+  }
+  const building = art.bake();
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 88;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = night;
+  ctx.fillRect(0, 0, 384, 88);
+  ctx.fillStyle = white;
+  ctx.fillRect(5, 5, 374, 78);
+  ctx.fillStyle = night;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 56px sans-serif';
+  ctx.fillText(label.toUpperCase(), 192, 64, 348);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  const sign = new T.Mesh(new T.PlaneGeometry(1.74, 0.44), new T.MeshBasicMaterial({ map }));
+  sign.rotation.x = -0.78;
+  sign.position.set(0, 1.28, 0.31);
+  sign.userData.tileId = id;
+  building.add(sign);
+  return building;
+}
+
 export class PropertyVisualizer {
   readonly group = new T.Group();
   private house: T.Mesh;
   private level = -1;
   private pop = 0;
-  constructor(id: number) {
-    this.house = landmark(id);
-    this.house.rotation.y = -0.28;
+  constructor(id: number, label?: string) {
+    this.house = label ? storefront(id, label) : landmark(id);
+    this.house.rotation.y = label ? -0.09 : -0.28;
     this.house.userData.tileId = id;
     this.group.add(this.house);
   }
@@ -198,6 +265,7 @@ export class PropertyVisualizer {
     this.group.scale.y = 1 + Math.sin(this.pop * 11) * this.pop;
   }
   dispose() {
+    for (const sign of this.house.children) if (sign instanceof T.Mesh) sign.material.map?.dispose();
     this.house.geometry.dispose();
     (this.house.material as T.Material).dispose();
   }
