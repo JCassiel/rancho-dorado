@@ -122,30 +122,38 @@ export class DiceAndEffects {
   private updateWeatherStyle(weather: WeatherType, season: Season): void {
     const mat = this.weatherPoints.material as THREE.PointsMaterial;
     if (weather === 'lluvia') {
+      this.weatherPoints.visible = true;
       mat.color.set('#B3E5FC');
       mat.size = 0.14;
-      mat.opacity = 0.72;
+      mat.opacity = 0.65;
     } else if (season === 'invierno') {
+      this.weatherPoints.visible = true;
       mat.color.set('#FFFFFF');
-      mat.size = 0.2;
-      mat.opacity = 0.8;
-    } else if (season === 'primavera') {
-      mat.color.set('#FFD1DC');
       mat.size = 0.16;
       mat.opacity = 0.55;
     } else if (season === 'otono') {
+      this.weatherPoints.visible = true;
       mat.color.set('#E6A259');
-      mat.size = 0.18;
-      mat.opacity = 0.55;
+      mat.size = 0.14;
+      mat.opacity = 0.38;
     } else {
-      mat.color.set('#FFF3A8');
-      mat.size = 0.15;
-      mat.opacity = 0.45;
+      // Keep calm clear-day center crisp without square dot noise
+      this.weatherPoints.visible = false;
     }
   }
 
-  public rollDice(values: [number, number], reducedMotion: boolean, onDone?: () => void): void {
+  public rollDice(
+    values: [number, number],
+    reducedMotion: boolean,
+    onDone?: () => void,
+    origin?: THREE.Vector3,
+  ): void {
     this.diceGroup.visible = true;
+    if (origin) {
+      this.diceGroup.position.set(origin.x, 0, origin.z);
+    } else {
+      this.diceGroup.position.set(0, 0, 0);
+    }
     this.diceAnim = {
       active: true,
       t: 0,

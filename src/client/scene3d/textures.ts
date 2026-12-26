@@ -3,6 +3,29 @@ import { GROUP_META } from '../../shared/board';
 import type { Tile } from '../../shared/types';
 import { getTileIconName, pxIcon } from '../ui/pixelArt';
 
+export type TileCardOrientation = 'vertical' | 'horizontal-left' | 'horizontal-right' | 'corner';
+export type TileHighlightKind = 'none' | 'active' | 'destination' | 'selected' | 'pending';
+
+export interface TileCardVisualState {
+  ownerName: string | null;
+  ownerColor: string | null;
+  ownerSymbol: string | null;
+  level: number;
+  mortgaged: boolean;
+  colorblind: boolean;
+  orientation: TileCardOrientation;
+  highlighted?: TileHighlightKind;
+}
+
+export interface CenterEventDisplay {
+  tag: string;
+  title: string;
+  detail: string;
+  accentColor: string;
+  badgeColor: string;
+  badgeTextColor?: string;
+}
+
 function makeCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -11,10 +34,12 @@ function makeCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRe
   return [canvas, ctx];
 }
 
-function finalizeTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+function finalizeTexture(canvas: HTMLCanvasElement, maxAnisotropy = 8): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
 }
@@ -27,17 +52,137 @@ function roundRect(
   h: number,
   r: number,
 ): void {
+  const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
   ctx.closePath();
+}
+
+export function getContrastTextColor(hex: string): string {
+  const cleaned = hex.replace('#', '').trim();
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : cleaned;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return '#FFFDF7';
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return lum > 0.42 ? '#2B1508' : '#FFFDF7';
+}
+
+function trimOwnerLabel(name: string, maxChars = 11): string {
+  const trimmed = name.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  return `${trimmed.slice(0, maxChars - 1).trimEnd()}…`;
+}
+
+function drawWrappedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines: number,
+  baseFontPx: number,
+  minFontPx: number,
+  fontWeight: string,
+  fontFamily = 'Fredoka, Nunito, system-ui, sans-serif',
+  fillColor = '#2B1508',
+): void {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return;
+
+  const wrapAtSize = (px: number): string[] => {
+    ctx.font = `${fontWeight} ${px}px ${fontFamily}`;
+    const lines: string[] = [];
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth || !current) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  };
+
+  let chosenPx = baseFontPx;
+  let lines = wrapAtSize(chosenPx);
+  while (chosenPx > minFontPx) {
+    ctx.font = `${fontWeight} ${chosenPx}px ${fontFamily}`;
+    const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    if (lines.length <= maxLines && widest <= maxWidth) break;
+    chosenPx -= 2;
+    lines = wrapAtSize(chosenPx);
+  }
+
+  // Never clip — compress line count slightly if still over maxLines
+  if (lines.length > maxLines) {
+    const merged = [
+      ...lines.slice(0, maxLines - 1),
+      lines.slice(maxLines - 1).join(' '),
+    ];
+    lines = merged;
+  }
+
+  ctx.fillStyle = fillColor;
+  ctx.font = `${fontWeight} ${chosenPx}px ${fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const scaledLineHeight = lineHeight * (chosenPx / baseFontPx);
+  const totalH = (lines.length - 1) * scaledLineHeight;
+  lines.forEach((line, idx) => {
+    const ly = cy - totalH / 2 + idx * scaledLineHeight;
+    ctx.fillText(line, cx, ly, maxWidth);
+  });
+}
+
+function drawColorblindStripes(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  groupIndex: number,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+  ctx.lineWidth = 6;
+  const step = 26;
+  for (let px = x - h; px < x + w + h; px += step) {
+    ctx.beginPath();
+    if (groupIndex % 2 === 0) {
+      ctx.moveTo(px, y);
+      ctx.lineTo(px + h, y + h);
+    } else {
+      ctx.moveTo(px + h, y);
+      ctx.lineTo(px, y + h);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /**
@@ -71,160 +216,523 @@ function drawPixelIconOnCanvas(
   }
 }
 
-export function createTileTexture(tile: Tile, colorblind = false): THREE.CanvasTexture {
-  const isCorner =
-    tile.type === 'start' ||
-    tile.type === 'jail' ||
-    tile.type === 'rest' ||
-    tile.type === 'go_to_jail';
-  const size = isCorner ? 384 : 256;
-  const [canvas, ctx] = makeCanvas(size, size);
-
-  const bgColors: Record<string, string> = {
-    start: '#FFF1C2',
-    jail: '#EBD6BB',
-    rest: '#DCEFD6',
-    go_to_jail: '#F8D4CC',
-    chance: '#E3F0D5',
-    community: '#FCE7CA',
-    tax: '#F4DDD0',
-    station: '#EAE1D2',
-    utility: '#DAEBF2',
-    property: '#FAF1DC',
+function getTileBg(tile: Tile): string {
+  const map: Record<string, string> = {
+    start: '#FFF0BA',
+    jail: '#EDD8BE',
+    rest: '#DDF0D8',
+    go_to_jail: '#FAD6CE',
+    chance: '#E4F0D7',
+    community: '#FCE8CD',
+    tax: '#F6DFD2',
+    station: '#EFE6D7',
+    utility: '#DFEEF4',
+    property: '#FAF2DF',
   };
+  return map[tile.type] ?? '#FAF2DF';
+}
 
-  ctx.fillStyle = bgColors[tile.type] ?? '#FAF1DC';
-  ctx.fillRect(0, 0, size, size);
-
-  // Subtle warm parchment dots
-  ctx.fillStyle = 'rgba(138, 90, 50, 0.08)';
-  for (let i = 0; i < 18; i++) {
-    const px = ((tile.id * 37 + i * 53) % (size - 24)) + 12;
-    const py = ((tile.id * 61 + i * 29) % (size - 24)) + 12;
-    ctx.fillRect(px, py, 4, 4);
-  }
-
-  // Wood-toned inner frame
-  ctx.strokeStyle = '#6B3E22';
-  ctx.lineWidth = isCorner ? 11 : 8;
-  ctx.strokeRect(7, 7, size - 14, size - 14);
-
-  // Color group stripe at the top for properties
-  let stripeHeight = 0;
+function getTileHeaderAccent(tile: Tile): { color: string; label: string } {
   if (tile.group) {
     const meta = GROUP_META[tile.group];
-    stripeHeight = Math.round(size * 0.22);
-    ctx.fillStyle = meta.color;
-    ctx.fillRect(11, 11, size - 22, stripeHeight);
+    return { color: meta.color, label: meta.name.toUpperCase() };
+  }
+  switch (tile.type) {
+    case 'station':
+      return { color: '#7A5234', label: 'CAMINO' };
+    case 'utility':
+      return { color: '#2E7C99', label: 'SERVICIO' };
+    case 'chance':
+      return { color: '#3F8B4F', label: 'TABLÓN' };
+    case 'community':
+      return { color: '#C98218', label: 'BUZÓN' };
+    case 'tax':
+      return { color: '#B8442C', label: 'TRIBUTO' };
+    case 'start':
+      return { color: '#D69412', label: 'PLAZA DEL SOL' };
+    case 'jail':
+      return { color: '#7A4E2D', label: 'LA POSADA' };
+    case 'rest':
+      return { color: '#3F8B4F', label: 'LA FERIA' };
+    case 'go_to_jail':
+      return { color: '#CC593D', label: 'SIESTA' };
+    default:
+      return { color: '#7A4E2D', label: tile.zone.toUpperCase() };
+  }
+}
 
-    if (colorblind) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(11, 11, size - 22, stripeHeight);
-      ctx.clip();
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 4;
-      const idx = Object.keys(GROUP_META).indexOf(tile.group);
-      const step = 18;
-      for (let x = -size; x < size * 2; x += step) {
-        ctx.beginPath();
-        if (idx % 2 === 0) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x + stripeHeight, stripeHeight + 10);
-        } else {
-          ctx.moveTo(x, stripeHeight + 10);
-          ctx.lineTo(x + stripeHeight, 0);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+function drawHighlightBorder(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  highlighted: TileHighlightKind | undefined,
+): void {
+  if (!highlighted || highlighted === 'none') return;
+  const color =
+    highlighted === 'destination' || highlighted === 'pending' ? '#36B857' : '#F6C851';
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 22;
+  roundRect(ctx, 11, 11, w - 22, h - 22, 18);
+  ctx.stroke();
 
-    ctx.fillStyle = 'rgba(255,252,240,0.96)';
-    ctx.font = `bold ${Math.round(size * 0.075)}px Fredoka, Nunito, system-ui, sans-serif`;
+  ctx.strokeStyle = '#3E210F';
+  ctx.lineWidth = 6;
+  roundRect(ctx, 24, 24, w - 48, h - 48, 12);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOwnerPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  visual: TileCardVisualState,
+  fontPx: number,
+): void {
+  const radius = Math.min(20, h * 0.24);
+  if (!visual.ownerName || !visual.ownerColor) {
+    // Available / unowned — crisp mint-cream badge
+    ctx.fillStyle = '#E3F5E1';
+    roundRect(ctx, x, y, w, h, radius);
+    ctx.fill();
+    ctx.strokeStyle = '#2D733B';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#1B5226';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(meta.name.toUpperCase(), size / 2, 11 + stripeHeight / 2, size - 30);
-  } else if (isCorner) {
-    const cornerAccent: Record<string, string> = {
-      start: '#D69412',
-      jail: '#7A4E2D',
-      rest: '#3F8B4F',
-      go_to_jail: '#CC593D',
-    };
-    ctx.fillStyle = cornerAccent[tile.type] ?? '#8A5A32';
-    ctx.fillRect(11, 11, size - 22, 48);
-    ctx.fillStyle = '#FFFDF5';
-    ctx.font = 'bold 25px Fredoka, Nunito, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const topLabel =
-      tile.type === 'start'
-        ? 'PLAZA DEL SOL'
-        : tile.type === 'jail'
-          ? 'LA POSADA'
-          : tile.type === 'rest'
-            ? 'LA FERIA'
-            : 'SIESTA';
-    ctx.fillText(topLabel, size / 2, 35);
-    stripeHeight = 48;
+    ctx.font = `700 ${fontPx}px Fredoka, Nunito, system-ui, sans-serif`;
+    ctx.fillText('Disponible', x + w / 2, y + h / 2 + 2, w - 24);
+    return;
   }
 
-  // Crisp pixel-art tile illustration (zero system emojis)
-  const iconY = isCorner ? size * 0.45 : stripeHeight > 0 ? size * 0.47 : size * 0.37;
-  const iconDrawSize = Math.round(size * (isCorner ? 0.3 : 0.3));
-  const iconName = getTileIconName(tile.id, tile.type);
-  drawPixelIconOnCanvas(ctx, pxIcon(iconName, 16), size / 2, iconY, iconDrawSize);
+  // Owned badge
+  ctx.fillStyle = visual.ownerColor;
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.fill();
+  ctx.strokeStyle = '#3E210F';
+  ctx.lineWidth = 5;
+  ctx.stroke();
 
-  // Short name
-  const nameY = isCorner ? size * 0.71 : size * 0.7;
-  ctx.fillStyle = '#3C2212';
-  ctx.font = `800 ${Math.round(size * (isCorner ? 0.11 : 0.105))}px Fredoka, Nunito, system-ui, sans-serif`;
+  const textColor = getContrastTextColor(visual.ownerColor);
+  const symbol = visual.ownerSymbol ?? '●';
+  const shortOwner = trimOwnerLabel(visual.ownerName, w > 330 ? 13 : 11);
+
+  if (visual.mortgaged) {
+    // Mortgaged ribbon above owner name
+    const tagH = Math.round(h * 0.36);
+    ctx.fillStyle = '#A8321C';
+    roundRect(ctx, x + 8, y + 6, w - 16, tagH, 10);
+    ctx.fill();
+    ctx.fillStyle = '#FFFDF5';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(fontPx * 0.62)}px Nunito, system-ui, sans-serif`;
+    ctx.fillText('HIPOTECA', x + w / 2, y + 6 + tagH / 2 + 1, w - 26);
+
+    ctx.fillStyle = textColor;
+    ctx.font = `700 ${Math.round(fontPx * 0.78)}px Fredoka, Nunito, system-ui, sans-serif`;
+    ctx.fillText(`${symbol} ${shortOwner}`, x + w / 2, y + tagH + (h - tagH) / 2 + 2, w - 24);
+  } else {
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${fontPx}px Fredoka, Nunito, system-ui, sans-serif`;
+    ctx.fillText(`${symbol} ${shortOwner}`, x + w / 2, y + h / 2 + 2, w - 24);
+  }
+}
+
+function drawPricePill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  fill: string,
+  border: string,
+  textColor: string,
+  fontPx: number,
+): void {
+  const radius = Math.min(20, h * 0.28);
+  ctx.fillStyle = fill;
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  ctx.fillStyle = textColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tile.shortName, size / 2, nameY, size - 28);
+  ctx.font = `900 ${fontPx}px Nunito, system-ui, sans-serif`;
+  ctx.fillText(label, x + w / 2, y + h / 2 + 2, w - 20);
+}
 
-  // Price or subtitle badge
-  if (tile.price != null) {
-    const bw = size * 0.56;
-    const bh = size * 0.15;
-    const bx = (size - bw) / 2;
-    const by = size * 0.8;
-    ctx.fillStyle = '#4D2C16';
-    roundRect(ctx, bx, by, bw, bh, bh / 2);
-    ctx.fill();
-    ctx.fillStyle = '#FFE89E';
-    ctx.font = `900 ${Math.round(size * 0.095)}px Nunito, system-ui, sans-serif`;
-    ctx.fillText(`$${tile.price}`, size / 2, by + bh / 2 + 1);
-  } else if (tile.taxAmount != null) {
-    const bw = size * 0.56;
-    const bh = size * 0.15;
-    const bx = (size - bw) / 2;
-    const by = size * 0.8;
-    ctx.fillStyle = '#B8442C';
-    roundRect(ctx, bx, by, bw, bh, bh / 2);
-    ctx.fill();
-    ctx.fillStyle = '#FFFDF5';
-    ctx.font = `900 ${Math.round(size * 0.095)}px Nunito, system-ui, sans-serif`;
-    ctx.fillText(`-$${tile.taxAmount}`, size / 2, by + bh / 2 + 1);
-  } else if (tile.type === 'start') {
-    const bw = size * 0.62;
-    const bh = size * 0.13;
-    const bx = (size - bw) / 2;
-    const by = size * 0.81;
-    ctx.fillStyle = '#3F8B4F';
-    roundRect(ctx, bx, by, bw, bh, bh / 2);
-    ctx.fill();
-    ctx.fillStyle = '#FFFDF5';
-    ctx.font = `900 ${Math.round(size * 0.085)}px Nunito, system-ui, sans-serif`;
-    ctx.fillText('COBRA $200', size / 2, by + bh / 2 + 1);
-  } else if (tile.type === 'chance' || tile.type === 'community') {
-    ctx.fillStyle = '#6B3E22';
-    ctx.font = `800 ${Math.round(size * 0.08)}px Fredoka, system-ui, sans-serif`;
-    ctx.fillText('CARTA', size / 2, size * 0.86);
+function drawUpgradeStars(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  level: number,
+  fontPx: number,
+): void {
+  if (level <= 0) return;
+  const clamped = Math.min(5, Math.max(0, level));
+  const stars = '★'.repeat(clamped);
+  ctx.save();
+  ctx.font = `900 ${fontPx}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = '#3E210F';
+  ctx.lineWidth = 6;
+  ctx.strokeText(stars, cx, cy);
+  ctx.fillStyle = '#FFE875';
+  ctx.fillText(stars, cx, cy);
+  ctx.restore();
+}
+
+function renderVerticalTile(tile: Tile, visual: TileCardVisualState, maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 384;
+  const h = 736;
+  const [canvas, ctx] = makeCanvas(w, h);
+  const accent = getTileHeaderAccent(tile);
+
+  // Background
+  ctx.fillStyle = getTileBg(tile);
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle parchment grain dots
+  ctx.fillStyle = 'rgba(120, 74, 34, 0.06)';
+  for (let i = 0; i < 22; i++) {
+    const px = ((tile.id * 41 + i * 67) % (w - 36)) + 18;
+    const py = ((tile.id * 59 + i * 83) % (h - 36)) + 18;
+    ctx.fillRect(px, py, 5, 5);
   }
 
-  return finalizeTexture(canvas);
+  // Outer card frame
+  ctx.strokeStyle = '#5C351B';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, w - 10, h - 10);
+
+  // Top header stripe
+  const stripeY = 12;
+  const stripeH = 106;
+  ctx.fillStyle = accent.color;
+  ctx.fillRect(12, stripeY, w - 24, stripeH);
+
+  if (visual.colorblind && tile.group) {
+    const idx = Object.keys(GROUP_META).indexOf(tile.group);
+    drawColorblindStripes(ctx, 12, stripeY, w - 24, stripeH, idx);
+  }
+
+  ctx.fillStyle = 'rgba(255, 253, 245, 0.98)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 28px Fredoka, Nunito, system-ui, sans-serif';
+  ctx.fillText(
+    accent.label,
+    w / 2,
+    stripeY + (visual.level > 0 ? stripeH * 0.36 : stripeH * 0.52),
+    w - 40,
+  );
+  if (visual.level > 0) {
+    drawUpgradeStars(ctx, w / 2, stripeY + stripeH * 0.74, visual.level, 28);
+  }
+
+  // Divider under header
+  ctx.fillStyle = '#3E210F';
+  ctx.fillRect(12, stripeY + stripeH, w - 24, 5);
+
+  // Crisp pixel icon
+  const iconName = getTileIconName(tile.id, tile.type);
+  drawPixelIconOnCanvas(ctx, pxIcon(iconName, 16), w / 2, tile.price != null ? 188 : 246, 108);
+
+  // Full wrapped property name (never clipped)
+  drawWrappedText(
+    ctx,
+    tile.name,
+    w / 2,
+    tile.price != null ? 344 : 420,
+    w - 42,
+    46,
+    2,
+    44,
+    28,
+    '700',
+  );
+
+  // Price & Owner OR Action pills
+  if (tile.price != null) {
+    drawPricePill(ctx, 32, 456, w - 64, 92, `$${tile.price}`, '#3E210F', '#D4953A', '#FFE89E', 54);
+    drawOwnerPill(ctx, 26, 572, w - 52, 126, visual, 40);
+  } else if (tile.taxAmount != null) {
+    drawPricePill(ctx, 32, 540, w - 64, 108, `-$${tile.taxAmount}`, '#B8442C', '#5C2214', '#FFFDF5', 52);
+  } else if (tile.type === 'chance' || tile.type === 'community') {
+    drawPricePill(
+      ctx,
+      30,
+      542,
+      w - 60,
+      108,
+      'SACA CARTA',
+      '#FFF8E7',
+      accent.color,
+      '#3E210F',
+      38,
+    );
+  }
+
+  drawHighlightBorder(ctx, w, h, visual.highlighted);
+  return finalizeTexture(canvas, maxAnisotropy);
+}
+
+function renderHorizontalTile(
+  tile: Tile,
+  visual: TileCardVisualState,
+  side: 'left' | 'right',
+  maxAnisotropy: number,
+): THREE.CanvasTexture {
+  const w = 736;
+  const h = 384;
+  const [canvas, ctx] = makeCanvas(w, h);
+  const accent = getTileHeaderAccent(tile);
+
+  // Background
+  ctx.fillStyle = getTileBg(tile);
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle grain dots
+  ctx.fillStyle = 'rgba(120, 74, 34, 0.06)';
+  for (let i = 0; i < 20; i++) {
+    const px = ((tile.id * 53 + i * 71) % (w - 40)) + 20;
+    const py = ((tile.id * 37 + i * 47) % (h - 40)) + 20;
+    ctx.fillRect(px, py, 5, 5);
+  }
+
+  // Outer card frame
+  ctx.strokeStyle = '#5C351B';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, w - 10, h - 10);
+
+  // Inner-edge color bar (right edge for left column, left edge for right column)
+  const barW = 46;
+  const barX = side === 'left' ? w - 12 - barW : 12;
+  ctx.fillStyle = accent.color;
+  ctx.fillRect(barX, 12, barW, h - 24);
+  if (visual.colorblind && tile.group) {
+    const idx = Object.keys(GROUP_META).indexOf(tile.group);
+    drawColorblindStripes(ctx, barX, 12, barW, h - 24, idx);
+  }
+  ctx.fillStyle = '#3E210F';
+  ctx.fillRect(side === 'left' ? barX - 5 : barX + barW, 12, 5, h - 24);
+
+  // Content safe area (always upright left-to-right!)
+  const contentX = side === 'left' ? 28 : barX + barW + 24;
+  const contentW = w - barW - 68;
+
+  // Small group/type label + upgrade stars across very top
+  ctx.fillStyle = accent.color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 22px Fredoka, Nunito, system-ui, sans-serif';
+  ctx.fillText(accent.label, contentX + 108, 42, contentW - 220);
+
+  if (visual.level > 0) {
+    drawUpgradeStars(ctx, contentX + contentW - 76, 42, visual.level, 26);
+  }
+
+  // Pixel icon on left of upper row
+  const iconName = getTileIconName(tile.id, tile.type);
+  drawPixelIconOnCanvas(ctx, pxIcon(iconName, 16), contentX + 48, 122, 90);
+
+  // Full property name cleanly wrapped beside icon
+  drawWrappedText(
+    ctx,
+    tile.name,
+    contentX + 108 + (contentW - 116) / 2,
+    134,
+    contentW - 120,
+    46,
+    2,
+    44,
+    28,
+    '700',
+  );
+
+  // Lower row: side-by-side price & owner pills (high legibility!)
+  const pillY = 240;
+  const pillH = 108;
+  if (tile.price != null) {
+    const priceW = 224;
+    const gap = 18;
+    const ownerW = contentW - priceW - gap;
+    drawPricePill(
+      ctx,
+      contentX,
+      pillY,
+      priceW,
+      pillH,
+      `$${tile.price}`,
+      '#3E210F',
+      '#D4953A',
+      '#FFE89E',
+      50,
+    );
+    drawOwnerPill(ctx, contentX + priceW + gap, pillY, ownerW, pillH, visual, 38);
+  } else if (tile.taxAmount != null) {
+    drawPricePill(
+      ctx,
+      contentX + 40,
+      pillY,
+      contentW - 80,
+      pillH,
+      `-$${tile.taxAmount}`,
+      '#B8442C',
+      '#5C2214',
+      '#FFFDF5',
+      52,
+    );
+  } else if (tile.type === 'chance' || tile.type === 'community') {
+    drawPricePill(
+      ctx,
+      contentX + 40,
+      pillY,
+      contentW - 80,
+      pillH,
+      'SACA CARTA',
+      '#FFF8E7',
+      accent.color,
+      '#3E210F',
+      42,
+    );
+  }
+
+  drawHighlightBorder(ctx, w, h, visual.highlighted);
+  return finalizeTexture(canvas, maxAnisotropy);
+}
+
+function renderCornerTile(tile: Tile, visual: TileCardVisualState, maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 640;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const accent = getTileHeaderAccent(tile);
+
+  ctx.fillStyle = getTileBg(tile);
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = '#5C351B';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, size - 14, size - 14);
+
+  // Top banner
+  ctx.fillStyle = accent.color;
+  ctx.fillRect(16, 16, size - 32, 92);
+  ctx.fillStyle = '#FFFDF5';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 40px Fredoka, Nunito, system-ui, sans-serif';
+  ctx.fillText(accent.label, size / 2, 64, size - 56);
+
+  ctx.fillStyle = '#3E210F';
+  ctx.fillRect(16, 108, size - 32, 6);
+
+  // Pixel icon
+  const iconName = getTileIconName(tile.id, tile.type);
+  drawPixelIconOnCanvas(ctx, pxIcon(iconName, 16), size / 2, 248, 148);
+
+  // Name
+  drawWrappedText(ctx, tile.name, size / 2, 412, size - 72, 50, 2, 48, 32, '700');
+
+  // Bottom badge
+  const badgeMap: Record<string, { label: string; bg: string; fg: string }> = {
+    start: { label: 'COBRA $200', bg: '#2F7A3E', fg: '#FFFDF5' },
+    jail: { label: 'DE VISITA', bg: '#6E4526', fg: '#FFEEC7' },
+    rest: { label: 'DESCANSO', bg: '#2F7A3E', fg: '#FFFDF5' },
+    go_to_jail: { label: 'VE A POSADA', bg: '#B8442C', fg: '#FFFDF5' },
+  };
+  const b = badgeMap[tile.type] ?? { label: tile.zone.toUpperCase(), bg: '#4D2C16', fg: '#FFE89E' };
+  drawPricePill(ctx, 84, 504, size - 168, 92, b.label, b.bg, '#3E210F', b.fg, 40);
+
+  drawHighlightBorder(ctx, size, size, visual.highlighted);
+  return finalizeTexture(canvas, maxAnisotropy);
+}
+
+export function createTileTexture(
+  tile: Tile,
+  visual: TileCardVisualState,
+  maxAnisotropy = 8,
+): THREE.CanvasTexture {
+  if (visual.orientation === 'corner') {
+    return renderCornerTile(tile, visual, maxAnisotropy);
+  }
+  if (visual.orientation === 'horizontal-left') {
+    return renderHorizontalTile(tile, visual, 'left', maxAnisotropy);
+  }
+  if (visual.orientation === 'horizontal-right') {
+    return renderHorizontalTile(tile, visual, 'right', maxAnisotropy);
+  }
+  return renderVerticalTile(tile, visual, maxAnisotropy);
+}
+
+/**
+ * Compact, calm wooden tabletop plaque placed at the center of the board
+ * showing ONLY the current event or immediate turn action.
+ */
+export function createCenterEventTexture(
+  payload: CenterEventDisplay,
+  maxAnisotropy = 8,
+): THREE.CanvasTexture {
+  const w = 640;
+  const h = 328;
+  const [canvas, ctx] = makeCanvas(w, h);
+
+  // Soft warm parchment plaque
+  ctx.fillStyle = '#FBF1DB';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle inner frame
+  ctx.strokeStyle = payload.accentColor;
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, w - 14, h - 14);
+
+  ctx.strokeStyle = '#5C351B';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(20, 20, w - 40, h - 40);
+
+  // Small top status tag pill
+  const tagText = payload.tag.toUpperCase();
+  ctx.font = '800 24px Fredoka, Nunito, system-ui, sans-serif';
+  const tagW = Math.min(w - 96, Math.max(196, ctx.measureText(tagText).width + 54));
+  const tagH = 48;
+  const tagX = (w - tagW) / 2;
+  const tagY = 38;
+  ctx.fillStyle = payload.badgeColor;
+  roundRect(ctx, tagX, tagY, tagW, tagH, 24);
+  ctx.fill();
+  ctx.strokeStyle = '#3E210F';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.fillStyle = payload.badgeTextColor ?? '#FFFDF5';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tagText, w / 2, tagY + tagH / 2 + 1, tagW - 24);
+
+  // Main headline (1-2 clean wrapped lines)
+  ctx.fillStyle = '#301809';
+  drawWrappedText(ctx, payload.title, w / 2, 166, w - 92, 54, 2, 48, 30, '700');
+
+  // Single concise detail line
+  ctx.fillStyle = '#6B462B';
+  ctx.font = '800 28px Nunito, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(payload.detail, w / 2, 266, w - 84);
+
+  return finalizeTexture(canvas, maxAnisotropy);
 }
 
 export function createDiceFaceTexture(value: number): THREE.CanvasTexture {
@@ -266,7 +774,7 @@ export function createDiceFaceTexture(value: number): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  return finalizeTexture(canvas);
+  return finalizeTexture(canvas, 4);
 }
 
 export function createFlagTexture(
@@ -310,7 +818,7 @@ export function createFlagTexture(
   ctx.font = '900 38px system-ui, sans-serif';
   ctx.fillText(symbol, 154, 82);
 
-  return finalizeTexture(canvas);
+  return finalizeTexture(canvas, 4);
 }
 
 export function createMortgageSignTexture(): THREE.CanvasTexture {
@@ -333,5 +841,5 @@ export function createMortgageSignTexture(): THREE.CanvasTexture {
   ctx.textBaseline = 'middle';
   ctx.fillText('HIPOTECA', 128, 66);
 
-  return finalizeTexture(canvas);
+  return finalizeTexture(canvas, 4);
 }

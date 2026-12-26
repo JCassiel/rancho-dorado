@@ -262,31 +262,67 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
   const tile = TILES[tileId];
   const prop = state.properties[tileId];
   const owner = prop?.ownerId ? state.players.find((p) => p.id === prop.ownerId) : undefined;
+  const me = state.players.find((p) => p.id === myPlayerId);
+  const currentId = state.turnOrder[state.currentTurnIndex];
+  const isMyTurn = currentId === myPlayerId;
   const isMine = prop?.ownerId === myPlayerId;
+  const isPendingBuyHere = isMyTurn && state.phase === 'awaiting_buy' && state.pendingTileId === tileId;
   const groupMeta = tile.group ? GROUP_META[tile.group] : undefined;
   const stageName = prop ? UPGRADE_STAGE_NAMES[Math.min(5, Math.max(0, prop.level))] : '';
 
   let actions = '';
-  if (isMine && prop) {
+  let buildHint = '';
+
+  if (isPendingBuyHere && tile.price != null) {
+    const canBuy = (me?.money ?? 0) >= tile.price;
+    actions = `
+      <div class="ap-buttons" style="margin-top:8px;">
+        <button type="button" class="btn btn-primary" id="btn-inspector-buy" ${canBuy ? '' : 'disabled'}>
+          ${pxIcon('coin', 18)} <span>Comprar ($${tile.price})</span>
+        </button>
+        <button type="button" class="btn btn-gold" id="btn-inspector-decline">
+          ${pxIcon(state.config.auctionEnabled ? 'hammer' : 'arrowRight', 18)}
+          <span>${state.config.auctionEnabled ? 'Subastar' : 'Pasar'}</span>
+        </button>
+      </div>
+    `;
+  } else if (isMine && prop) {
+    const hasFullGroup = Boolean(tile.group && ownsFullGroup(state, myPlayerId, tile.group));
+    const hasMortgagedInGroup = Boolean(tile.group && groupHasMortgaged(state, tile.group));
+    const minGroupLevel = tile.group
+      ? Math.min(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level))
+      : 0;
+    const isEvenBuild = !tile.group || prop.level === minGroupLevel;
     const canBuild =
       tile.type === 'property' &&
-      tile.group &&
-      tile.upgradeCost &&
-      ownsFullGroup(state, myPlayerId, tile.group) &&
-      !groupHasMortgaged(state, tile.group) &&
+      Boolean(tile.group) &&
+      Boolean(tile.upgradeCost) &&
+      hasFullGroup &&
+      !hasMortgagedInGroup &&
       prop.level < 5 &&
-      prop.level === Math.min(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level));
+      isEvenBuild;
+
+    if (tile.type === 'property' && tile.upgradeCost && prop.level < 5 && !canBuild) {
+      if (!hasFullGroup) {
+        buildHint = 'Reúne todas las fincas del grupo para construir.';
+      } else if (hasMortgagedInGroup) {
+        buildHint = 'Deshipoteca el grupo antes de mejorar.';
+      } else if (!isEvenBuild) {
+        buildHint = 'Sube tus fincas del grupo de forma pareja.';
+      }
+    }
 
     const canSell =
       tile.type === 'property' &&
-      tile.group &&
+      Boolean(tile.group) &&
       prop.level > 0 &&
-      prop.level === Math.max(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level));
+      prop.level === Math.max(...GROUP_META[tile.group!].tiles.map((id) => state.properties[id].level));
 
     const canMortgage =
       !prop.mortgaged && (!tile.group || !groupHasImprovements(state, tile.group));
 
     actions = `
+      ${buildHint ? `<div class="ti-hint">${pxIcon('lamp', 15)} <span>${esc(buildHint)}</span></div>` : ''}
       <div class="ap-buttons" style="margin-top:8px;">
         ${
           tile.type === 'property' && tile.upgradeCost
@@ -314,6 +350,14 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
         }
       </div>
     `;
+  } else if (owner && !owner.bankrupt && prop && prop.level === 0 && tile.price != null) {
+    actions = `
+      <div class="ap-buttons" style="margin-top:8px;">
+        <button type="button" class="btn btn-gold" data-trade-owner="${owner.id}">
+          ${pxIcon('trade', 18)} <span>Proponer trueque</span>
+        </button>
+      </div>
+    `;
   }
 
   return `
@@ -332,12 +376,18 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       ${tile.description ? `<p class="ti-desc">${esc(tile.description)}</p>` : ''}
       ${
         tile.price
-          ? `<div class="kv-row"><span>Precio</span><strong class="tabular">$${tile.price}</strong></div>
+          ? `<div class="kv-row"><span>Precio</span><strong class="tabular ti-price-big">$${tile.price}</strong></div>
             <div class="kv-row">
               <span>Dueño</span>
-              <strong class="owner-inline">
-                ${owner ? `${pxPortrait(owner.avatar, 22)} <span>${esc(owner.name)}</span>` : 'Disponible'}
-              </strong>
+              ${
+                owner
+                  ? `<strong class="owner-inline">
+                      <span class="owner-swatch" style="background:${owner.color};"></span>
+                      ${pxPortrait(owner.avatar, 22)}
+                      <span>${esc(owner.name)}${isMine ? ' (tú)' : ''}</span>
+                    </strong>`
+                  : `<span class="owner-available-pill">Sin dueño · Disponible</span>`
+              }
             </div>
             ${owner && tile.type === 'property' ? `<div class="kv-row"><span>Etapa 3D</span><strong>${prop?.mortgaged ? 'Hipotecada' : `${stageName} (Niv. ${prop?.level ?? 0})`}</strong></div>` : ''}`
           : ''
@@ -355,6 +405,9 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
           : ''
       }
       ${actions}
+      <button type="button" class="btn btn-parchment btn-focus-tile" data-focus-tile="${tile.id}">
+        ${pxIcon('camera', 18)} <span>Enfocar en tablero</span>
+      </button>
     </div>
   `;
 }

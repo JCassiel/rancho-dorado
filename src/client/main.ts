@@ -1,7 +1,7 @@
 import './style.css';
 import { TILES } from '../shared/board';
 import { evaluateAchievements } from '../shared/achievements';
-import { MODE_DESCRIPTIONS, SEASON_META, WEATHER_META } from '../shared/content';
+import { MODE_DESCRIPTIONS, SEASON_META } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, GameMode, GameState, MoneyEvent } from '../shared/types';
 import { audio } from './audio';
@@ -89,6 +89,7 @@ let lastMyMoney: number | null = null;
 let auctionTickTimer: number | null = null;
 let world3d: RanchoWorld3D | null = null;
 let gameShellMounted = false;
+let isAutoFollowing = true;
 let fxLayerEl: HTMLElement | null = null;
 let hudLayerEl: HTMLElement | null = null;
 let modalLayerEl: HTMLElement | null = null;
@@ -233,7 +234,7 @@ function handleIncomingState(nextState: GameState): void {
 
   if (state.phase !== 'lobby') {
     if (!gameShellMounted) mountGameShell();
-    world3d?.syncState(state);
+    world3d?.syncState(state, myPlayerId, activeModal === 'tile' ? inspectedTileId : null);
 
     // Track money delta flash for my player
     if (myPlayerId) {
@@ -350,21 +351,50 @@ function mountGameShell(): void {
     shadows: profile.settings.shadows,
     reducedMotion: profile.settings.reducedMotion,
     colorblind: profile.settings.colorblind,
+    onAutoFollowChange: (following) => {
+      isAutoFollowing = following;
+      syncFollowButtonInPlace();
+    },
     onTileClick: (tileId) => {
       audio.unlock();
       audio.playClick();
       inspectedTileId = tileId;
       activeModal = 'tile';
+      world3d?.setSelectedTile(tileId);
       renderHudAndModal();
     },
   });
-  // Ensure mobile portrait always boots cleanly into full-board overview
-  const isPortrait = window.innerHeight > window.innerWidth;
-  if (isPortrait && profile.settings.cameraMode === 'follow') {
-    profile.settings.cameraMode = 'overview';
-    saveProfile(profile);
+  isAutoFollowing = true;
+  if (profile.settings.cameraMode === 'top') {
+    world3d.setCameraMode('top');
+  } else if (profile.settings.cameraMode === 'overview') {
+    // Still boot into follow mode if player never manually chose cenital? Wait: honor follow as default
+    world3d.enableAutoFollow();
+    profile.settings.cameraMode = 'follow';
+  } else {
+    world3d.enableAutoFollow();
   }
-  world3d.setCameraMode(profile.settings.cameraMode);
+}
+
+function getActiveTurnPlayerName(): string {
+  if (!state) return 'turno';
+  const currentId = state.turnOrder[state.currentTurnIndex];
+  const currentPlayer = state.players.find((p) => p.id === currentId);
+  return currentPlayer?.name ?? 'turno';
+}
+
+function syncFollowButtonInPlace(): void {
+  const btn = hudLayerEl?.querySelector<HTMLButtonElement>('#btn-cam-follow');
+  if (!btn) return;
+  const activeName = getActiveTurnPlayerName();
+  btn.classList.toggle('is-following', isAutoFollowing);
+  btn.classList.toggle('needs-refollow', !isAutoFollowing);
+  btn.setAttribute('aria-pressed', isAutoFollowing ? 'true' : 'false');
+  btn.title = isAutoFollowing ? 'Siguiendo al personaje activo' : `Reactivar seguimiento a ${activeName}`;
+  const label = btn.querySelector('span');
+  if (label) {
+    label.textContent = isAutoFollowing ? 'Siguiendo' : `Seguir a ${activeName}`;
+  }
 }
 
 function unmountGameShell(): void {
@@ -717,6 +747,7 @@ function renderModalHtml(): string {
 
 function closeModal(): void {
   activeModal = null;
+  world3d?.setSelectedTile(null);
   if (gameShellMounted) renderHudAndModal();
   else renderLobbyView();
 }
@@ -889,10 +920,36 @@ function bindModalEvents(container: HTMLElement): void {
   });
 
   // Property / Inspector events
+  container.querySelector('#btn-inspector-buy')?.addEventListener('click', () => {
+    sendAction({ type: 'BUY_PROPERTY' });
+    closeModal();
+  });
+  container.querySelector('#btn-inspector-decline')?.addEventListener('click', () => {
+    sendAction({ type: 'DECLINE_PROPERTY' });
+    closeModal();
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-trade-owner]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tradePartnerId = btn.dataset.tradeOwner;
+      activeModal = 'trade';
+      world3d?.setSelectedTile(null);
+      renderHudAndModal();
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-focus-tile]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tid = Number(btn.dataset.focusTile);
+      if (!Number.isNaN(tid)) {
+        world3d?.focusTile(tid);
+      }
+      closeModal();
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-inspect]').forEach((btn) => {
     btn.addEventListener('click', () => {
       inspectedTileId = Number(btn.dataset.inspect);
       activeModal = 'tile';
+      world3d?.setSelectedTile(inspectedTileId);
       renderHudAndModal();
     });
   });
@@ -1022,9 +1079,10 @@ function renderHudAndModal(): void {
   const me = state.players.find((p) => p.id === myPlayerId);
   const isMyTurn = currentId === myPlayerId;
   const sMeta = SEASON_META[state.season];
-  const wMeta = WEATHER_META[state.weather];
-  const camMode = profile.settings.cameraMode;
-  const camIcon: PixelIconName = camMode === 'overview' ? 'cameraOverview' : camMode === 'top' ? 'cameraTop' : 'camera';
+  const activeName = currentPlayer?.name ?? 'turno';
+  if (world3d) {
+    isAutoFollowing = world3d.isAutoFollowing();
+  }
 
   hudLayerEl.innerHTML = `
     <header class="hud-top-wrap">
@@ -1058,18 +1116,9 @@ function renderHudAndModal(): void {
       </div>
 
       ${
-        state.activeEvent || state.config.mode === 'coop'
+        state.config.mode === 'coop'
           ? `<div class="hud-sub-ribbons">
-              ${
-                state.activeEvent
-                  ? `<div class="hud-event-chip">${pxIcon(getSeasonIconName(state.season), 15)} <strong>${esc(state.activeEvent.title)}</strong></div>`
-                  : ''
-              }
-              ${
-                state.config.mode === 'coop'
-                  ? `<div class="hud-event-chip">${pxIcon('townhall', 15)} <span>Fondo: <strong class="tabular">$${state.coopFund}/$${state.coopTarget}</strong></span></div>`
-                  : ''
-              }
+              <div class="hud-event-chip">${pxIcon('townhall', 15)} <span>Fondo: <strong class="tabular">$${state.coopFund}/$${state.coopTarget}</strong></span></div>
             </div>`
           : ''
       }
@@ -1099,16 +1148,32 @@ function renderHudAndModal(): void {
     </aside>
 
     <footer class="hud-dock-wrap">
-      <div class="dock-meta-row">
-        <span class="dock-season-badge" title="${esc(sMeta.label)} · ${esc(wMeta.label)}">
-          ${pxIcon(getSeasonIconName(state.season), 15)}
-          ${pxIcon(getWeatherIconName(state.weather), 15)}
-          <span class="tabular">R${state.roundNumber}</span>
-        </span>
-        <button type="button" class="dock-cam-btn" id="btn-cam-mode" title="Cambiar vista de cámara">
-          ${pxIcon(camIcon, 16)}
-          <span>${camMode === 'overview' ? 'Tablero' : camMode === 'follow' ? 'Seguir' : 'Cenital'}</span>
+      <div class="dock-cam-bar" role="toolbar" aria-label="Controles de cámara">
+        <button
+          type="button"
+          class="cam-follow-btn ${isAutoFollowing ? 'is-following' : 'needs-refollow'}"
+          id="btn-cam-follow"
+          aria-pressed="${isAutoFollowing ? 'true' : 'false'}"
+          title="${isAutoFollowing ? 'Siguiendo al personaje activo' : `Reactivar seguimiento a ${esc(activeName)}`}"
+        >
+          ${pxIcon('camera', 16)}
+          <span>${isAutoFollowing ? 'Siguiendo' : `Seguir a ${esc(activeName)}`}</span>
         </button>
+
+        <div class="cam-ctrl-group">
+          <button type="button" class="cam-ctrl-btn" id="btn-cam-zoom-out" aria-label="Alejar cámara" title="Alejar">
+            <span aria-hidden="true">−</span>
+          </button>
+          <button type="button" class="cam-ctrl-btn" id="btn-cam-zoom-in" aria-label="Acercar cámara" title="Acercar">
+            <span aria-hidden="true">+</span>
+          </button>
+          <button type="button" class="cam-ctrl-btn" id="btn-cam-rotate" aria-label="Rotar tablero" title="Rotar 90°">
+            <span aria-hidden="true">⟳</span>
+          </button>
+          <button type="button" class="cam-ctrl-btn cam-ctrl-reset" id="btn-cam-reset" aria-label="Centrar y ver tablero completo" title="Centrar tablero">
+            <span>Centrar</span>
+          </button>
+        </div>
       </div>
 
       <div class="dock-action-slot">
@@ -1168,20 +1233,32 @@ function renderHudAndModal(): void {
     renderHudAndModal();
   });
 
-  // Camera toggle
-  hudLayerEl.querySelector('#btn-cam-mode')?.addEventListener('click', () => {
+  // Accessible camera toolbar actions
+  hudLayerEl.querySelector('#btn-cam-follow')?.addEventListener('click', () => {
     audio.playClick();
-    const order: PlayerProfile['settings']['cameraMode'][] = ['overview', 'follow', 'top'];
-    const next = order[(order.indexOf(profile.settings.cameraMode) + 1) % order.length];
-    profile.settings.cameraMode = next;
+    profile.settings.cameraMode = 'follow';
     saveProfile(profile);
-    world3d?.setCameraMode(next);
-    showToast(
-      next === 'overview' ? 'Vista: Tablero completo' : next === 'follow' ? 'Vista: Seguir turno' : 'Vista: Cenital',
-      'info',
-      next === 'overview' ? 'cameraOverview' : next === 'top' ? 'cameraTop' : 'camera',
-    );
-    renderHudAndModal();
+    world3d?.enableAutoFollow();
+    isAutoFollowing = true;
+    syncFollowButtonInPlace();
+  });
+  hudLayerEl.querySelector('#btn-cam-zoom-in')?.addEventListener('click', () => {
+    audio.playClick();
+    world3d?.zoomIn();
+  });
+  hudLayerEl.querySelector('#btn-cam-zoom-out')?.addEventListener('click', () => {
+    audio.playClick();
+    world3d?.zoomOut();
+  });
+  hudLayerEl.querySelector('#btn-cam-rotate')?.addEventListener('click', () => {
+    audio.playClick();
+    world3d?.rotateCamera();
+  });
+  hudLayerEl.querySelector('#btn-cam-reset')?.addEventListener('click', () => {
+    audio.playClick();
+    profile.settings.cameraMode = 'overview';
+    saveProfile(profile);
+    world3d?.resetCamera();
   });
 
   // Desktop rail focus
@@ -1194,7 +1271,10 @@ function renderHudAndModal(): void {
   });
 
   // Dock actions
-  hudLayerEl.querySelector('#btn-roll')?.addEventListener('click', () => sendAction({ type: 'ROLL_DICE' }));
+  hudLayerEl.querySelector('#btn-roll')?.addEventListener('click', () => {
+    world3d?.resumeAutoFollowForRoll();
+    sendAction({ type: 'ROLL_DICE' });
+  });
   hudLayerEl.querySelector('#btn-buy')?.addEventListener('click', () => sendAction({ type: 'BUY_PROPERTY' }));
   hudLayerEl.querySelector('#btn-decline')?.addEventListener('click', () => sendAction({ type: 'DECLINE_PROPERTY' }));
   hudLayerEl.querySelector('#btn-end-turn')?.addEventListener('click', () => sendAction({ type: 'END_TURN' }));

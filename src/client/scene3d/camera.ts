@@ -2,70 +2,162 @@ import * as THREE from 'three';
 
 export type CameraMode = 'follow' | 'overview' | 'top';
 
+export interface OrbitCameraOptions {
+  onAutoFollowChange?: (following: boolean) => void;
+}
+
+export interface FollowFrameResult {
+  targetX: number;
+  targetZ: number;
+  radius: number;
+}
+
+export const CAMERA_BOUNDS = {
+  panLimit: 15.5,
+  followTargetLimit: 14.5,
+  minRadius: 10.5,
+  maxRadius: 68,
+  minPolar: 0.16,
+  maxPolar: 1.02,
+} as const;
+
+/**
+ * Pure framing helper: smoothly frames active player (+ optional destination tile)
+ * within board bounds without ever pushing the camera off-board.
+ */
+export function computeFollowFrame(
+  playerPos: { x: number; z: number },
+  destinationPos: { x: number; z: number } | null | undefined,
+  preferredRadius: number,
+): FollowFrameResult {
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+  if (destinationPos) {
+    const dist = Math.hypot(destinationPos.x - playerPos.x, destinationPos.z - playerPos.z);
+    const tx = playerPos.x * 0.62 + destinationPos.x * 0.38;
+    const tz = playerPos.z * 0.62 + destinationPos.z * 0.38;
+    const radius = clamp(preferredRadius + Math.min(dist * 0.72, 11), CAMERA_BOUNDS.minRadius, 34);
+    return {
+      targetX: clamp(tx, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
+      targetZ: clamp(tz, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
+      radius,
+    };
+  }
+
+  // Idle follow: gently bias slightly inward so neighboring cards & inner context stay visible
+  const tx = playerPos.x * 0.82;
+  const tz = playerPos.z * 0.82;
+  return {
+    targetX: clamp(tx, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
+    targetZ: clamp(tz, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
+    radius: clamp(preferredRadius, CAMERA_BOUNDS.minRadius, CAMERA_BOUNDS.maxRadius),
+  };
+}
+
 export class OrbitCameraController {
   public readonly camera: THREE.PerspectiveCamera;
   private domElement: HTMLElement;
+  private onAutoFollowChange?: (following: boolean) => void;
 
-  private mode: CameraMode = 'overview';
-  private followTarget = new THREE.Vector3(0, 0, 0);
+  private mode: CameraMode = 'follow';
+  private autoFollow = true;
+  private followTarget = new THREE.Vector3(13.28, 0, 13.28);
+  private preferredFollowRadius = 21.0;
 
   // Spherical coordinates around target
-  private azimuth = 0.06;
-  private targetAzimuth = 0.06;
-  private polar = 0.62;
-  private targetPolar = 0.62;
-  private radius = 42;
-  private targetRadius = 42;
+  private azimuth = 0;
+  private targetAzimuth = 0;
+  private polar = 0.36;
+  private targetPolar = 0.36;
+  private radius = 21.0;
+  private targetRadius = 21.0;
 
-  private currentTarget = new THREE.Vector3(0, 0, 0);
-  private desiredTarget = new THREE.Vector3(0, 0, 0);
+  private currentTarget = new THREE.Vector3(10.8, 0, 10.8);
+  private desiredTarget = new THREE.Vector3(10.8, 0, 10.8);
 
   // Pointer / touch tracking
   private pointers = new Map<number, { x: number; y: number }>();
   private lastPinchDist = 0;
+  private lastPinchAngle = 0;
+  private lastMid = { x: 0, y: 0 };
+  private twistActive = false;
   private isDragging = false;
+  private isRotatingDrag = false;
   private dragMoved = false;
-
-  private readonly minPolar = 0.16;
-  private readonly maxPolar = 1.28;
-  private readonly minRadius = 12;
-  private readonly maxRadius = 96;
+  private totalDragDist = 0;
+  private isUserInteracting = false;
 
   private onWheelBound: (e: WheelEvent) => void;
   private onPointerDownBound: (e: PointerEvent) => void;
   private onPointerMoveBound: (e: PointerEvent) => void;
   private onPointerUpBound: (e: PointerEvent) => void;
+  private onContextMenuBound: (e: MouseEvent) => void;
 
-  constructor(camera: THREE.PerspectiveCamera, domElement: HTMLElement) {
+  constructor(camera: THREE.PerspectiveCamera, domElement: HTMLElement, opts: OrbitCameraOptions = {}) {
     this.camera = camera;
     this.domElement = domElement;
+    this.onAutoFollowChange = opts.onAutoFollowChange;
 
     this.onWheelBound = this.onWheel.bind(this);
     this.onPointerDownBound = this.onPointerDown.bind(this);
     this.onPointerMoveBound = this.onPointerMove.bind(this);
     this.onPointerUpBound = this.onPointerUp.bind(this);
+    this.onContextMenuBound = (e: MouseEvent) => e.preventDefault();
 
     domElement.addEventListener('wheel', this.onWheelBound, { passive: false });
     domElement.addEventListener('pointerdown', this.onPointerDownBound);
+    domElement.addEventListener('contextmenu', this.onContextMenuBound);
     window.addEventListener('pointermove', this.onPointerMoveBound);
     window.addEventListener('pointerup', this.onPointerUpBound);
     window.addEventListener('pointercancel', this.onPointerUpBound);
 
-    this.computeFramingForMode('overview', true);
+    this.syncDefaultFollowProfile();
+    this.enableFollow(true);
+  }
+
+  private isPortrait(): boolean {
+    return (this.camera.aspect || 1) < 0.85;
+  }
+
+  private syncDefaultFollowProfile(): void {
+    const portrait = this.isPortrait();
+    const nextFov = portrait ? 44 : 42;
+    if (Math.abs(this.camera.fov - nextFov) > 0.1) {
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.preferredFollowRadius = portrait ? 23.5 : 22.0;
+  }
+
+  private setAutoFollowState(next: boolean): void {
+    if (this.autoFollow === next) return;
+    this.autoFollow = next;
+    this.onAutoFollowChange?.(next);
+  }
+
+  public isAutoFollowing(): boolean {
+    return this.autoFollow;
+  }
+
+  public getMode(): CameraMode {
+    return this.mode;
+  }
+
+  public disableAutoFollow(): void {
+    this.setAutoFollowState(false);
+    if (this.mode === 'follow') {
+      this.mode = 'overview';
+    }
   }
 
   /**
-   * Dynamically computes ideal distance, FOV, angle, and vertical safe-zone offset
-   * so the complete 40-tile board is visible without cropping on both portrait mobile
-   * and landscape desktop viewports.
+   * Computes comfortable framing for overview, top, or follow mode.
    */
   public computeFramingForMode(mode: CameraMode, immediate = false): void {
     this.mode = mode;
     const aspect = Math.max(this.camera.aspect || 1, 0.32);
-    const isPortrait = aspect < 0.85;
-
-    // Slightly wider vertical FOV on portrait phones keeps perspective natural and crisp
-    const nextFov = isPortrait ? 52 : 42;
+    const portrait = aspect < 0.85;
+    const nextFov = portrait ? 44 : 42;
     if (Math.abs(this.camera.fov - nextFov) > 0.1) {
       this.camera.fov = nextFov;
       this.camera.updateProjectionMatrix();
@@ -74,41 +166,45 @@ export class OrbitCameraController {
     const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
     const tanHalfV = Math.tan(vFovRad / 2);
     const tanHalfH = tanHalfV * aspect;
-    const halfBoard = 11.7; // Includes board outer border & corner arches
+    const halfBoard = 15.8; // Full rectangular property card board including walnut frame
 
     if (mode === 'overview') {
-      const az = isPortrait ? 0.04 : 0.36;
-      const pol = isPortrait ? 0.56 : 0.78;
-      const spanFactor = Math.abs(Math.cos(az)) + Math.abs(Math.sin(az));
-      const projHalfW = halfBoard * spanFactor;
-      const projHalfV = halfBoard * spanFactor * Math.cos(pol) + 1.8;
-
-      // Account for front edge being closer to the camera than the board center
+      this.setAutoFollowState(false);
+      const az = 0;
+      const pol = portrait ? 0.34 : 0.42;
+      const projHalfW = halfBoard;
+      const projHalfV = halfBoard * Math.cos(pol) + 1.2;
       const frontDepthOffset = halfBoard * Math.sin(pol);
       const distH = projHalfW / (tanHalfH * 0.94) + frontDepthOffset;
-      const distV = projHalfV / (tanHalfV * (isPortrait ? 0.64 : 0.72)) + frontDepthOffset;
+      const distV = projHalfV / (tanHalfV * (portrait ? 0.66 : 0.72)) + frontDepthOffset;
 
       this.targetAzimuth = az;
       this.targetPolar = pol;
-      this.targetRadius = THREE.MathUtils.clamp(Math.max(distH, distV), this.minRadius, this.maxRadius);
-      // Shift look target slightly south so the board centers cleanly above the bottom dock
-      this.desiredTarget.set(0, 0, isPortrait ? 2.1 : 1.0);
+      this.targetRadius = THREE.MathUtils.clamp(
+        Math.max(distH, distV),
+        CAMERA_BOUNDS.minRadius,
+        CAMERA_BOUNDS.maxRadius,
+      );
+      this.desiredTarget.set(0, 0, portrait ? 1.8 : 0.8);
     } else if (mode === 'top') {
+      this.setAutoFollowState(false);
       const az = 0;
-      const pol = 0.16;
+      const pol = CAMERA_BOUNDS.minPolar;
       const frontDepthOffset = halfBoard * Math.sin(pol);
       const distH = halfBoard / (tanHalfH * 0.94) + frontDepthOffset;
-      const distV = halfBoard / (tanHalfV * (isPortrait ? 0.66 : 0.76)) + frontDepthOffset;
+      const distV = halfBoard / (tanHalfV * (portrait ? 0.66 : 0.76)) + frontDepthOffset;
 
       this.targetAzimuth = az;
       this.targetPolar = pol;
-      this.targetRadius = THREE.MathUtils.clamp(Math.max(distH, distV), this.minRadius, this.maxRadius);
-      this.desiredTarget.set(0, 0, isPortrait ? 1.8 : 0.6);
+      this.targetRadius = THREE.MathUtils.clamp(
+        Math.max(distH, distV),
+        CAMERA_BOUNDS.minRadius,
+        CAMERA_BOUNDS.maxRadius,
+      );
+      this.desiredTarget.set(0, 0, portrait ? 1.6 : 0.6);
     } else {
-      // Follow mode: closer, but still comfortable on mobile
-      this.desiredTarget.copy(this.followTarget);
-      this.targetPolar = isPortrait ? 0.76 : 0.82;
-      this.targetRadius = isPortrait ? 26 : 19;
+      this.enableFollow(immediate);
+      return;
     }
 
     if (immediate) {
@@ -116,55 +212,177 @@ export class OrbitCameraController {
     }
   }
 
+  public enableFollow(immediate = false): void {
+    this.mode = 'follow';
+    this.setAutoFollowState(true);
+    this.syncDefaultFollowProfile();
+    this.targetAzimuth = 0;
+    this.targetPolar = this.isPortrait() ? 0.36 : 0.44;
+    const frame = computeFollowFrame(this.followTarget, null, this.preferredFollowRadius);
+    this.desiredTarget.set(frame.targetX, 0, frame.targetZ);
+    this.targetRadius = frame.radius;
+    if (immediate) {
+      this.applyImmediate();
+    }
+  }
+
+  public setFollowFraming(
+    playerPos: THREE.Vector3,
+    destinationPos?: THREE.Vector3 | null,
+    immediate = false,
+  ): void {
+    this.followTarget.copy(playerPos);
+    // NEVER fight the player when auto-follow is paused or they are touching/dragging
+    if (!this.autoFollow || this.isUserInteracting) return;
+
+    const frame = computeFollowFrame(playerPos, destinationPos, this.preferredFollowRadius);
+    const portraitSouthOffset = this.isPortrait() ? 0.0 : 0.4;
+    this.desiredTarget.set(
+      frame.targetX,
+      0,
+      THREE.MathUtils.clamp(frame.targetZ + portraitSouthOffset, -CAMERA_BOUNDS.panLimit, CAMERA_BOUNDS.panLimit),
+    );
+    this.targetRadius = frame.radius;
+    if (immediate) {
+      this.applyImmediate();
+    }
+  }
+
+  public zoomIn(): void {
+    this.targetRadius = THREE.MathUtils.clamp(
+      this.targetRadius * 0.78,
+      CAMERA_BOUNDS.minRadius,
+      CAMERA_BOUNDS.maxRadius,
+    );
+    if (this.autoFollow) {
+      this.preferredFollowRadius = THREE.MathUtils.clamp(
+        this.targetRadius,
+        CAMERA_BOUNDS.minRadius,
+        34,
+      );
+    }
+  }
+
+  public zoomOut(): void {
+    this.targetRadius = THREE.MathUtils.clamp(
+      this.targetRadius * 1.26,
+      CAMERA_BOUNDS.minRadius,
+      CAMERA_BOUNDS.maxRadius,
+    );
+    if (this.autoFollow) {
+      this.preferredFollowRadius = THREE.MathUtils.clamp(
+        this.targetRadius,
+        CAMERA_BOUNDS.minRadius,
+        34,
+      );
+    }
+  }
+
+  public rotateStep(deltaRad = Math.PI / 2): void {
+    this.targetAzimuth += deltaRad;
+  }
+
+  public resetCenter(): void {
+    this.computeFramingForMode('overview', false);
+  }
+
   public onViewportResize(): void {
+    this.syncDefaultFollowProfile();
     if (this.mode === 'overview' || this.mode === 'top') {
       this.computeFramingForMode(this.mode, false);
     }
   }
 
   public setMode(mode: CameraMode): void {
-    this.computeFramingForMode(mode, false);
-  }
-
-  public setFollowTarget(pos: THREE.Vector3): void {
-    this.followTarget.copy(pos);
-    if (this.mode === 'follow') {
-      this.desiredTarget.copy(pos);
+    if (mode === 'follow') {
+      this.enableFollow(false);
+    } else {
+      this.computeFramingForMode(mode, false);
     }
   }
 
-  public focusOn(target: THREE.Vector3, radius = 18): void {
-    const isPortrait = (this.camera.aspect || 1) < 0.85;
-    this.desiredTarget.copy(target);
-    this.targetRadius = THREE.MathUtils.clamp(isPortrait ? Math.max(radius, 24) : radius, this.minRadius, this.maxRadius);
-    if (this.mode === 'top') {
-      this.targetPolar = 0.52;
-    }
+  public focusOn(target: THREE.Vector3, radius = 19): void {
+    this.disableAutoFollow();
+    const portrait = this.isPortrait();
+    this.desiredTarget.set(
+      THREE.MathUtils.clamp(target.x, -CAMERA_BOUNDS.panLimit, CAMERA_BOUNDS.panLimit),
+      0,
+      THREE.MathUtils.clamp(target.z, -CAMERA_BOUNDS.panLimit, CAMERA_BOUNDS.panLimit),
+    );
+    this.targetRadius = THREE.MathUtils.clamp(
+      portrait ? Math.max(radius, 20) : radius,
+      CAMERA_BOUNDS.minRadius,
+      CAMERA_BOUNDS.maxRadius,
+    );
   }
 
   public wasDragging(): boolean {
     return this.dragMoved;
   }
 
+  private panByScreenDelta(dx: number, dy: number): void {
+    const vpHeight = Math.max(this.domElement.clientHeight || window.innerHeight || 600, 200);
+    const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
+    // Scale screen pixels to world tabletop units matching current zoom distance
+    const worldPerPixel = (2 * this.targetRadius * Math.tan(vFovRad / 2)) / vpHeight;
+
+    // Ground-projected camera right & forward axes
+    const rightX = Math.cos(this.azimuth);
+    const rightZ = -Math.sin(this.azimuth);
+    const forwardX = -Math.sin(this.azimuth);
+    const forwardZ = -Math.cos(this.azimuth);
+
+    const panScale = worldPerPixel * 1.15;
+    const shiftRight = -dx * panScale;
+    const shiftForward = dy * panScale;
+
+    this.desiredTarget.x = THREE.MathUtils.clamp(
+      this.desiredTarget.x + rightX * shiftRight + forwardX * shiftForward,
+      -CAMERA_BOUNDS.panLimit,
+      CAMERA_BOUNDS.panLimit,
+    );
+    this.desiredTarget.z = THREE.MathUtils.clamp(
+      this.desiredTarget.z + rightZ * shiftRight + forwardZ * shiftForward,
+      -CAMERA_BOUNDS.panLimit,
+      CAMERA_BOUNDS.panLimit,
+    );
+  }
+
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     this.targetRadius = THREE.MathUtils.clamp(
-      this.targetRadius + e.deltaY * 0.03,
-      this.minRadius,
-      this.maxRadius,
+      this.targetRadius + e.deltaY * 0.032,
+      CAMERA_BOUNDS.minRadius,
+      CAMERA_BOUNDS.maxRadius,
     );
+    if (this.autoFollow) {
+      this.preferredFollowRadius = THREE.MathUtils.clamp(
+        this.targetRadius,
+        CAMERA_BOUNDS.minRadius,
+        34,
+      );
+    }
   }
 
   private onPointerDown(e: PointerEvent): void {
     // Only capture gestures directly on the 3D canvas, never over HUD buttons
     if (e.target !== this.domElement) return;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.isUserInteracting = true;
+
     if (this.pointers.size === 1) {
       this.isDragging = true;
+      this.isRotatingDrag = e.button === 2 || e.shiftKey;
       this.dragMoved = false;
+      this.totalDragDist = 0;
     } else if (this.pointers.size === 2) {
       this.isDragging = false;
+      this.isRotatingDrag = false;
+      this.dragMoved = true;
       this.lastPinchDist = this.getPinchDist();
+      this.lastPinchAngle = this.getPinchAngle();
+      this.lastMid = this.getPinchMidpoint();
+      this.twistActive = false;
     }
   }
 
@@ -176,27 +394,64 @@ export class OrbitCameraController {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (this.pointers.size === 1 && this.isDragging) {
-      if (Math.abs(dx) + Math.abs(dy) > 4) {
+      this.totalDragDist += Math.hypot(dx, dy);
+      if (this.totalDragDist > 6) {
         this.dragMoved = true;
+        this.disableAutoFollow();
       }
-      this.targetAzimuth -= dx * 0.006;
-      this.targetPolar = THREE.MathUtils.clamp(
-        this.targetPolar - dy * 0.005,
-        this.minPolar,
-        this.maxPolar,
-      );
+      if (!this.dragMoved) return;
+
+      if (this.isRotatingDrag) {
+        // Desktop right-click or Shift+drag rotates smoothly
+        this.targetAzimuth -= dx * 0.007;
+        this.targetPolar = THREE.MathUtils.clamp(
+          this.targetPolar - dy * 0.005,
+          CAMERA_BOUNDS.minPolar,
+          CAMERA_BOUNDS.maxPolar,
+        );
+      } else {
+        // Intuitive 1-finger / left-drag PAN across the board
+        this.panByScreenDelta(dx, dy);
+      }
     } else if (this.pointers.size === 2) {
       this.dragMoved = true;
+      this.disableAutoFollow();
+
       const dist = this.getPinchDist();
-      if (this.lastPinchDist > 0) {
-        const delta = this.lastPinchDist - dist;
+      const angle = this.getPinchAngle();
+      const mid = this.getPinchMidpoint();
+
+      // Pinch to zoom
+      if (this.lastPinchDist > 0 && dist > 0) {
+        const distRatio = this.lastPinchDist / dist;
         this.targetRadius = THREE.MathUtils.clamp(
-          this.targetRadius + delta * 0.08,
-          this.minRadius,
-          this.maxRadius,
+          this.targetRadius * distRatio,
+          CAMERA_BOUNDS.minRadius,
+          CAMERA_BOUNDS.maxRadius,
         );
       }
+
+      // 2-finger midpoint pan
+      const mdx = mid.x - this.lastMid.x;
+      const mdy = mid.y - this.lastMid.y;
+      if (Math.abs(mdx) + Math.abs(mdy) > 0.2) {
+        this.panByScreenDelta(mdx, mdy);
+      }
+
+      // 2-finger twist to rotate (with deadzone so pure pinches stay aligned)
+      let dAngle = angle - this.lastPinchAngle;
+      while (dAngle > Math.PI) dAngle -= Math.PI * 2;
+      while (dAngle < -Math.PI) dAngle += Math.PI * 2;
+      if (!this.twistActive && Math.abs(dAngle) > 0.06) {
+        this.twistActive = true;
+      }
+      if (this.twistActive) {
+        this.targetAzimuth -= dAngle;
+        this.lastPinchAngle = angle;
+      }
+
       this.lastPinchDist = dist;
+      this.lastMid = mid;
     }
   }
 
@@ -204,9 +459,16 @@ export class OrbitCameraController {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) {
       this.lastPinchDist = 0;
+      this.twistActive = false;
+    }
+    if (this.pointers.size === 1) {
+      this.isDragging = true;
+      this.isRotatingDrag = false;
     }
     if (this.pointers.size === 0) {
       this.isDragging = false;
+      this.isRotatingDrag = false;
+      this.isUserInteracting = false;
     }
   }
 
@@ -214,6 +476,21 @@ export class OrbitCameraController {
     const vals = Array.from(this.pointers.values());
     if (vals.length < 2) return 0;
     return Math.hypot(vals[0].x - vals[1].x, vals[0].y - vals[1].y);
+  }
+
+  private getPinchAngle(): number {
+    const vals = Array.from(this.pointers.values());
+    if (vals.length < 2) return 0;
+    return Math.atan2(vals[1].y - vals[0].y, vals[1].x - vals[0].x);
+  }
+
+  private getPinchMidpoint(): { x: number; y: number } {
+    const vals = Array.from(this.pointers.values());
+    if (vals.length < 2) return { x: 0, y: 0 };
+    return {
+      x: (vals[0].x + vals[1].x) * 0.5,
+      y: (vals[0].y + vals[1].y) * 0.5,
+    };
   }
 
   private applyImmediate(): void {
@@ -225,7 +502,7 @@ export class OrbitCameraController {
   }
 
   public update(dt: number): void {
-    const k = 1 - Math.exp(-dt * 6.5);
+    const k = 1 - Math.exp(-dt * 7.5);
     this.azimuth += (this.targetAzimuth - this.azimuth) * k;
     this.polar += (this.targetPolar - this.polar) * k;
     this.radius += (this.targetRadius - this.radius) * k;
@@ -245,6 +522,7 @@ export class OrbitCameraController {
   public dispose(): void {
     this.domElement.removeEventListener('wheel', this.onWheelBound);
     this.domElement.removeEventListener('pointerdown', this.onPointerDownBound);
+    this.domElement.removeEventListener('contextmenu', this.onContextMenuBound);
     window.removeEventListener('pointermove', this.onPointerMoveBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
     window.removeEventListener('pointercancel', this.onPointerUpBound);
