@@ -1,6 +1,6 @@
 {
   "name": "rancho-dorado",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "private": true,
   "type": "module",
   "packageManager": "npm@12.2.2",
@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:e2e": "node tests/e2e-multiplayer.mjs",
     "test:invite": "node tests/e2e-invite.mjs",
+    "test:replace": "node tests/e2e-replace.mjs",
     "deploy": "wrangler deploy",
     "test:barrio": "node tests/e2e-barrio.mjs",
     "test:mobile": "node tests/e2e-mobile.mjs"

@@ -2811,3 +2811,22 @@ details.portfolio{display:block;padding:4px 12px}
   .long-name .htb-meta {flex-direction:row;align-items:center;gap:10px}
   .long-name .htb-name {font-size:14px}
 }
+
+.save-choice {
+  width: min(92vw, 420px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 4px solid var(--wood-dark);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-heavy);
+  animation: sheet-rise .2s ease-out;
+}
+.save-choice::backdrop {background: rgba(40, 24, 13, .66)}
+.save-choice .modal-title {margin: 6px 0}
+.save-choice form {display: grid; gap: 14px; padding: 18px}
+.save-choice p {margin: 0; line-height: 1.45; overflow-wrap: anywhere}
+.save-choice .btn {min-height: 48px}

@@ -519,8 +519,46 @@ function syncAuctionTimer(): void {
   }
 }
 
+function continueLocalGame(): void {
+  const save = readLocalSave();
+  if (save) return startLocalGame(save);
+  renderLobbyView();
+  showToast('La partida guardada ya no está disponible.', 'info', 'warning');
+}
+
+function requestNewGame(): void {
+  const save = readLocalSave();
+  if (!save) return startLocalGame();
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'save-choice';
+  dialog.setAttribute('aria-labelledby', 'save-title');
+  dialog.setAttribute('aria-describedby', 'save-description');
+  dialog.innerHTML = `
+    <div class="modal-header">
+      <h2 class="modal-title" id="save-title">${pxIcon('barn', 24)} ¿Empezar de nuevo?</h2>
+    </div>
+    <form method="dialog">
+      <p id="save-description">Tienes una partida de <strong>${esc(save.state.players[0].name)}</strong>
+        en la ronda ${save.state.roundNumber}. Si empiezas una nueva con
+        <strong>${esc(name.trim() || 'Granjero')}</strong>, perderás la partida guardada.</p>
+      <button class="btn btn-primary" value="continue" autofocus>Continuar partida guardada</button>
+      <button class="btn btn-danger" value="replace">Reemplazar y empezar nueva</button>
+      <button class="btn btn-parchment" value="cancel">Cancelar</button>
+    </form>`;
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (dialog.returnValue === 'continue') return continueLocalGame();
+    if (dialog.returnValue !== 'replace') return;
+    // Another tab may have saved a different game while the dialog was open.
+    if (readLocalSave()?.savedAt !== save.savedAt) return requestNewGame();
+    startLocalGame();
+  }, { once: true });
+  root.appendChild(dialog);
+  dialog.showModal();
+}
+
 function startLocalGame(resume?: LocalSave): void {
-  if (!resume && readLocalSave() && !confirm('¿Reemplazar la partida guardada?')) return;
   audio.unlock();
   audio.playClick();
   const preset = MODE_DESCRIPTIONS.find((m) => m.id === selectedMode)?.preset ?? {};
@@ -1172,7 +1210,7 @@ function renderLobbyView(): void {
       },
       onBotCountChange: (c) => (botCount = c),
       onBotDifficultyChange: (d) => (botDifficulty = d),
-      onStartLocal: () => startLocalGame(),
+      onStartLocal: requestNewGame,
       onJoinCodeChange: (c) => (joinCode = c),
       onCreateRoom: handleCreateRoom,
       onJoinRoom: handleJoinRoom,
@@ -1214,7 +1252,7 @@ function renderLobbyView(): void {
   const selected=root.querySelector<HTMLElement>('.avatar-tile.selected');
   const strip=selected?.parentElement;
   if(strip && selected) strip.scrollLeft=selected.getBoundingClientRect().left-strip.getBoundingClientRect().left-(strip.clientWidth-selected.offsetWidth)/2;
-  root.querySelector('#continue-local')?.addEventListener('click', () => startLocalGame(readLocalSave()));
+  root.querySelector('#continue-local')?.addEventListener('click', continueLocalGame);
   root.querySelector('#collection')?.addEventListener('click', () => {
     activeModal = 'achievements';
     renderLobbyView();
