@@ -450,12 +450,14 @@ export class PropertyVisualizer {
       geometry.setDrawRange(0, geometry.attributes.position.count * level / 5);
       this.crop.visible=level>0 && !mortgaged;
     }
-    this.house.scale.setScalar(mortgaged ? 0.76 : 1);
+    this.house.scale.y = mortgaged ? .65 : 1 + level * .13;
+    this.house.scale.x = this.house.scale.z = mortgaged ? .76 : 1;
+    (this.house.material as T.MeshStandardMaterial).color.set(mortgaged ? '#9797aa' : '#ffffff');
   }
   update(dt: number, reduced: boolean) {
     if (!this.pop) return;
     this.pop = reduced ? 0 : Math.max(0, this.pop - dt);
-    this.group.scale.y = 1.08 + Math.sin(this.pop * 11) * this.pop * .46;
+    this.group.scale.y = this.group.scale.x * (1 + Math.sin(this.pop * 11) * this.pop * .46);
   }
   dispose() {
     for (const sign of this.house.children) if (sign instanceof T.Mesh) sign.material.map?.dispose();

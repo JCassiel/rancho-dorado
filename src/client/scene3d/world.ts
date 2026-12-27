@@ -367,7 +367,7 @@ export class RanchoWorld3D {
         this.tileTextures[tile.id] = newTex;
         const mats = this.tileMeshes[tile.id].material as THREE.MeshStandardMaterial[];
         mats[2].map = newTex;
-        mats[2].needsUpdate = true;
+        // Replacing an existing map leaves the shader defines unchanged.
         oldTex?.dispose();
       }
 
@@ -452,6 +452,11 @@ export class RanchoWorld3D {
     const aliveIds = new Set(state.players.map((p) => p.id));
     for (const [id, rig] of this.playerRigs.entries()) {
       if (!aliveIds.has(id)) {
+        rig.group.traverse(part => {
+          if (!(part instanceof THREE.Mesh)) return;
+          part.geometry.dispose();
+          for (const mat of [part.material].flat()) mat.dispose();
+        });
         this.scene.remove(rig.group);
         this.playerRigs.delete(id);
         this.playerPositions.delete(id);
@@ -806,6 +811,8 @@ export class RanchoWorld3D {
     this.rafId = requestAnimationFrame((t) => this.animate(t));
 
     const frameTime = (now - this.lastTime) / 1000;
+    // Limit redraws on high-refresh displays while preserving elapsed time.
+    if (!this.activeMove && !this.diceRollFollowPos && frameTime < (this.reducedMotion ? .049 : .015)) return;
     // Keep the pawn and camera in step even when a frame is delayed.
     const dt = Math.min(frameTime, 0.2);
     this.lastTime = now;

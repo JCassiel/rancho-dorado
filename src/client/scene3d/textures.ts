@@ -197,22 +197,27 @@ export function createTileTexture(
   ctx.textBaseline='middle';
   ctx.fillStyle=getContrastTextColor(color);
   ctx.font='bold 42px sans-serif';
-  ctx.fillText(visual.ownerSymbol || (tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦'),39,45,52);
+  ctx.fillText(visual.ownerSymbol || (tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦'),39,visual.ownerName ? 30 : 45,52);
   ctx.fillStyle='#372114';
   if(visual.colorblind && tile.group){
     ctx.fillStyle=getContrastTextColor(color);
     ctx.fillText(GROUP_MARK[tile.group],visual.orientation.startsWith('horizontal') ? 103 : 217,45,52);
     ctx.fillStyle='#372114';
   }
+  if (visual.ownerName) {
+    ctx.fillStyle = getContrastTextColor(color);
+    ctx.font = 'bold 41px sans-serif';
+    ctx.fillText(visual.mortgaged ? 'H' : 'N'+visual.level, 39, 73, 50);
+  }
   const price = visual.mortgaged ? 'Hip.' : '$'+tile.price;
   // Occupied lots reserve the pawn's footprint and combine the two lines at the foot.
   const name = visual.occupied && tile.price ? tile.shortName+' '+price : tile.shortName;
   let size = visual.occupied ? 40 : 54;
-  do { ctx.font='700 '+size--+'px "Fredoka Variable", sans-serif'; }
+  do { ctx.font='700 '+size--+'px "Fredoka", sans-serif'; }
   while(ctx.measureText(name).width>218 && size>26);
   ctx.fillText(name,128,visual.occupied ? 214 : tile.price ? 137 : 172,218);
   if(tile.price && !visual.occupied){
-    ctx.font='800 47px "Nunito Variable", sans-serif';
+    ctx.font='800 47px "Nunito", sans-serif';
     ctx.fillText(price,128,208,206);
   }
   if (visual.ownerColor || visual.highlighted !== 'none') {

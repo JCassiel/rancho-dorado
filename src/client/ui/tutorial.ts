@@ -17,7 +17,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     icon: 'dice',
     title: 'Dados, SALIDA y Fincas',
-    body: 'Tira 2 dados para avanzar casilla por casilla. Al pasar o caer en Plaza del Sol cobras $200. Si caes en una finca libre puedes comprarla o abrir una subasta rápida.',
+    body: 'Tira 2 dados para avanzar casilla por casilla. Al pasar o caer en Plaza del Gallo cobras $200. Si caes en una finca libre puedes comprarla o abrir una subasta rápida.',
     tip: 'Si sacas dobles, vuelves a tirar. Tres dobles seguidos te mandan a la Posada del Descanso.',
   },
   {

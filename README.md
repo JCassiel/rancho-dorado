@@ -1,10 +1,16 @@
-# 🌻 Rancho Relajo
+# 🌻 Rancho Bravío
 
-Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Buzón Vecinal y el Tablón de la Plaza. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
+Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Correo de la Feria y el Pregón del Rancho. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
-## Versión 2.8.0 · Rancho Relajo
+## Versión 3.0.0 · Rancho Bravío
 
-Pico Picoso se elige en **Negocios de México** y cobra $20 extra al pasar por Plaza del Sol. Nina Nimbo se elige en **Granja del Valle** y paga 10 % menos de renta, con un mínimo de $1. Ambos aparecen también como fichas procedurales en el tablero.
+En el Valle del Agave y el Barrio del Comal, la tira de casillas empieza en la ficha activa. Deslízala o usa Tab, las flechas y Enter para consultar cualquier destino. N indica el nivel e Hip. señala una hipoteca. Los precios se expresan en soles ($). La vista de escritorio reserva el lateral para la ruta, los patrimonios, las últimas jugadas y los controles.
+
+Fiesta del Valle comienza con un evento elegido por la semilla y continúa en orden desde ese punto. La renta combina el factor del mercado, el del evento y un 25 % adicional en la zona destacada. Noche de palenque favorece el mercado y Vendimia al amanecer reduce las rentas generales un 10 % y favorece las milpas.
+
+## Versión 2.8.0
+
+Pico Picoso se elige en **Barrio del Comal** y cobra $20 extra al pasar por Plaza del Gallo. Nina Nimbo se elige en **Valle del Agave** y paga 10 % menos de renta, con un mínimo de $1. Ambos aparecen también como fichas procedurales en el tablero.
 
 En **Fiesta del Valle** rotan eventos agrícolas con clima y bonificaciones de renta. Se suman Lluvia de Semillas, Trueque de Faroles y Brisa de la Sierra. Explora la Ribera para encontrar el Arroyo Cantor; en las Cumbres Altas, la niebla o el atardecer pueden revelar luciérnagas. Cada hallazgo da $25 durante la partida, XP la primera vez y queda guardado en la vitrina junto con nuevos logros. El perfil conserva la clave de almacenamiento anterior para mantener los datos existentes.
 
@@ -25,7 +31,7 @@ Elige un aldeano y un modo en **Jugar ahora**. Selecciona entre uno y cinco riva
 | Fiesta del Valle | Eventos, clima y cambios en las rentas durante 24 rondas. |
 | Desafío diario | Semilla por día UTC, 18 rondas y récord de patrimonio. |
 
-Tira los dados, compra fincas y reúne zonas para construir de forma pareja. Toca una casilla o abre **Fincas** para consultar precios, mejorar, vender mejoras e hipotecar. La cámara sigue la ficha. Arrastra para explorar, pellizca para acercarte y gira con dos dedos. **Centrar** muestra el tablero entero y **Seguir** vuelve al personaje. **Paseo** coloca la cámara detrás de la ficha activa. Tócalo de nuevo para salir. En la Granja del Valle cada nivel añade un girasol y produce $10 por vuelta. En **Vecinos** puedes inspeccionar las propiedades y negociar con su dueño. **Diario** conserva los últimos movimientos de dinero.
+Tira los dados, compra fincas y reúne zonas para construir de forma pareja. Toca una casilla o abre **Fincas** para consultar precios, mejorar, vender mejoras e hipotecar. La cámara sigue la ficha. Arrastra para explorar, pellizca para acercarte y gira con dos dedos. **Centrar** muestra el tablero entero y **Seguir** vuelve al personaje. **Paseo** coloca la cámara detrás de la ficha activa. Tócalo de nuevo para salir. En la Valle del Agave cada nivel añade un girasol y produce $10 por vuelta. En **Vecinos** puedes inspeccionar las propiedades y negociar con su dueño. **Diario** conserva los últimos movimientos de dinero.
 
 En partidas locales, cada acción guarda la mesa en el navegador. **Ajustes** pausa el juego y permite salir. **Continuar** recupera también el estado de los dados y los turnos de IA. Solo hay una ranura local. La vitrina guarda trofeos, estadísticas, XP, misiones y dados desbloqueados. Las semillas se ganan comprando, construyendo y ganando partidas. Borrar los datos del sitio elimina este progreso.
 
@@ -75,7 +81,7 @@ La cuadrícula ocupa 385 × 385 píxeles en la [captura local de 390 × 844](doc
 
 Con el Worker activo, `npm run test:grid` comprueba las [cajas en coordenadas de mundo](docs/capturas/2.7.1/mallas.json) después de renderizar y mide los [separadores del PNG](docs/capturas/2.7.1/pixeles.json) por separado. La prueba abre el mapa de México en Chromium a escala 1. Usa `E2E_HTTP` para seleccionar el servidor y `CAPTURES` para guardar los resultados.
 
-## Versión 2.7.0 · Rancho Relajo
+## Versión 2.7.0 · Rancho Bravío
 
 Los dos mapas comparten una cuadrícula de 11 × 11 con cuarenta casillas cuadradas y un centro de 9 × 9. Centrar muestra todo el tablero. Al tirar los dados, la cámara pasa a Paseo salvo que esté activado el movimiento reducido. Arrastra para girar alrededor del personaje y pellizca para cambiar la distancia.
 
@@ -89,7 +95,7 @@ Cada zona tiene un símbolo que se repite junto al precio, en la compra y en las
 
 Si una compra también da un bono, verás los dos recibos en orden, cada uno con el saldo de ese momento. Pulsa × para avanzar al siguiente. Puedes volver a consultar los movimientos recientes en Diario.
 
-## Versión 2.4 · Negocios de México
+## Versión 2.4 · Barrio del Comal
 
 En el selector de mapa puedes jugar en el valle o elegir el barrio y uno de sus nueve personajes. El anfitrión elige el mapa al crear una sala. Las partidas anteriores siguen usando el valle. Cada tercera adquisición del barrio otorga $75, incluidas subastas y las dos propiedades del reparto rápido. Cada mapa conserva sus propias cartas, nombres y etapas de mejora.
 

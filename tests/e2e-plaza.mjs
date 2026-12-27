@@ -34,7 +34,7 @@ try {
     await page.click('#btn-cam-reset');
     await shot('plaza');
     // Tap the workshop roof, one pitch above the station, in the full map.
-    const [x,y] = width===360 ? [28,311] : width===390 ? [30,358] : [434,287];
+    const [x,y] = width===360 ? [28,311] : width===390 ? [30,358] : [80,329];
     if (mobile) await page.touchscreen.tap(x,y);
     else await page.mouse.click(x,y);
     const inspector = page.locator('.tile-inspector');

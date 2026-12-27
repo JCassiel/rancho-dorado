@@ -79,6 +79,10 @@ export class VillageCenter {
       border.ball('#83f7fa',0,.94,k*5.1,.52);
       for (const j of [-1,1]) {
         const x=4.72*k, z=4.5*j;
+        if (j < 0 && (!city || k < 0)) {
+          ranchYard(border,x,z,k<0);
+          continue;
+        }
         border.box('#88472f',x,.54,z,3.7,1.1,2.7);
         for(let i=-3;i<=3;i++){
           const color=i%2?'#fff0c8':j*k>0?'#de5641':'#149f94';
@@ -118,7 +122,7 @@ export class VillageCenter {
 
     this.plaqueTex = createCenterEventTexture(
       {
-        tag: 'Rancho Relajo',
+        tag: 'Rancho Bravío',
         title: 'Listo para empezar',
         detail: 'Toca una finca para ver su detalle',
         accentColor: '#8A5A32',
@@ -235,7 +239,7 @@ export class VillageCenter {
 
     return {
       tag: 'Turno actual',
-      title: current ? current.name : 'Rancho Relajo',
+      title: current ? current.name : 'Rancho Bravío',
       detail: diceDetail,
       accentColor: '#8A5A32',
       badgeColor: '#5C351B',
@@ -276,5 +280,39 @@ export class VillageCenter {
     this.plaqueTex = null;
     this.groundMat.map?.dispose();
     this.plaqueFaceMat.dispose();
+  }
+}
+
+// Static architecture shares the garden's draw call.
+function ranchYard(d: Diorama, x:number, z:number, mill:boolean) {
+  const cream='#ffedbc', cedar='#85412d', clay='#c74428';
+  d.box('#d7aa61',x,.06,z,4.2,.09,3.7);
+  for (const side of [-1,1]) {
+    for(let n=-2;n<=2;n++) d.box(cream,x+side*2,.42,z+n*.83,.13,.81,.13);
+    for(const y of [.32,.62]) d.box(cedar,x+side*2,y,z,.1,.1,3.4);
+  }
+  d.box(cream,x,.86,z-.4,2.8,1.6,1.85);
+  d.box(cedar,x,.71,z+.55,.83,1.32,.09);
+  for(const side of [-1,1]) {
+    d.box('#175359',x+side*.91,1,z+.55,.53,.69,.1);
+    d.box(cedar,x+side*.91,.61,z+.62,.69,.1,.19);
+    d.box(cream,x+side*.91,1,z+.62,.06,.67,.05);
+    d.box(clay,x+side*.79,1.99,z-.4,1.84,.19,2.36,-side*.45);
+    for(let j=-5;j<=5;j++)
+      d.box('#ef7241',x+side*.79,2.09,z-.4+j*.218,1.83,.07,.07,-side*.45);
+    for(let i=0;i<3;i++){
+      const a=x+side*(.73+i*.37);
+      for(let k=-2;k<=2;k++) d.box(k%2?'#167561':'#419981',a+k*.059,.29,z+1.36,.08,.49,.11,k*.46);
+    }
+  }
+  d.box('#ffb851',x,2.49,z-.4,.19,.16,2.48);
+  if (mill) {
+    d.add(new THREE.CylinderGeometry(.44,.67,2.8,12),cream,x-1.32,1.5,z+.32);
+    d.add(new THREE.ConeGeometry(.68,.79,12),clay,x-1.32,3.27,z+.32);
+    for(let i=0;i<8;i++){
+      const angle=i*Math.PI/4+.24;
+      d.box(i%2?'#ffce58':'#369886',x-1.32+.65*Math.cos(angle),2.74+.65*Math.sin(angle),z+.92,1.12,.26,.09,angle);
+    }
+    d.ball(cedar,x-1.32,2.74,z+1,.22);
   }
 }

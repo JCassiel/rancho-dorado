@@ -1,4 +1,6 @@
 import './style.css';
+import { mountRoute } from './ui/route';
+let updateRoute: ReturnType<typeof mountRoute> | undefined;
 import { receipts, showRoll, ReceiptQueue } from './ui/feedback';
 import { tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions } from '../shared/achievements';
@@ -101,6 +103,7 @@ let isAutoFollowing = true;
 let fxLayerEl: HTMLElement | null = null;
 let hudLayerEl: HTMLElement | null = null;
 let modalLayerEl: HTMLElement | null = null;
+let returnFocus = '';
 let toastLayerEl: HTMLElement | null = null;
 
 function esc(str: string): string {
@@ -213,8 +216,8 @@ function copyOrShareInvite(): void {
   if (navigator.share) {
     navigator
       .share({
-        title: 'Rancho Relajo',
-        text: `Únete a mi partida de Rancho Relajo. Código: ${code}`,
+        title: 'Rancho Bravío',
+        text: `Únete a mi partida de Rancho Bravío. Código: ${code}`,
         url,
       })
       .catch(error => {
@@ -434,6 +437,7 @@ function mountGameShell(): void {
     <div class="game-shell">
       <div id="viewport-3d"></div>
       <div id="fx-overlay"></div>
+      <nav id="route" aria-label="Ruta desde la ficha activa. Usa las flechas y pulsa Enter para consultar"></nav>
       <div id="hud-layer"></div>
       <div id="modal-layer"></div>
     </div>
@@ -445,6 +449,15 @@ function mountGameShell(): void {
   ensureToastLayer();
   gameShellMounted = true;
 
+  const inspect = (tileId:number) => {
+    audio.unlock();
+    audio.playClick();
+    inspectedTileId = tileId;
+    activeModal = 'tile';
+    world3d?.setSelectedTile(tileId);
+    renderHudAndModal();
+  };
+  updateRoute = mountRoute(root.querySelector('#route')!, state?.config.map, inspect);
   world3d = new RanchoWorld3D(vp, {
     map:state?.config.map,
     onStep:()=>audio.playStep(),
@@ -456,14 +469,7 @@ function mountGameShell(): void {
       isAutoFollowing = following;
       syncFollowButtonInPlace();
     },
-    onTileClick: (tileId) => {
-      audio.unlock();
-      audio.playClick();
-      inspectedTileId = tileId;
-      activeModal = 'tile';
-      world3d?.setSelectedTile(tileId);
-      renderHudAndModal();
-    },
+    onTileClick: inspect,
   });
   world3d.effectsColor(DICE[profile.dice].color);
   isAutoFollowing = true;
@@ -508,6 +514,7 @@ function unmountGameShell(): void {
   }
   gameShellMounted = false;
   fxLayerEl = null;
+  updateRoute = undefined;
   hudLayerEl = null;
   modalLayerEl = null;
   toastLayerEl = null;
@@ -787,7 +794,7 @@ function renderModalHtml(): string {
 
   if (activeModal === 'rules') {
     titleIcon = 'book';
-    title = 'Reglas de Rancho Relajo';
+    title = 'Reglas de Rancho Bravío';
     body = renderRulesHtml(state?.config.map ?? selectedMap);
   } else if (activeModal === 'tutorial') {
     titleIcon = 'lamp';
@@ -914,6 +921,9 @@ function closeModal(): void {
 }
 
 function bindModalEvents(container: HTMLElement): void {
+  container.onkeydown = event => {
+    if (event.key === 'Escape' && !handoff && state?.phase !== 'finished') closeModal();
+  };
   container.querySelector('#invite-share')?.addEventListener('click',copyOrShareInvite);
   container.querySelector('#invite-copy')?.addEventListener('click',async ()=>{
     if(!state) return;
@@ -1305,6 +1315,8 @@ function renderHudAndModal(): void {
     isAutoFollowing = world3d.isAutoFollowing();
   }
 
+  if (!moving) updateRoute?.(state,currentPlayer?.position ?? 0);
+  const focusId = hudLayerEl.contains(document.activeElement) ? document.activeElement?.id : '';
   const previousBalance=hudLayerEl.querySelector('.hud-money-pill strong')?.textContent;
   hudLayerEl.innerHTML = `
     <header class="hud-top-wrap">
@@ -1312,13 +1324,13 @@ function renderHudAndModal(): void {
       <div class="hud-ribbon${activeName.length > 18 ? ' long-name' : ''}">
         <button type="button" class="hud-turn-btn ${isMyTurn ? 'is-my-turn' : ''}" id="btn-hud-players" title="Ver vecinos en partida">
           <span class="htb-portrait">${currentPlayer ? pxPortrait(currentPlayer.avatar, 32) : pxIcon('users', 22)}</span>
-          <span class="htb-meta">
+          <span class="htb-meta" aria-live="polite">
             <span class="htb-label">${isMyTurn ? 'Tu turno' : 'Turno'}</span>
             <strong class="htb-name">${esc(currentPlayer?.name ?? '...')}</strong>
           </span>
         </button>
 
-        <div class="hud-money-pill ${myMoneyFlash === 'up' ? 'flash-up' : myMoneyFlash === 'down' ? 'flash-down' : ''}" title="Tu dinero">
+        <div class="hud-money-pill ${myMoneyFlash === 'up' ? 'flash-up' : myMoneyFlash === 'down' ? 'flash-down' : ''}" title="Saldo en soles">
           ${pxIcon('coin', 18)}
           <strong class="tabular">$${me?.money ?? 0}</strong>
         </div>
@@ -1328,7 +1340,7 @@ function renderHudAndModal(): void {
         </button>
 
         <div class="hud-icon-cluster">
-          <button type="button" class="hud-mini-btn" id="btn-hud-mute" aria-label="Sonido" title="${audio.getSettings().muted ? 'Activar música' : 'Silenciar'}">
+          <button type="button" class="hud-mini-btn" id="btn-hud-mute" aria-label="Silenciar sonido" aria-pressed="${audio.getSettings().muted}" title="${audio.getSettings().muted ? 'Activar música' : 'Silenciar'}">
             ${pxIcon(audio.getSettings().muted ? 'soundOff' : 'soundOn', 19)}
           </button>
           <button type="button" class="hud-mini-btn" id="btn-hud-settings" aria-label="Menú y ajustes" title="Ajustes y menú">
@@ -1346,7 +1358,7 @@ function renderHudAndModal(): void {
           : state.activeEvent ? `<div class="hud-sub-ribbons"><div class="hud-event-chip">${pxIcon('sunflower',15)} ${esc(state.activeEvent.title)}</div></div>` : ''
       }
       ${state.config.map==='mexico' ? `<div class="hud-sub-ribbons"><div class="hud-event-chip street-chip">
-        Negocios de México <span aria-hidden="true">·</span>
+        Barrio del Comal <span aria-hidden="true">·</span>
         <span aria-label="Progreso del bono">${[0,1,2].map(i=>i<(me?.stats.propertiesBought??0)%3?'◆':'◇').join('')}</span> +$75
       </div></div>`:''}
       ${state.config.mode==='sprint'? `<div class="hud-sub-ribbons"><div class="hud-event-chip">Hora pico · ${state.roundNumber>=5?'Rentas ×2':'Rentas ×2 desde R5'}</div></div>`:''}
@@ -1369,7 +1381,7 @@ function renderHudAndModal(): void {
               <span class="dvr-portrait">${pxPortrait(p.avatar, 36)}</span>
               <span class="dvr-info">
                 <strong>${esc(p.name)}${p.id === myPlayerId ? ' (tú)' : ''}</strong>
-                <span class="dvr-stats tabular">$${p.money} · ${pCount} prop.</span>
+                <span class="dvr-stats tabular">$${p.money} · ${pCount} prop.</span><span class="wealth">Patrimonio $${calculateNetWorth(state!,p.id)}</span>
               </span>
             </button>`;
           })
@@ -1377,6 +1389,10 @@ function renderHudAndModal(): void {
       </div>
     </aside>
 
+    <section class="latest-plays" aria-label="Últimas jugadas">
+      <strong>Últimas jugadas</strong>
+      ${state.log.slice(0,3).map(entry=>`<p>${esc(entry.text)}</p>`).join('')}
+    </section>
     <footer class="hud-dock-wrap">
       <div class="dock-cam-bar" role="toolbar" aria-label="Controles de cámara">
         <button
@@ -1437,6 +1453,7 @@ function renderHudAndModal(): void {
     </footer>
   `;
 
+  if (focusId && !activeModal) document.getElementById(focusId)?.focus({preventScroll:true});
   const counter=hudLayerEl.querySelector<HTMLElement>('.hud-money-pill strong');
   if(counter && me && previousBalance && myMoneyFlash && !profile.settings.reducedMotion){
     const before=Number(previousBalance.slice(1)), start=performance.now();
@@ -1451,6 +1468,9 @@ function renderHudAndModal(): void {
   if (world3d) world3d.paused = !!localCtrl && activeModal === 'settings';
   localCtrl?.pause(moving || !!activeModal || handoff);
   const hasModal = Boolean(activeModal && !(moving && activeModal === 'card')) || state.phase === 'finished';
+  const previousModalFocus = modalLayerEl.contains(document.activeElement) ? document.activeElement?.id : '';
+  const wasOpen = modalLayerEl.classList.contains('open');
+  if (!wasOpen && (hasModal || handoff)) returnFocus = focusId || '';
   const previousScroll=modalLayerEl.querySelector<HTMLElement>('.modal-body')?.scrollTop ?? 0;
   const expanded=Array.from(modalLayerEl.querySelectorAll('details[open]'), item=>item.getAttribute('data-owner'));
   modalLayerEl.classList.toggle('open', hasModal);
@@ -1547,7 +1567,7 @@ function renderHudAndModal(): void {
   hudLayerEl.querySelector('#btn-use-jail-card')?.addEventListener('click', () => sendAction({ type: 'USE_JAIL_CARD' }));
   hudLayerEl.querySelector('#btn-pass-auction')?.addEventListener('click', () => sendAction({ type: 'PASS_AUCTION' }));
   hudLayerEl.querySelector('#btn-resolve-debt')?.addEventListener('click', () => sendAction({ type: 'RESOLVE_DEBT' }));
-  hudLayerEl.querySelector('#btn-bankrupt')?.addEventListener('click', () => sendAction({ type: 'DECLARE_BANKRUPTCY' }));
+  hudLayerEl.querySelector('#btn-bankrupt')?.addEventListener('click', () => { if(confirm('¿Declararte en quiebra y dejar la partida?')) sendAction({ type: 'DECLARE_BANKRUPTCY' }); });
   hudLayerEl.querySelector('#btn-open-props-debt')?.addEventListener('click', () => {
     activeModal = 'props';
     renderHudAndModal();
@@ -1604,6 +1624,18 @@ function renderHudAndModal(): void {
     });
   } else if (hasModal) {
     bindModalEvents(modalLayerEl);
+  }
+
+  const open = modalLayerEl.classList.contains('open');
+  hudLayerEl.inert = open;
+  root.querySelector<HTMLElement>('#route')!.inert = open;
+  if (open) {
+    const previous = previousModalFocus && document.getElementById(previousModalFocus);
+    const target = previous || modalLayerEl.querySelector<HTMLElement>('#ready, #btn-close-modal, button');
+    target?.focus({preventScroll:true});
+  } else if (wasOpen) {
+    const target = document.getElementById(returnFocus) ?? root.querySelector<HTMLElement>('#route [tabindex="0"]');
+    target?.focus({preventScroll:true});
   }
 }
 

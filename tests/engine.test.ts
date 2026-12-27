@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AVATARS, JAIL_FINE, JAIL_TILE_ID, NEIGHBORS, PASS_START_REWARD, STARTING_MONEY, roster } from '../src/shared/board';
 import { evaluateAchievements, getDailyMissions, getLevelFromXp } from '../src/shared/achievements';
 import { decideBotAction } from '../src/shared/bots';
-import { FESTIVAL_EVENTS, RANCH_DISCOVERIES } from '../src/shared/content';
+import { createActiveEvent, FESTIVAL_EVENTS, RANCH_DISCOVERIES } from '../src/shared/content';
 import {
   acceptTrade,
   addBotPlayer,
@@ -55,7 +55,7 @@ function setupTwoPlayerGame(config?: Parameters<typeof createInitialState>[2]) {
   };
 }
 
-describe('Rancho Relajo', () => {
+describe('Rancho Bravío', () => {
   it('offers both new characters in their map rosters with balanced abilities', () => {
     const pico = AVATARS.find((avatar) => avatar.id === 'pico_picoso')!;
     const nina = AVATARS.find((avatar) => avatar.id === 'nina_nimbo')!;
@@ -76,6 +76,22 @@ describe('Rancho Relajo', () => {
     state.players.find((player) => player.id === p2.playerId)!.avatar = nina.id;
     expect(calculateRent(state, 1, 7)).toBe(6);
     expect(calculateRent(state, 1, 7, p2.playerId)).toBe(5);
+  });
+
+  it('aplica la vendimia y continúa desde el último evento de la mesa', () => {
+    const {state,p1,p2} = setupTwoPlayerGame({mode:'fiesta',weatherEvents:true});
+    const index = FESTIVAL_EVENTS.findIndex(e=>e.id==='vendimia');
+    const event = FESTIVAL_EVENTS[index];
+    state.activeEvent = createActiveEvent(event,1);
+    state.marketMultiplier = event.marketMultiplier;
+    state.properties[1].ownerId = p1.playerId;
+    state.properties[1].level = 1;
+    expect(calculateRent(state,1,7)).toBe(Math.round(22*.9*1.25));
+    state.currentTurnIndex = 1;
+    state.roundNumber = 2;
+    state.phase = 'turn_end';
+    const next = endTurn(state,p2.playerId).state;
+    expect(next.activeEvent?.id).toBe(FESTIVAL_EVENTS[index+1].id);
   });
 
   it('rotates ranch events and records first-time board discoveries', () => {
@@ -384,7 +400,7 @@ describe('Movimientos compuestos y fondo vecinal', () => {
   });
 });
 
-describe('Negocios de México',()=>{
+describe('Barrio del Comal',()=>{
   it('keeps maps isolated, including drawn cards and cash effects',()=>{
     for(const map of ['mexico','valle'] as const){
       const {state,p1}=setupTwoPlayerGame({map,mode:'classic'});

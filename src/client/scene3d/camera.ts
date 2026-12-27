@@ -175,12 +175,13 @@ export class OrbitCameraController {
       const height = this.domElement.clientHeight || 844;
       const width = this.domElement.clientWidth || height * aspect;
       const count = BOARD_LAYOUT.edge + 1;
-      const available = Math.min(width - 5, height * (portrait ? .60 : .59));
+      const sidePanel = window.matchMedia?.('(min-width:1024px) and (min-height:640px)').matches;
+      const available = Math.min(width - 5, sidePanel ? height - 16 : height * (portrait ? .64 : .62));
       const pitch = Math.max(1, Math.floor(available / count));
       const scale = pitch / BOARD_LAYOUT.step;
       const half = pitch * count / 2;
       const left = Math.round(width / 2 - half);
-      const top = Math.round(height * (portrait ? .465 : .414) - half);
+      const top = Math.round(height * (sidePanel ? .5 : portrait ? .465 : .414) - half);
       this.targetAzimuth = 0;
       this.targetPolar = 0;
       this.targetRadius = height / (2 * tanHalfV * scale);

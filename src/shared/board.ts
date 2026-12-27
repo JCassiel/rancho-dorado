@@ -24,7 +24,7 @@ export const UPGRADE_STAGE_NAMES = [
 const FARMERS: AvatarDef[] = [
   {
     id: 'fox',
-    name: 'Mateo',
+    name: 'Toño Milpas',
     title: 'Sembrador del Alba',
     emoji: '',
     color: '#D9642B',
@@ -36,7 +36,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'cow',
-    name: 'Elena',
+    name: 'Lola Cencerro',
     title: 'Pastora del Prado',
     emoji: '',
     color: '#4F6D7A',
@@ -48,7 +48,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'chick',
-    name: 'Sol',
+    name: 'Sol Dalia',
     title: 'Florista del Valle',
     emoji: '',
     color: '#D69E0E',
@@ -72,7 +72,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'pig',
-    name: 'Bruno',
+    name: 'Beto Mezquite',
     title: 'Herrero del Yunque',
     emoji: '',
     color: '#A84E3E',
@@ -120,7 +120,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'owl',
-    name: 'Albus',
+    name: 'Don Cirilo',
     title: 'Cronista del Mirador',
     emoji: '',
     color: '#5E5378',
@@ -175,14 +175,14 @@ export const GROUP_MARK: Record<ColorGroup, string> = {
 };
 
 export const GROUP_META: Record<ColorGroup, { name: string; color: string; bg: string; tiles: number[] }> = {
-  huertos: { name: 'Huerta Baja', color: '#8A5A32', bg: '#EAD9C7', tiles: [1, 3] },
-  ribera: { name: 'Ribera y Muelle', color: '#3F9BB5', bg: '#D2EEF6', tiles: [6, 8, 9] },
+  huertos: { name: 'Milpas del Sur', color: '#8A5A32', bg: '#EAD9C7', tiles: [1, 3] },
+  ribera: { name: 'Ribera del Balsas', color: '#3F9BB5', bg: '#D2EEF6', tiles: [6, 8, 9] },
   invernaderos: { name: 'Plaza del Pueblo', color: '#C94E78', bg: '#F8D8E3', tiles: [11, 13, 14] },
   miel: { name: 'Calle de Oficios', color: '#D68618', bg: '#FBEBC9', tiles: [16, 18, 19] },
-  mercado: { name: 'Campos Dorados', color: '#C84747', bg: '#F9D6D6', tiles: [21, 23, 24] },
-  bosque: { name: 'Pinar y Sierra', color: '#387D3C', bg: '#D4EBD5', tiles: [26, 27, 29] },
+  mercado: { name: 'Llanos de Oro', color: '#C84747', bg: '#F9D6D6', tiles: [21, 23, 24] },
+  bosque: { name: 'Sierra de Pinos', color: '#387D3C', bg: '#D4EBD5', tiles: [26, 27, 29] },
   lago: { name: 'Cumbres Altas', color: '#2F8A6B', bg: '#D1EFE4', tiles: [31, 32, 34] },
-  hacienda: { name: 'Corazón del Valle', color: '#2C588C', bg: '#CFE2F5', tiles: [37, 39] },
+  hacienda: { name: 'Casco Real', color: '#2C588C', bg: '#CFE2F5', tiles: [37, 39] },
 };
 
 FARMERS.push({
@@ -231,7 +231,7 @@ NEIGHBORS.push({
   symbol: '▲',
   personality: 'Valiente y chispeante',
   quote: 'Una pizca de chile y hasta las malas rachas se vuelven fiesta.',
-  perk: 'Cobra $20 extra al pasar por Plaza del Sol.',
+  perk: 'Cobra $20 extra al pasar por Plaza del Gallo.',
 });
 export const AVATARS = [...FARMERS,...NEIGHBORS];
 export const roster = (map?: string) => map === 'mexico' ? NEIGHBORS : FARMERS;
@@ -244,15 +244,15 @@ export const TILES: Tile[] = [
     type: 'start',
     icon: 'sun',
     zone: 'Plaza',
-    description: 'Cobra $200 cada vez que pases o caigas en la Plaza del Sol.',
+    description: 'Cobra $200 cada vez que pases o caigas en la Plaza del Gallo.',
   },
   {
     id: 1,
-    name: 'Milpa',
+    name: 'Milpa de Oro',
     shortName: 'Milpa',
     type: 'property',
     icon: 'pumpkin',
-    zone: 'Huerta Baja',
+    zone: 'Milpas del Sur',
     group: 'huertos',
     price: 60,
     rents: [6, 22, 54, 120, 195, 290],
@@ -260,20 +260,20 @@ export const TILES: Tile[] = [
   },
   {
     id: 2,
-    name: 'Buzón',
-    shortName: 'Buzón',
+    name: 'Correo',
+    shortName: 'Correo',
     type: 'community',
     icon: 'mailbox',
     zone: 'Plaza',
-    description: 'Saca una carta del Buzón Vecinal.',
+    description: 'Saca una carta del Correo de la Feria.',
   },
   {
     id: 3,
-    name: 'Trigal',
+    name: 'Trigal del Alba',
     shortName: 'Trigal',
     type: 'property',
     icon: 'house',
-    zone: 'Huerta Baja',
+    zone: 'Milpas del Sur',
     group: 'huertos',
     price: 80,
     rents: [8, 28, 66, 140, 220, 340],
@@ -301,7 +301,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 6,
-    name: 'Caleta',
+    name: 'Caleta Azul',
     shortName: 'Caleta',
     type: 'property',
     icon: 'shell',
@@ -313,16 +313,16 @@ export const TILES: Tile[] = [
   },
   {
     id: 7,
-    name: 'Tablón',
-    shortName: 'Tablón',
+    name: 'Pregón',
+    shortName: 'Pregón',
     type: 'chance',
     icon: 'board',
     zone: 'Plaza',
-    description: 'Saca una carta del Tablón de la Plaza.',
+    description: 'Saca una carta del Pregón del Rancho.',
   },
   {
     id: 8,
-    name: 'Muelle',
+    name: 'Muelle de Luna',
     shortName: 'Muelle',
     type: 'property',
     icon: 'anchor',
@@ -423,16 +423,16 @@ export const TILES: Tile[] = [
   },
   {
     id: 17,
-    name: 'Buzón',
-    shortName: 'Buzón',
+    name: 'Correo',
+    shortName: 'Correo',
     type: 'community',
     icon: 'mailbox',
     zone: 'Oficios',
-    description: 'Saca una carta del Buzón Vecinal.',
+    description: 'Saca una carta del Correo de la Feria.',
   },
   {
     id: 18,
-    name: 'Establo',
+    name: 'Establo Pinto',
     shortName: 'Establo',
     type: 'property',
     icon: 'cow',
@@ -465,8 +465,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 21,
-    name: 'Soles',
-    shortName: 'Soles',
+    name: 'Agaves',
+    shortName: 'Agaves',
     type: 'property',
     icon: 'sunflower',
     zone: 'Campos',
@@ -477,16 +477,16 @@ export const TILES: Tile[] = [
   },
   {
     id: 22,
-    name: 'Tablón',
-    shortName: 'Tablón',
+    name: 'Pregón',
+    shortName: 'Pregón',
     type: 'chance',
     icon: 'board',
     zone: 'Campos',
-    description: 'Saca una carta del Tablón de la Plaza.',
+    description: 'Saca una carta del Pregón del Rancho.',
   },
   {
     id: 23,
-    name: 'Vivero',
+    name: 'Vivero Dalia',
     shortName: 'Vivero',
     type: 'property',
     icon: 'leaf',
@@ -599,12 +599,12 @@ export const TILES: Tile[] = [
   },
   {
     id: 33,
-    name: 'Buzón',
-    shortName: 'Buzón',
+    name: 'Correo',
+    shortName: 'Correo',
     type: 'community',
     icon: 'mailbox',
     zone: 'Cumbres',
-    description: 'Saca una carta del Buzón Vecinal.',
+    description: 'Saca una carta del Correo de la Feria.',
   },
   {
     id: 34,
@@ -630,16 +630,16 @@ export const TILES: Tile[] = [
   },
   {
     id: 36,
-    name: 'Tablón',
-    shortName: 'Tablón',
+    name: 'Pregón',
+    shortName: 'Pregón',
     type: 'chance',
     icon: 'board',
     zone: 'Corazón',
-    description: 'Saca una carta del Tablón de la Plaza.',
+    description: 'Saca una carta del Pregón del Rancho.',
   },
   {
     id: 37,
-    name: 'Casa',
+    name: 'Casa del Pueblo',
     shortName: 'Casa',
     type: 'property',
     icon: 'townhall',
@@ -661,8 +661,8 @@ export const TILES: Tile[] = [
   },
   {
     id: 39,
-    name: 'Finca',
-    shortName: 'Finca',
+    name: 'Hacienda Bravía',
+    shortName: 'Bravía',
     type: 'property',
     icon: 'estate',
     zone: 'Corazón',
@@ -674,8 +674,8 @@ export const TILES: Tile[] = [
 ];
 
 export const CHANCE_CARDS: Card[] = [
-  { id: 'ch1', deck: 'chance', title: 'Calabaza Premiada', text: 'Tu cosecha ganó el listón dorado en la feria. Cobra $150.', icon: 'trophy', effect: { kind: 'cash', amount: 150 } },
-  { id: 'ch2', deck: 'chance', title: 'Brisa de Primavera', text: 'Avanza a Plaza del Sol y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
+  { id: 'ch1', deck: 'chance', title: 'Listón de la milpa', text: 'Tu cosecha ganó el listón dorado en la feria. Cobra $150.', icon: 'trophy', effect: { kind: 'cash', amount: 150 } },
+  { id: 'ch2', deck: 'chance', title: 'Canto del gallo', text: 'Avanza a Plaza del Gallo y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
   { id: 'ch3', deck: 'chance', title: 'Infusión de Romero', text: 'Guarda este pase para salir gratis de la Posada del Descanso.', icon: 'tea', effect: { kind: 'jail_card' } },
   { id: 'ch4', deck: 'chance', title: 'Carreta Expresa', text: 'Avanza hasta el camino de transporte más cercano.', icon: 'cart', effect: { kind: 'nearest_station' } },
   { id: 'ch5', deck: 'chance', title: 'Chubasco de Verano', text: 'Repara cercas y techos: paga $25 por mejora y $80 por finca completa.', icon: 'rain', effect: { kind: 'repairs', perGranero: 25, perHacienda: 80 } },
@@ -689,13 +689,13 @@ export const CHANCE_CARDS: Card[] = [
   { id: 'ch13', deck: 'chance', title: 'Noche de Estrellas', text: 'Avanza al Observatorio del Cerro. Si pasas SALIDA, cobra $200.', icon: 'telescope', effect: { kind: 'move_to', tileId: 31, collectStart: true } },
   { id: 'ch14', deck: 'chance', title: 'Tesorillo del Robledal', text: 'Encontraste una bolsa antigua junto al sendero. Cobra $120.', icon: 'coin', effect: { kind: 'cash', amount: 120 } },
   { id: 'ch15', deck: 'chance', title: 'Tablas del Muelle', text: 'Aporta madera para arreglar las tablas del muelle. Paga $40.', icon: 'saw', effect: { kind: 'cash', amount: -40 } },
-  { id: 'ch16', deck: 'chance', title: 'Tarde de Feria', text: 'Ve directo a la Pradera de Feria.', icon: 'festival', effect: { kind: 'move_to', tileId: 20, collectStart: true } },
+  { id: 'ch16', deck: 'chance', title: 'Jaripeo de domingo', text: 'Ve directo a la Pradera de Feria.', icon: 'festival', effect: { kind: 'move_to', tileId: 20, collectStart: true } },
   { id: 'ch17', deck: 'chance', title: 'Hallazgo en la Sierra', text: 'Desenterraste un cuarzo brillante. Cobra $180.', icon: 'gem', effect: { kind: 'cash', amount: 180 } },
   { id: 'ch18', deck: 'chance', title: 'Café de Olla', text: 'Avanza 4 casillas con energía renovada.', icon: 'sun', effect: { kind: 'move_relative', delta: 4 } },
 ];
 
 export const COMMUNITY_CARDS: Card[] = [
-  { id: 'co1', deck: 'community', title: 'Velada en la Fonda', text: 'Vendiste pasteles de zarzamora. Cobra $120.', icon: 'inn', effect: { kind: 'cash', amount: 120 } },
+  { id: 'co1', deck: 'community', title: 'Noche de antojitos', text: 'Vendiste pasteles de zarzamora. Cobra $120.', icon: 'inn', effect: { kind: 'cash', amount: 120 } },
   { id: 'co2', deck: 'community', title: 'Ronda de Sidra', text: 'Invitas sidra tibia de manzana a todos. Paga $20 a cada jugador.', icon: 'gift', effect: { kind: 'to_each_player', amount: 20 } },
   { id: 'co3', deck: 'community', title: 'Tónico de la Botica', text: 'Sal gratis de la Posada del Descanso cuando lo necesites.', icon: 'tea', effect: { kind: 'jail_card' } },
   { id: 'co4', deck: 'community', title: 'Cuidado del Establo', text: 'Revisión anual de vacas y gallinas. Paga $60.', icon: 'cow', effect: { kind: 'cash', amount: -60 } },
@@ -704,7 +704,7 @@ export const COMMUNITY_CARDS: Card[] = [
   { id: 'co7', deck: 'community', title: 'Canasta de Cumpleaños', text: 'Los vecinos te prepararon una sorpresa. Cobra $150.', icon: 'gift', effect: { kind: 'cash', amount: 150 } },
   { id: 'co8', deck: 'community', title: 'Guirnaldas de Flores', text: 'Compraste listones y ramos para la plaza. Paga $40.', icon: 'flower', effect: { kind: 'cash', amount: -40 } },
   { id: 'co9', deck: 'community', title: 'Jornada Agotadora', text: 'La boticaria Nora te manda a descansar a la Posada.', icon: 'bed', effect: { kind: 'go_to_jail' } },
-  { id: 'co10', deck: 'community', title: 'Amanecer en el Valle', text: 'Regresa a Plaza del Sol y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
+  { id: 'co10', deck: 'community', title: 'Amanecer en el Valle', text: 'Regresa a Plaza del Gallo y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
   { id: 'co11', deck: 'community', title: 'Premio Vecinal', text: 'Completaste una entrega para la Casa del Pueblo. Cobra $200.', icon: 'townhall', effect: { kind: 'cash', amount: 200 } },
   { id: 'co12', deck: 'community', title: 'Mano en la Cosecha', text: 'Todos agradecen tu ayuda en el trigo. Cobra $25 de cada jugador.', icon: 'wheat', effect: { kind: 'from_each_player', amount: 25 } },
   { id: 'co13', deck: 'community', title: 'Miel del Pinar', text: 'Tus colmenas ganaron medalla dorada. Cobra $130.', icon: 'star', effect: { kind: 'cash', amount: 130 } },
@@ -738,8 +738,8 @@ const streets = 'Salida Tienda Buzón Maíz Predial Sur Papel Pregón Dulces Tac
 export const CITY_TILES: Tile[] = TILES.map((tile,id) => ({
   ...tile, name: streets[id], shortName: streets[id],
   zone: tile.group ? ({
-    huertos:'La Esquina',ribera:'El Callejón',invernaderos:'Los Portales',miel:'Los Oficios',
-    mercado:'El Jardín',bosque:'La Alameda',lago:'El Centro',hacienda:'La Gran Plaza'
+    huertos:'La Cantera',ribera:'Callejón del Maíz',invernaderos:'Los Portales',miel:'Los Oficios',
+    mercado:'El Jardín',bosque:'La Alameda',lago:'El Centro',hacienda:'Plaza Mayor'
   })[tile.group] : 'Barrio',
   description: ['community','chance'].includes(tile.type) ? 'Saca una sorpresa del barrio.' :
     tile.type === 'tax' ? 'Paga $'+tile.taxAmount : tile.type === 'rest' ? 'Descansa en el kiosco.' : tile.description
@@ -750,7 +750,7 @@ export const stagesFor = (map?: string) => map === 'mexico'
 
 const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   ch1:['¡Se acabó la salsa!','La fila dio la vuelta a la cuadra. Cobra $135.',{kind:'cash',amount:135}],
-  ch2:['Desfile de faroles','Avanza a Plaza del Sol y cobra $200.',{kind:'move_to',tileId:0,collectStart:true}],
+  ch2:['Desfile de faroles','Avanza a Plaza del Gallo y cobra $200.',{kind:'move_to',tileId:0,collectStart:true}],
   ch4:['Última combi','Viaja a la siguiente ruta.',{kind:'nearest_station'}],
   ch5:['Aguacero','Cambia toldos por $15 cada mejora o $60 por plaza comercial.',{kind:'repairs',perGranero:15,perHacienda:60}],
   ch6:['¡El cambio!','Regresa tres casillas por tus monedas.',{kind:'move_relative',delta:-3}],

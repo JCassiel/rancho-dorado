@@ -28,10 +28,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'first_trade', title: 'Buen Trato', description: 'Completa un trueque con otro jugador.', icon: 'trade', xp: 80, condition: '1 trueque completado' },
   { id: 'auction_winner', title: 'Martillo de Oro', description: 'Gana una subasta de propiedad.', icon: 'hammer', xp: 90, condition: '1 subasta ganada' },
   { id: 'lucky_doubles', title: 'Doble Suerte', description: 'Saca dobles 3 veces en una partida.', icon: 'dice', xp: 75, condition: '3 dobles sacados' },
-  { id: 'plaza_regular', title: 'Viajero del Sol', description: 'Pasa por Plaza del Sol 4 veces.', icon: 'sun', xp: 90, condition: '4 vueltas completas' },
+  { id: 'plaza_regular', title: 'Viajero del Sol', description: 'Pasa por Plaza del Gallo 4 veces.', icon: 'sun', xp: 90, condition: '4 vueltas completas' },
   { id: 'rich_farmer', title: 'Alcancía Llena', description: 'Acumula $2,500 en efectivo.', icon: 'coin', xp: 140, condition: '$2,500 en efectivo' },
   { id: 'coop_hero', title: 'Espíritu de Pueblo', description: 'Gana una partida en modo Cooperativo.', icon: 'wheat', xp: 180, condition: 'Victoria cooperativa' },
-  { id: 'first_win', title: 'Campeón del Rancho', description: 'Gana tu primera partida de Rancho Relajo.', icon: 'trophy', xp: 200, condition: '1 victoria' },
+  { id: 'first_win', title: 'Campeón del Rancho', description: 'Gana tu primera partida de Rancho Bravío.', icon: 'trophy', xp: 200, condition: '1 victoria' },
   { id: 'veteran_turn', title: 'Granjero Constante', description: 'Juega al menos 10 turnos en una partida.', icon: 'clock', xp: 60, condition: '10 turnos jugados' },
 ];
 
@@ -42,7 +42,7 @@ export const FARMER_TITLES: { minLevel: number; title: string }[] = [
   { minLevel: 8, title: 'Maestro de Graneros' },
   { minLevel: 12, title: 'Guardián de la Cosecha' },
   { minLevel: 16, title: 'Hacendado Dorado' },
-  { minLevel: 20, title: 'Leyenda de Rancho Relajo' },
+  { minLevel: 20, title: 'Leyenda de Rancho Bravío' },
 ];
 
 export function getLevelFromXp(xp: number): {

@@ -51,6 +51,9 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
   if (state.pendingTrade && state.pendingTrade.toId === myPlayerId) {
     const from = state.players.find((p) => p.id === state.pendingTrade!.fromId);
     const t = state.pendingTrade;
+    const goods = (money:number, ids:number[], passes:number) =>
+      [money && '$'+money, ...ids.map(id=>esc(tilesFor(state.config.map)[id].name)), passes && passes+' pases']
+        .filter(Boolean).join(', ') || 'Nada';
     return `
       <div class="action-parchment accent-gold">
         <div class="ap-header">
@@ -58,10 +61,9 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
             ${from ? pxPortrait(from.avatar, 24) : pxIcon('trade', 20)}
             <span>Trueque de ${esc(from?.name ?? 'Vecino')}</span>
           </span>
-          <span class="ap-price tabular">
-            ${t.offerMoney > 0 ? `+$${t.offerMoney}` : ''}${t.offerTiles.length > 0 ? ` · ${t.offerTiles.length} propiedad(es)` : ''}
-          </span>
         </div>
+        <div class="trade-summary">Recibes <b>${goods(t.offerMoney,t.offerTiles,t.offerJailCards)}</b><br>
+          Entregas <b>${goods(t.requestMoney,t.requestTiles,t.requestJailCards)}</b></div>
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-accept-trade">${pxIcon('check', 16)} Aceptar</button>
           <button type="button" class="btn btn-danger" id="btn-reject-trade">${pxIcon('cross', 16)} Rechazar</button>
@@ -178,6 +180,7 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
           </span>
           <span class="ap-price tabular">$${price}</span>
         </div>
+        <div class="ap-sub">${canBuy ? 'Te quedan $'+(me.money-price)+' soles' : 'Te faltan $'+(price-me.money)+' soles'}${tile.rents ? ' · Renta base $'+tile.rents[0] : ''}</div>
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-buy" ${canBuy ? '' : 'disabled'}>
             ${pxIcon('coin', 18)} <span>Comprar ($${price})</span>
@@ -253,7 +256,7 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn): string {
     <div class="drawn-card-showcase ${isChance ? 'deck-chance' : 'deck-community'}">
       <div class="dc-ribbon">
         ${pxIcon(isChance ? 'board' : 'mailbox', 18)}
-        <span>${isChance ? 'Tablón de la Plaza' : 'Buzón Vecinal'}</span>
+        <span>${isChance ? 'Pregón del Rancho' : 'Correo de la Feria'}</span>
       </div>
       <div class="dc-art-badge">
         ${pxIcon(iconKey, 46)}
@@ -472,11 +475,11 @@ export function renderRulesHtml(map?:string): string {
   return `
     <div class="rules-list">
       <div class="rule-item">${pxIcon('sunflower', 20)}<p><strong>Objetivo:</strong> Haz crecer tu patrimonio. Sé el último jugador en pie o lidera el patrimonio al final de las rondas.</p></div>
-      ${map==='mexico' ? '<div class="rule-item"><p><strong>Negocios de México.</strong> Compra tres locales y recibe $75. El contador vuelve a cero y también incluye subastas y reparto inicial. El pregón y el buzón traen sorpresas.</p></div>':''}
+      ${map==='mexico' ? '<div class="rule-item"><p><strong>Barrio del Comal.</strong> Compra tres locales y recibe $75. El contador vuelve a cero y también incluye subastas y reparto inicial. El pregón y el buzón traen sorpresas.</p></div>':''}
       ${map!=='mexico' ? `<div class="rule-item"><p><strong>Cosecha.</strong> Cada nivel de mejora en tus fincas produce $${HARVEST_PER_LEVEL} extra al pasar por la Plaza. Los girasoles indican los niveles construidos.</p></div>` : ''}
       <div class="rule-item">${pxIcon('coin',20)}<p><strong>Hora pico.</strong> Ocho rondas sin subastas. Las rentas se duplican a partir de la quinta ronda.</p></div>
       <div class="rule-item">${pxIcon('dice', 20)}<p><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan a la <strong>Posada del Descanso</strong>.</p></div>
-      <div class="rule-item">${pxIcon('sun', 20)}<p><strong>Plaza del Sol (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong>.</p></div>
+      <div class="rule-item">${pxIcon('sun', 20)}<p><strong>Plaza del Gallo (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong>.</p></div>
       <div class="rule-item">${pxIcon('hammer', 20)}<p><strong>Comprar o subastar:</strong> Al caer en una propiedad libre puedes comprarla o abrir una <strong>subasta rápida</strong> (15 s). En cooperativo o al pasar el móvil puedes dejarla libre.</p></div>
       <div class="rule-item">${pxIcon('barn', 20)}<p><strong>Mejoras 3D:</strong> Al reunir todas las propiedades del mismo grupo mejoras de forma pareja: <em>${stagesFor(map).join(' → ')}</em>.</p></div>
       <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas.</strong> Paga al dueño al visitar su propiedad. Un grupo completo duplica la renta base. Las propiedades hipotecadas no cobran. Si te falta dinero vende mejoras o hipoteca desde tu lista de propiedades antes de declararte en bancarrota.</p></div>

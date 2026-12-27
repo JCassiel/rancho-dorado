@@ -180,6 +180,25 @@ export class CharacterRig {
       hat.box(ink, 0, 0.8, 0.215, 0.04, 0.016, 0.02);
     };
     switch (avatar) {
+      case 'fox':
+        this.addAccessory(0, outfitMat, darkMat, goldMat);
+        for (const k of [-1,1]) gear.box('#d82c31',k*.055,.55,.17,.066,.18,.046,k*.58);
+        gear.ball(gold,0,.61,.197,.035);
+        break;
+      case 'cow':
+        for (const k of [-1,1]) {
+          hat.add(new THREE.ConeGeometry(.065,.19,8),white,k*.17,1.03,0,-k*.45);
+          hat.ball(ink,k*.19,.94,.03,.075);
+        }
+        gear.add(new THREE.CylinderGeometry(.04,.085,.12,8),gold,0,.53,.18);
+        break;
+      case 'chick':
+        for(let i=0;i<8;i++){
+          const angle=i*Math.PI/4;
+          hat.ball('#ff9732',.14+.093*Math.cos(angle),.99+.093*Math.sin(angle),.14,.054);
+        }
+        hat.ball('#76391f',.14,.99,.176,.074);
+        break;
       case 'brisa':
         hat.box('#06a6ae',0,1,0,.48,.12,.44);
         hat.box(gold,0,1.12,0,.62,.045,.085,.15);
@@ -291,7 +310,7 @@ export class CharacterRig {
         gear.ball(gold, 0.347, 0.68, 0.232, 0.055);
         break;
       default:
-        this.addAccessory(avatar === 'fox' ? 0 : hash % 6, outfitMat, darkMat, goldMat);
+        this.addAccessory(hash % 6, outfitMat, darkMat, goldMat);
     }
     this.bodyPivot.add(hat.bake());
     this.bodyPivot.add(gear.bake());

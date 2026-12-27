@@ -369,10 +369,10 @@ function awardPlazaPass(state: GameState, player: Player): void {
   player.stats.timesPassedStart += 1;
   collectHarvest(state, player);
   const reason = player.avatar === 'pico_picoso'
-    ? 'Paso por Plaza del Sol · Pico Picoso'
-    : 'Paso por Plaza del Sol';
+    ? 'Paso por Plaza del Gallo · Pico Picoso'
+    : 'Paso por Plaza del Gallo';
   recordMoneyEvent(state, player.id, amount, reason, 'start', { tileId: 0 });
-  addLog(state, `${player.emoji} ${player.name} pasó por Plaza del Sol y cobró $${amount}.`, 'good');
+  addLog(state, `${player.emoji} ${player.name} pasó por Plaza del Gallo y cobró $${amount}.`, 'good');
 }
 
 function collectHarvest(state: GameState, player: Player) {
@@ -417,6 +417,7 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
   if(state.config.mode==='boom') mult*=1+.1*(state.roundNumber-1);
   if(state.config.mode==='sprint' && state.roundNumber>=5) mult*=2;
   if (state.activeEvent) {
+    mult *= state.activeEvent.rentMultiplier;
     if (state.activeEvent.bonusGroup && tile.group === state.activeEvent.bonusGroup) {
       mult *= 1.25;
     }
@@ -633,7 +634,7 @@ function checkCoopVictory(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Rancho Relajo alcanzó su meta.', 'good');
+    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Rancho Bravío alcanzó su meta.', 'good');
     return true;
   }
   return false;
@@ -727,7 +728,7 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
   setTurnDeadline(state);
 
   const first = getCurrentPlayer(state)!;
-  addLog(state, `🌾 ¡Comienza Rancho Relajo! Turno de ${first.emoji} ${first.name}.`, 'good');
+  addLog(state, `🌾 ¡Comienza Rancho Bravío! Turno de ${first.emoji} ${first.name}.`, 'good');
   return { state };
 }
 
@@ -1766,7 +1767,7 @@ function checkWinner(state: GameState): boolean {
       state.pendingDebt = null;
       state.auction = null;
       state.turnDeadlineAt = null;
-      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Rancho Relajo!`, 'good');
+      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Rancho Bravío!`, 'good');
       return true;
     }
   }
@@ -1776,7 +1777,7 @@ function checkWinner(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Rancho Relajo!`, 'good');
+    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Rancho Bravío!`, 'good');
     return true;
   }
   return false;
@@ -1852,7 +1853,9 @@ function advanceTurn(state: GameState): void {
         if (state.config.mode === 'fiesta' && state.config.weatherEvents && state.roundNumber % 3 === 0) {
           const seasonIdx = Math.floor(state.roundNumber / 3) % SEASON_ORDER.length;
           state.season = SEASON_ORDER[seasonIdx];
-          const evtIdx = Math.floor(state.roundNumber / 3) % FESTIVAL_EVENTS.length;
+          // Continue from the seeded opening event, including after a saved game.
+          const previous = FESTIVAL_EVENTS.findIndex(event => event.id === state.activeEvent?.id);
+          const evtIdx = (previous + 1) % FESTIVAL_EVENTS.length;
           const def = FESTIVAL_EVENTS[evtIdx];
           state.activeEvent = createActiveEvent(def, state.roundNumber);
           state.weather = def.weather;
