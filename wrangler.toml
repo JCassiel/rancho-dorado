@@ -10,7 +10,8 @@ routes = [
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = true
+# Keep HTML, API and WebSocket handling in the Worker. Serve Vite assets directly.
+run_worker_first = ["/*", "!/assets/*"]
 not_found_handling = "single-page-application"
 
 [[durable_objects.bindings]]

@@ -55,6 +55,9 @@ export class GameSocket {
   private closedByUser = false;
   private reconnectTimer: number | null = null;
   private pingTimer: number | null = null;
+  private failures = 0;
+  private idlePings = 0;
+  private activeGame = false;
   private onMessage: (msg: ServerMessage) => void;
   private onStatus: (connected: boolean) => void;
   private onOpenCallback: () => void;
@@ -71,8 +74,26 @@ export class GameSocket {
     this.onMessage = handlers.onMessage;
     this.onStatus = handlers.onStatus;
     this.onOpenCallback = handlers.onOpen;
-    this.connect();
+    document.addEventListener('visibilitychange', this.syncConnection);
+    window.addEventListener('online', this.syncConnection);
+    window.addEventListener('offline', this.syncConnection);
+    this.syncConnection();
   }
+
+  private available(): boolean {
+    return !this.closedByUser && !document.hidden && navigator.onLine;
+  }
+
+  private syncConnection = (): void => {
+    this.stopPing();
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (!this.available()) return;
+    if (!this.ws) this.connect();
+    else if (this.ws.readyState === WebSocket.OPEN) this.startPing();
+  };
 
   private connect(): void {
     if (this.closedByUser) return;
@@ -82,6 +103,7 @@ export class GameSocket {
     this.ws = ws;
 
     ws.addEventListener('open', () => {
+      if (this.closedByUser) return;
       this.onStatus(true);
       this.startPing();
       this.onOpenCallback();
@@ -90,6 +112,12 @@ export class GameSocket {
     ws.addEventListener('message', (ev) => {
       try {
         const msg = JSON.parse(String(ev.data)) as ServerMessage;
+        if (this.closedByUser) return;
+        if (msg.type === 'STATE') {
+          this.failures = 0;
+          this.activeGame = msg.state.phase !== 'lobby' && msg.state.phase !== 'finished';
+          this.startPing();
+        }
         this.onMessage(msg);
       } catch {
         // ignore invalid json
@@ -99,8 +127,11 @@ export class GameSocket {
     ws.addEventListener('close', () => {
       this.stopPing();
       if (!this.closedByUser) {
+        this.ws = null;
         this.onStatus(false);
-        this.reconnectTimer = window.setTimeout(() => this.connect(), 1800);
+        if (!this.available()) return;
+        const delay = Math.min(30000, 1800 * 2 ** this.failures++);
+        this.reconnectTimer = window.setTimeout(this.syncConnection, delay * (1 + Math.random() * 0.25));
       }
     });
 
@@ -111,14 +142,26 @@ export class GameSocket {
 
   private startPing(): void {
     this.stopPing();
-    this.pingTimer = window.setInterval(() => {
+    this.idlePings = 0;
+    this.schedulePing();
+  }
+
+  private schedulePing(): void {
+    // STATE already proves liveness. PONG alone does not indicate game activity.
+    if (!this.available() || (!this.activeGame && this.idlePings >= 2)) return;
+    const delay = this.activeGame ? 20000 : 45000 * 2 ** this.idlePings * (1 + Math.random() * 0.2);
+    this.pingTimer = window.setTimeout(() => {
+      this.pingTimer = null;
+      if (!this.available()) return;
       this.send({ type: 'PING' });
-    }, 20000);
+      this.idlePings++;
+      this.schedulePing();
+    }, delay);
   }
 
   private stopPing(): void {
     if (this.pingTimer !== null) {
-      clearInterval(this.pingTimer);
+      clearTimeout(this.pingTimer);
       this.pingTimer = null;
     }
   }
@@ -131,11 +174,10 @@ export class GameSocket {
 
   close(): void {
     this.closedByUser = true;
-    this.stopPing();
-    if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
+    document.removeEventListener('visibilitychange', this.syncConnection);
+    window.removeEventListener('online', this.syncConnection);
+    window.removeEventListener('offline', this.syncConnection);
+    this.syncConnection();
     this.ws?.close();
     this.ws = null;
   }
