@@ -1,9 +1,9 @@
 import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
 import { MODE_DESCRIPTIONS } from '../../shared/content';
-import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState } from '../../shared/types';
+import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
 import { getDailyMissions, getLevelFromXp } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
-import type { PlayerProfile } from '../progression';
+import { getDisplayTitle, isAvatarUnlocked, type PlayerProfile } from '../progression';
 import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
 import { renderVillageBackdropHtml } from './villageBackdrop';
 
@@ -15,6 +15,43 @@ function esc(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function renderHouseRulesBox(rules: HouseRules | undefined, editable: boolean): string {
+  const hr = {
+    freeParkingPot: Boolean(rules?.freeParkingPot),
+    doubleOnStart: Boolean(rules?.doubleOnStart),
+    noRentInJail: Boolean(rules?.noRentInJail),
+    buildingScarcity: rules?.buildingScarcity !== false,
+    jailFine: rules?.jailFine ?? 50,
+  };
+  const dis = editable ? '' : 'disabled';
+  const summary = [
+    hr.freeParkingPot ? 'Bote Feria' : null,
+    hr.doubleOnStart ? 'Salida ×2' : null,
+    hr.noRentInJail ? 'Sin renta en Cárcel' : null,
+    hr.buildingScarcity ? 'Escasez 32/12' : 'Obras ilimitadas',
+    `Fianza $${hr.jailFine}`,
+  ].filter(Boolean).join(' · ');
+
+  return `
+    <details class="house-rules-box">
+      <summary>${pxIcon('gear', 16)} <span>Reglas de casa</span><small>${esc(summary)}</small></summary>
+      <div class="hr-grid">
+        <label class="setting-toggle"><input type="checkbox" id="hr-pot" ${hr.freeParkingPot ? 'checked' : ''} ${dis} /> <span>Bote en Feria/Kiosco (impuestos y fianzas)</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="hr-double-start" ${hr.doubleOnStart ? 'checked' : ''} ${dis} /> <span>Doble al caer exacto en Salida ($400)</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="hr-no-rent-jail" ${hr.noRentInJail ? 'checked' : ''} ${dis} /> <span>Sin cobrar renta estando en la Cárcel</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="hr-scarcity" ${hr.buildingScarcity ? 'checked' : ''} ${dis} /> <span>Escasez clásica (32 casas / 12 haciendas)</span></label>
+        <label class="kv-row hr-fine-row">
+          <span>Fianza de Cárcel</span>
+          <select class="parchment-select" id="hr-jail-fine" ${dis}>
+            <option value="50" ${hr.jailFine === 50 ? 'selected' : ''}>$50 (Clásica)</option>
+            <option value="100" ${hr.jailFine === 100 ? 'selected' : ''}>$100 (Alta)</option>
+          </select>
+        </label>
+      </div>
+    </details>
+  `;
+}
+
 export interface LobbyCallbacks {
   onMapChange: (map:MapId)=>void;
   onNameChange: (name: string) => void;
@@ -23,10 +60,12 @@ export interface LobbyCallbacks {
   onModeChange: (mode: GameMode) => void;
   onBotCountChange: (count: number) => void;
   onBotDifficultyChange: (diff: BotDifficulty) => void;
+  onHouseRulesChange: (patch: Partial<HouseRules>) => void;
   onStartLocal: () => void;
   onJoinCodeChange: (code: string) => void;
   onCreateRoom: () => void;
   onJoinRoom: () => void;
+  onSpectateRoom: () => void;
   onStartGame: () => void;
   onRoundsChange: (rounds: number | null) => void;
   onAddBotOnline: () => void;
@@ -52,6 +91,7 @@ export function renderLobby(
     savedRound?: number;
     botCount: number;
     botDifficulty: BotDifficulty;
+    houseRules?: HouseRules;
     joinCode: string;
     busy: boolean;
     state: GameState | null;
@@ -65,7 +105,23 @@ export function renderLobby(
 ): void {
   const { state, myPlayerId } = opts;
   const lvl = getLevelFromXp(opts.profile.xp);
+  const displayTitle = getDisplayTitle(opts.profile);
+  const playStreak = opts.profile.dailyPlayStreak?.count ?? 0;
   const selectedAvatarDef = AVATARS.find((a) => a.id === opts.avatar) ?? AVATARS[0];
+
+  const bindHouseRules = (editable: boolean) => {
+    if (!editable) return;
+    root.querySelector<HTMLInputElement>('#hr-pot')?.addEventListener('change', (e) =>
+      cb.onHouseRulesChange({ freeParkingPot: (e.target as HTMLInputElement).checked }));
+    root.querySelector<HTMLInputElement>('#hr-double-start')?.addEventListener('change', (e) =>
+      cb.onHouseRulesChange({ doubleOnStart: (e.target as HTMLInputElement).checked }));
+    root.querySelector<HTMLInputElement>('#hr-no-rent-jail')?.addEventListener('change', (e) =>
+      cb.onHouseRulesChange({ noRentInJail: (e.target as HTMLInputElement).checked }));
+    root.querySelector<HTMLInputElement>('#hr-scarcity')?.addEventListener('change', (e) =>
+      cb.onHouseRulesChange({ buildingScarcity: (e.target as HTMLInputElement).checked }));
+    root.querySelector('#hr-jail-fine')?.addEventListener('change', (e) =>
+      cb.onHouseRulesChange({ jailFine: Number((e.target as HTMLSelectElement).value) || 50 }));
+  };
 
   if (state && state.phase === 'lobby' && myPlayerId) {
     const me = state.players.find((p) => p.id === myPlayerId);
@@ -124,6 +180,7 @@ export function renderLobby(
                 ? 'Al cerrar la ronda ' + state.config.maxRounds + ' gana el mayor patrimonio.'
                 : 'Gana el último vecino en pie.'}</span>
             </div>` : ''}
+            ${renderHouseRulesBox(state.config.houseRules, Boolean(me?.isHost))}
             <div class="section-heading">
               ${pxIcon('users', 18)} <span>Vecinos en la plaza</span>
             </div>
@@ -192,6 +249,7 @@ export function renderLobby(
     root.querySelector('#btn-share-link')?.addEventListener('click', cb.onShareInvite);
     root.querySelector('#room-rounds')?.addEventListener('change', e =>
       cb.onRoundsChange(Number((e.target as HTMLSelectElement).value) || null));
+    bindHouseRules(Boolean(me?.isHost));
     root.querySelector('#btn-start-game')?.addEventListener('click', cb.onStartGame);
     root.querySelector('#btn-add-bot-online')?.addEventListener('click', cb.onAddBotOnline);
     root.querySelectorAll<HTMLButtonElement>('[data-remove-bot]').forEach((btn) => {
@@ -218,7 +276,7 @@ export function renderLobby(
           <div class="profile-badge">
             <span class="lvl-pill tabular">Niv. ${lvl.level}</span>
             <div class="lvl-meta">
-              <span class="lvl-title">${esc(lvl.title)}</span>
+              <span class="lvl-title">${esc(displayTitle)}${playStreak > 0 ? ` · Racha ${playStreak}d` : ''}</span>
               <div class="xp-track"><div class="xp-fill" style="width:${lvl.progressPct}%;"></div></div>
             </div>
           </div>
@@ -296,21 +354,23 @@ export function renderLobby(
             </div>
 
             <div class="avatar-picker-grid">
-              ${roster(opts.map).map(
-                (a) => `
+              ${roster(opts.map).map((a) => {
+                const unlocked = isAvatarUnlocked(a, opts.profile);
+                return `
                 <button
                   type="button"
-                  class="avatar-tile ${a.id === opts.avatar ? 'selected' : ''}"
+                  class="avatar-tile ${a.id === opts.avatar ? 'selected' : ''} ${unlocked ? '' : 'is-locked'}"
                   data-avatar="${a.id}"
                   style="--p-color:${a.color};"
-                  aria-label="${esc(a.name)} — ${esc(a.title)}"
+                  aria-label="${esc(a.name)} — ${unlocked ? esc(a.title) : esc(a.unlockHint || 'Bloqueado')}"
                   aria-pressed="${a.id === opts.avatar}"
+                  ${unlocked ? '' : `title="${esc(a.unlockHint || 'Desbloqueable jugando')}" disabled`}
                 >
-                  <span class="at-portrait">${pxPortrait(a.id, 42)}</span>
+                  <span class="at-portrait">${pxPortrait(a.id, 42)}${unlocked ? '' : '<em class="lock-chip" aria-hidden="true">★</em>'}</span>
                   <span class="at-name">${esc(a.name)}</span>
-                  <span class="at-role">${esc(a.title.split(' ')[0])}</span>
-                </button>`,
-              ).join('')}
+                  <span class="at-role">${unlocked ? esc(a.title.split(' ')[0]) : `${a.unlockSeeds} sem.`}</span>
+                </button>`;
+              }).join('')}
             </div>
           </div>
 
@@ -355,6 +415,8 @@ export function renderLobby(
               </div>
             </div>
 
+            ${renderHouseRulesBox(opts.houseRules, true)}
+
             <div class="mode-summary" aria-live="polite">
               ${pxIcon(getModeIconName(choice.id),32)}
               <div><strong>${esc(choice.name)} · $${choice.preset.startingMoney} por persona</strong>
@@ -385,6 +447,9 @@ export function renderLobby(
                 ${pxIcon('door', 18)} <span>Entrar</span>
               </button>
             </div>
+            <button type="button" class="btn btn-parchment" id="btn-spectate-room" ${opts.busy ? 'disabled' : ''}>
+              ${pxIcon('eye', 18)} <span>Observar sala con código</span>
+            </button>
           `
           }
 
@@ -419,9 +484,11 @@ export function renderLobby(
   root.querySelector('#sel-diff')?.addEventListener('change', (e) => {
     cb.onBotDifficultyChange((e.target as HTMLSelectElement).value as BotDifficulty);
   });
+  bindHouseRules(true);
   root.querySelector('#btn-start-local')?.addEventListener('click', cb.onStartLocal);
   root.querySelector('#btn-create-room')?.addEventListener('click', cb.onCreateRoom);
   root.querySelector('#btn-join-room')?.addEventListener('click', cb.onJoinRoom);
+  root.querySelector('#btn-spectate-room')?.addEventListener('click', cb.onSpectateRoom);
   root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
   root.querySelector('#btn-open-achievements')?.addEventListener('click', cb.onOpenAchievements);
   root.querySelector('#btn-open-tutorial')?.addEventListener('click', cb.onOpenTutorial);

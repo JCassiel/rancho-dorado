@@ -401,6 +401,22 @@ export class AudioEngine {
     this.sfxTone(165, 110, 0.26, 'sawtooth', 0.09, 0.16);
   }
 
+  playJailEscape(): void {
+    this.sfxTone(392, 494, 0.11, 'triangle', 0.16, 0);
+    this.sfxTone(523.25, 659.25, 0.14, 'triangle', 0.18, 0.09);
+    this.sfxTone(783.99, 783.99, 0.22, 'sine', 0.17, 0.18);
+  }
+
+  playJackpot(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((hz, i) => this.sfxTone(hz, hz * 1.01, 0.22, 'sine', 0.18, i * 0.065));
+  }
+
+  playEmote(): void {
+    this.sfxTone(620, 740, 0.07, 'sine', 0.11, 0);
+    this.sfxTone(780, 920, 0.08, 'sine', 0.09, 0.055);
+  }
+
   playWin(): void {
     const fanfare = [523.25, 659.25, 783.99, 659.25, 1046.5, 1318.5];
     const times = [0, 0.09, 0.18, 0.27, 0.36, 0.48];

@@ -40,6 +40,37 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'coop_hero', title: 'Espíritu de Pueblo', description: 'Gana una partida en modo Cooperativo.', icon: 'wheat', xp: 180, condition: 'Victoria cooperativa' },
   { id: 'first_win', title: 'Campeón del Rancho', description: 'Gana tu primera partida de Rancho Bravío.', icon: 'trophy', xp: 200, condition: '1 victoria' },
   { id: 'veteran_turn', title: 'Granjero Constante', description: 'Juega al menos 10 turnos en una partida.', icon: 'clock', xp: 60, condition: '10 turnos jugados' },
+  { id: 'jail_bird', title: 'Tras las Rejas', description: 'Pisa la Cárcel por primera vez.', icon: 'jail', xp: 40, condition: '1 visita a la Cárcel' },
+  { id: 'jail_doubles', title: 'Fuga con Dobles', description: 'Sal de la Cárcel sacando dobles.', icon: 'dice', xp: 100, condition: 'Escapa con dobles' },
+  { id: 'jail_bail', title: 'Fianza Pagada', description: 'Sal de la Cárcel pagando la fianza.', icon: 'coin', xp: 70, condition: 'Paga fianza' },
+  { id: 'jail_card_use', title: 'Carta bajo la Manga', description: 'Usa una Carta de Libertad para salir de la Cárcel.', icon: 'key', xp: 85, condition: 'Usa Carta de Libertad' },
+  { id: 'free_parking_jackpot', title: 'Bote de la Feria', description: 'Cobra el bote acumulado en Feria o Kiosco.', icon: 'gift', xp: 110, condition: 'Gana un bote acumulado' },
+  { id: 'mortgage_pro', title: 'Rescate Financiero', description: 'Hipoteca y vuelve a deshipotecar una propiedad.', icon: 'shield', xp: 95, condition: '1 hipoteca y 1 deshipoteca' },
+  { id: 'debt_survivor', title: 'Contra las Cuerdas', description: 'Liquida una deuda pendiente sin quebrar.', icon: 'warning', xp: 120, condition: 'Sobrevive a una deuda' },
+  { id: 'win_streak_3', title: 'Imparable', description: 'Alcanza una racha de 3 victorias seguidas.', icon: 'crown', xp: 200, condition: 'Racha de 3 victorias' },
+  { id: 'monopoly_emperor', title: 'Imperio del Valle', description: 'Domina 2 grupos de color completos a la vez.', icon: 'crown', xp: 240, condition: '2 grupos completos' },
+];
+
+export interface PlayerTitleDef {
+  id: string;
+  label: string;
+  requirement: string;
+  minLevel?: number;
+  achievementId?: string;
+  minWins?: number;
+  minSeeds?: number;
+}
+
+export const PLAYER_TITLES: PlayerTitleDef[] = [
+  { id: 'auto', label: 'Según nivel', requirement: 'Automático' },
+  { id: 'novato', label: 'Novato del Rancho', requirement: 'Disponible desde el inicio' },
+  { id: 'fugitivo', label: 'Fugitivo de la Cárcel', requirement: 'Logro: Fuga con Dobles o Fianza', achievementId: 'jail_doubles' },
+  { id: 'magnate', label: 'Magnate del Valle', requirement: 'Logro: Dueño del Valle', achievementId: 'land_baron' },
+  { id: 'subastero', label: 'Rey de la Subasta', requirement: 'Logro: Martillo de Oro', achievementId: 'auction_winner' },
+  { id: 'comerciante', label: 'Maestro del Trueque', requirement: 'Logro: Buen Trato', achievementId: 'first_trade' },
+  { id: 'arquitecto', label: 'Arquitecto de Haciendas', requirement: 'Logro: Hacienda Dorada', achievementId: 'finca_completa' },
+  { id: 'campeon', label: 'Campeón del Rancho', requirement: 'Logro: Campeón del Rancho', achievementId: 'first_win' },
+  { id: 'leyenda', label: 'Leyenda de Rancho Bravío', requirement: '3 victorias o 100 semillas', minWins: 3, minSeeds: 100 },
 ];
 
 export const FARMER_TITLES: { minLevel: number; title: string }[] = [
@@ -80,25 +111,65 @@ export interface DailyMissionDef {
   description: string;
   icon: string;
   target: number;
-  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted';
+  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes';
   rewardXp: number;
+  rewardSeeds?: number;
+}
+
+export interface WeeklyMissionDef {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  target: number;
+  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes' | 'wins';
+  rewardXp: number;
+  rewardSeeds: number;
 }
 
 const MISSION_POOL: DailyMissionDef[] = [
-  { id: 'm_buy_2', title: 'Comprador Madrugador', description: 'Compra 2 propiedades hoy.', icon: 'house', target: 2, metric: 'propertiesBought', rewardXp: 80 },
-  { id: 'm_buy_4', title: 'Terrateniente del Día', description: 'Compra 4 propiedades hoy.', icon: 'crown', target: 4, metric: 'propertiesBought', rewardXp: 130 },
-  { id: 'm_build_2', title: 'Obra en el Rancho', description: 'Construye 2 mejoras hoy.', icon: 'barn', target: 2, metric: 'buildsDone', rewardXp: 90 },
-  { id: 'm_rent_300', title: 'Cosecha Activa', description: 'Cobra $300 en rentas hoy.', icon: 'coin', target: 300, metric: 'rentCollected', rewardXp: 100 },
-  { id: 'm_rent_600', title: 'Recaudador Dorado', description: 'Cobra $600 en rentas hoy.', icon: 'gem', target: 600, metric: 'rentCollected', rewardXp: 140 },
-  { id: 'm_turns_8', title: 'Vuelta Completa', description: 'Juega 8 turnos en el valle.', icon: 'dice', target: 8, metric: 'turnsTaken', rewardXp: 60 },
-  { id: 'm_turns_12', title: 'Jornada Completa', description: 'Juega 12 turnos en el valle.', icon: 'clock', target: 12, metric: 'turnsTaken', rewardXp: 95 },
-  { id: 'm_trade_1', title: 'Vecino Amigable', description: 'Completa 1 trueque hoy.', icon: 'trade', target: 1, metric: 'tradesCompleted', rewardXp: 95 },
+  { id: 'm_buy_2', title: 'Comprador Madrugador', description: 'Compra 2 propiedades hoy.', icon: 'house', target: 2, metric: 'propertiesBought', rewardXp: 80, rewardSeeds: 8 },
+  { id: 'm_buy_4', title: 'Terrateniente del Día', description: 'Compra 4 propiedades hoy.', icon: 'crown', target: 4, metric: 'propertiesBought', rewardXp: 130, rewardSeeds: 12 },
+  { id: 'm_build_2', title: 'Obra en el Rancho', description: 'Construye 2 mejoras hoy.', icon: 'barn', target: 2, metric: 'buildsDone', rewardXp: 90, rewardSeeds: 8 },
+  { id: 'm_rent_300', title: 'Cosecha Activa', description: 'Cobra $300 en rentas hoy.', icon: 'coin', target: 300, metric: 'rentCollected', rewardXp: 100, rewardSeeds: 10 },
+  { id: 'm_rent_600', title: 'Recaudador Dorado', description: 'Cobra $600 en rentas hoy.', icon: 'gem', target: 600, metric: 'rentCollected', rewardXp: 140, rewardSeeds: 14 },
+  { id: 'm_turns_8', title: 'Vuelta Completa', description: 'Juega 8 turnos en el valle.', icon: 'dice', target: 8, metric: 'turnsTaken', rewardXp: 60, rewardSeeds: 6 },
+  { id: 'm_turns_12', title: 'Jornada Completa', description: 'Juega 12 turnos en el valle.', icon: 'clock', target: 12, metric: 'turnsTaken', rewardXp: 95, rewardSeeds: 9 },
+  { id: 'm_trade_1', title: 'Vecino Amigable', description: 'Completa 1 trueque hoy.', icon: 'trade', target: 1, metric: 'tradesCompleted', rewardXp: 95, rewardSeeds: 10 },
+];
+
+const WEEKLY_POOL: WeeklyMissionDef[] = [
+  { id: 'w_buy_10', title: 'Expansión Semanal', description: 'Compra 10 propiedades esta semana.', icon: 'house', target: 10, metric: 'propertiesBought', rewardXp: 240, rewardSeeds: 25 },
+  { id: 'w_build_8', title: 'Gran Maestro de Obra', description: 'Construye 8 mejoras esta semana.', icon: 'barn', target: 8, metric: 'buildsDone', rewardXp: 260, rewardSeeds: 28 },
+  { id: 'w_rent_1800', title: 'Temporada Dorada', description: 'Cobra $1,800 en rentas esta semana.', icon: 'gem', target: 1800, metric: 'rentCollected', rewardXp: 300, rewardSeeds: 35 },
+  { id: 'w_wins_2', title: 'Doble Corona', description: 'Gana 2 partidas esta semana.', icon: 'trophy', target: 2, metric: 'wins', rewardXp: 320, rewardSeeds: 40 },
+  { id: 'w_jail_2', title: 'Espíritu Libre', description: 'Escapa de la Cárcel 2 veces esta semana.', icon: 'key', target: 2, metric: 'jailEscapes', rewardXp: 220, rewardSeeds: 24 },
 ];
 
 export function getDailyMissions(dateStr: string): DailyMissionDef[] {
   const rng = mulberry32(hashSeed(`missions:${dateStr}`));
   const pool = [...MISSION_POOL];
   const out: DailyMissionDef[] = [];
+  for (let i = 0; i < 3 && pool.length > 0; i++) {
+    const idx = Math.floor(rng() * pool.length);
+    out.push(pool.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+export function getWeekKey(date = new Date()): string {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+export function getWeeklyMissions(weekKey: string): WeeklyMissionDef[] {
+  const rng = mulberry32(hashSeed(`weekly:${weekKey}`));
+  const pool = [...WEEKLY_POOL];
+  const out: WeeklyMissionDef[] = [];
   for (let i = 0; i < 3 && pool.length > 0; i++) {
     const idx = Math.floor(rng() * pool.length);
     out.push(pool.splice(idx, 1)[0]);
@@ -116,8 +187,10 @@ export function getAchievementProgress(
       tradesCompleted: number;
       auctionsWon: number;
       timesPassedStart: number;
+      jailEscapes?: number;
     };
     wins: number;
+    bestStreak?: number;
     discoveredSecrets: string[];
   },
 ): { current: number; target: number } | null {
@@ -138,6 +211,7 @@ export function getAchievementProgress(
     case 'auction_winner': return { current: Math.min(1, s.auctionsWon), target: 1 };
     case 'plaza_regular': return { current: Math.min(4, s.timesPassedStart), target: 4 };
     case 'first_win': return { current: Math.min(1, profile.wins), target: 1 };
+    case 'win_streak_3': return { current: Math.min(3, profile.bestStreak ?? 0), target: 3 };
     default: return null;
   }
 }
@@ -148,16 +222,18 @@ export function evaluateAchievements(
   myPlayerId: string,
   prevUnlockedIds: string[],
   prevDiscoveredIds: string[] = [],
+  profileBestStreak = 0,
 ): { newlyUnlocked: AchievementDef[]; xpEarned: number } {
   const unlocked = new Set(prevUnlockedIds);
   const newlyUnlocked: AchievementDef[] = [];
   const me = gameState.players.find((p) => p.id === myPlayerId);
 
-  const hasFullGroup = me
-    ? Object.values(GROUP_META).some((g) =>
+  const fullGroupsCount = me
+    ? Object.values(GROUP_META).filter((g) =>
         g.tiles.every((tid) => gameState.properties[tid]?.ownerId === me.id),
-      )
-    : false;
+      ).length
+    : 0;
+  const hasFullGroup = fullGroupsCount >= 1;
   const hasMaxLevel = me
     ? Object.values(gameState.properties).some((p) => p.ownerId === me.id && p.level >= 5)
     : false;
@@ -194,6 +270,15 @@ export function evaluateAchievements(
     coop_hero: Boolean(gameState.coopWon),
     first_win: gameState.phase === 'finished' && (gameState.config.mode === 'coop' ? gameState.coopWon : gameState.winnerId === myPlayerId || Boolean(me?.team && gameState.winnerTeam === me.team)),
     veteran_turn: stats.turnsTaken >= 10,
+    jail_bird: (stats.jailVisits ?? 0) >= 1,
+    jail_doubles: (stats.jailDoublesEscapes ?? 0) >= 1,
+    jail_bail: (stats.jailBailPaid ?? 0) >= 1,
+    jail_card_use: (stats.jailCardsUsed ?? 0) >= 1,
+    free_parking_jackpot: (stats.jackpotsWon ?? 0) >= 1,
+    mortgage_pro: (stats.mortgagesDone ?? 0) >= 1 && (stats.unmortgagesDone ?? 0) >= 1,
+    debt_survivor: (stats.debtsSurvived ?? 0) >= 1,
+    win_streak_3: profileBestStreak >= 3,
+    monopoly_emperor: fullGroupsCount >= 2,
   };
 
   let xpEarned = 0;

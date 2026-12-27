@@ -230,11 +230,11 @@ function getTileHeaderAccent(tile: Tile): { color: string; label: string } {
     case 'start':
       return { color: '#D69412', label: 'PLAZA DEL SOL' };
     case 'jail':
-      return { color: '#7A4E2D', label: 'LA POSADA' };
+      return { color: '#4B5563', label: 'CÁRCEL' };
     case 'rest':
       return { color: '#3F8B4F', label: tile.name==='Kiosco'?'KIOSCO':'LA FERIA' };
     case 'go_to_jail':
-      return { color: '#CC593D', label: 'SIESTA' };
+      return { color: '#B8382C', label: 'VE A LA CÁRCEL' };
     default:
       return { color: '#7A4E2D', label: tile.zone.toUpperCase() };
   }
@@ -277,12 +277,40 @@ export function createTileTexture(
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
   ctx.fillRect(0, 0, 256, 18);
 
+  if (tile.type === 'jail' && canPath) {
+    // Crisp prison bars vignette + "VISITA" stamp so Jail is unmistakable on the board.
+    ctx.save();
+    ctx.fillStyle = '#272D36';
+    ctx.fillRect(172, 18, 66, 62);
+    ctx.fillStyle = '#CBD5E1';
+    for (let i = 0; i < 4; i++) ctx.fillRect(181 + i * 15, 22, 5, 54);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(176, 46, 58, 5);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.font = '800 18px "Nunito", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('VISITA', 112, 66);
+    ctx.restore();
+  } else if (tile.type === 'go_to_jail' && canPath) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 220, 120, 0.35)';
+    ctx.lineWidth = 8;
+    for (let x = -40; x < 290; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x - 26, 93);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = getContrastTextColor(color);
   const badgeX = visual.orientation === 'horizontal-left' ? 214 : 42;
   ctx.font = 'bold 40px sans-serif';
-  ctx.fillText(tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦',
+  ctx.fillText(tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : tile.type === 'jail' ? '⊞' : tile.type === 'go_to_jail' ? '!' : '✦',
     badgeX, visual.ownerName ? 32 : 47, 48);
   if (visual.ownerName) {
     const ownerY = 68;

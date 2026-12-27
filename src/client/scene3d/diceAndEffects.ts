@@ -163,6 +163,10 @@ export class DiceAndEffects {
     for (const mat of this.diceMeshes[0].material as THREE.MeshStandardMaterial[]) mat.color.set(color);
   }
 
+  public setEffectPalette(colors: string[]) {
+    if (colors.length > 0) this.confettiColors = [...colors];
+  }
+
   public rollDice(
     values: [number, number],
     reducedMotion: boolean,
@@ -248,9 +252,10 @@ export class DiceAndEffects {
   public spawnDust(pos: THREE.Vector3) {
     for (let i = 0; i < 5; i++) {
       const angle = i * 2.4;
+      const color = this.confettiColors[i % this.confettiColors.length] ?? '#fff399';
       const mesh = new THREE.Mesh(
         this.confettiGeo,
-        new THREE.MeshBasicMaterial({ color: i % 2 ? '#fff399' : '#ffce92', side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
       );
       mesh.position.copy(pos).y += 0.11;
       this.group.add(mesh);

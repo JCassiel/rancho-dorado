@@ -219,14 +219,18 @@ export class VillageCenter {
       };
     }
 
+    const potSuffix = (state.freeParkingPot ?? 0) > 0 && state.config.houseRules?.freeParkingPot
+      ? ` · Bote $${state.freeParkingPot}`
+      : '';
+
     if (state.phase === 'rolling') {
       return {
         tag: isMyTurn ? 'Tu turno' : 'Turno actual',
         title: isMyTurn ? 'Tira los dados' : `Turno de ${current?.name ?? '...'}`,
-        detail: current?.inJail ? 'En la Posada del Descanso' : diceDetail,
-        accentColor: isMyTurn ? '#D69412' : '#7A4E2D',
-        badgeColor: isMyTurn ? '#E8A328' : '#6B3E22',
-        badgeTextColor: isMyTurn ? '#3E210F' : '#FFFDF5',
+        detail: current?.inJail ? `En la Cárcel · Dobles, fianza o carta` : `${diceDetail}${potSuffix}`,
+        accentColor: current?.inJail ? '#4B5563' : isMyTurn ? '#D69412' : '#7A4E2D',
+        badgeColor: current?.inJail ? '#374151' : isMyTurn ? '#E8A328' : '#6B3E22',
+        badgeTextColor: current?.inJail ? '#FFFDF5' : isMyTurn ? '#3E210F' : '#FFFDF5',
       };
     }
 
@@ -235,7 +239,7 @@ export class VillageCenter {
       return {
         tag: extra ? 'Dobles' : isMyTurn ? 'Tu turno' : 'Turno actual',
         title: extra ? '¡Vuelve a tirar!' : isMyTurn ? 'Terminar turno' : `${current?.name ?? '...'} termina`,
-        detail: diceDetail,
+        detail: `${diceDetail}${potSuffix}`,
         accentColor: extra ? '#D69412' : '#5C351B',
         badgeColor: extra ? '#E8A328' : '#5C351B',
         badgeTextColor: extra ? '#3E210F' : '#FFFDF5',
@@ -245,7 +249,7 @@ export class VillageCenter {
     return {
       tag: 'Turno actual',
       title: current ? current.name : 'Rancho Bravío',
-      detail: diceDetail,
+      detail: `${diceDetail}${potSuffix}`,
       accentColor: '#8A5A32',
       badgeColor: '#5C351B',
     };

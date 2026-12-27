@@ -34,7 +34,7 @@ export type AvatarId =
   | 'dog'
   | 'duck'
   | 'luna' | 'brisa' | 'chile' | 'mielera' | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico'
-  | 'pico_picoso' | 'nina_nimbo';
+  | 'pico_picoso' | 'nina_nimbo' | 'comisario' | 'catrina';
 
 export type AccessibleShape =
   | 'circle'
@@ -63,6 +63,8 @@ export interface AvatarDef {
   quote: string;
   perk?: string;
   unlockLevel?: number;
+  unlockSeeds?: number;
+  unlockHint?: string;
 }
 
 export type GameMode =
@@ -86,6 +88,14 @@ export type TeamId = 'sol' | 'rio';
 
 export type MapId = 'valle' | 'mexico';
 
+export interface HouseRules {
+  freeParkingPot?: boolean;
+  doubleOnStart?: boolean;
+  noRentInJail?: boolean;
+  buildingScarcity?: boolean;
+  jailFine?: number;
+}
+
 export interface GameConfig {
   map?: MapId;
   mode: GameMode;
@@ -97,6 +107,7 @@ export interface GameConfig {
   weatherEvents: boolean;
   seed?: string;
   coopTarget?: number;
+  houseRules?: HouseRules;
 }
 
 export interface Tile {
@@ -146,6 +157,15 @@ export interface PlayerStats {
   tradesCompleted: number;
   auctionsWon: number;
   buildsDone: number;
+  jailVisits?: number;
+  jailEscapes?: number;
+  jailDoublesEscapes?: number;
+  jailBailPaid?: number;
+  jailCardsUsed?: number;
+  jackpotsWon?: number;
+  mortgagesDone?: number;
+  unmortgagesDone?: number;
+  debtsSurvived?: number;
 }
 
 export interface Player {
@@ -322,6 +342,8 @@ export interface GameState {
   activeEvent: ActiveEvent | null;
   discoveries: Record<string, string[]>;
   turnDeadlineAt: number | null;
+  freeParkingPot?: number;
+  spectatorCount?: number;
   rngState?: number;
   seq: number;
   updatedAt: number;
@@ -330,10 +352,12 @@ export interface GameState {
 export type ClientMessage =
   | { type: 'JOIN'; name: string; avatar: AvatarId; playerId?: string; sessionToken?: string }
   | { type: 'RECONNECT'; playerId: string; sessionToken: string }
+  | { type: 'SPECTATE'; name?: string }
   | { type: 'UPDATE_CONFIG'; config: Partial<GameConfig> }
   | { type: 'ADD_BOT'; difficulty?: BotDifficulty }
   | { type: 'REMOVE_BOT'; botId: string }
   | { type: 'START_GAME' }
+  | { type: 'REMATCH' }
   | { type: 'ROLL_DICE' }
   | { type: 'BUY_PROPERTY' }
   | { type: 'DECLINE_PROPERTY' }
@@ -360,6 +384,7 @@ export type ClientMessage =
 
 export type ServerMessage =
   | { type: 'SESSION'; playerId: string; sessionToken: string; roomCode: string }
+  | { type: 'SPECTATOR'; roomCode: string; spectatorCount: number }
   | { type: 'STATE'; state: GameState }
   | { type: 'ERROR'; message: string }
   | { type: 'PONG' };

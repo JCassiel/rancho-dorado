@@ -1,6 +1,8 @@
 import { postcard } from './postcard';
 import {
   AVATARS,
+  BANK_HOTELS,
+  BANK_HOUSES,
   GROUP_META, GROUP_MARK,
   JAIL_FINE,
   tilesFor,
@@ -10,11 +12,13 @@ import {
 } from '../../shared/board';
 import {
   acquisitionBonus, calculateNetWorth, harvestIncome, HARVEST_PER_LEVEL, calculateRent,
+  getBuildingSupply,
+  getJailFine,
   groupHasImprovements,
   groupHasMortgaged,
   ownsFullGroup,
 } from '../../shared/engine';
-import type { GameState, LastCardDrawn } from '../../shared/types';
+import type { CardEffect, GameState, LastCardDrawn, MapId } from '../../shared/types';
 import { getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
 
 function groupSeal(tile: ReturnType<typeof tilesFor>[number]) {
@@ -38,13 +42,14 @@ function countPlayerProperties(state: GameState, playerId: string): number {
   return count;
 }
 
-export function renderActionDock(state: GameState, myPlayerId: string): string {
+export function renderActionDock(state: GameState, myPlayerId: string, isSpectator = false): string {
   const me = state.players.find((p) => p.id === myPlayerId);
   const current = state.players.find((p) => p.id === state.turnOrder[state.currentTurnIndex]);
   const isMyTurn = current?.id === myPlayerId;
 
-  if (!me || me.bankrupt) {
-    return `<div class="dock-status-pill">${pxIcon('sunflower', 18)} <span>Estás observando la partida</span></div>`;
+  if (isSpectator || !me || me.bankrupt) {
+    const specNote = (state.spectatorCount ?? 0) > 0 ? ` · ${state.spectatorCount} viendo` : '';
+    return `<div class="dock-status-pill spectator-pill">${pxIcon('eye', 18)} <span>${isSpectator ? 'Modo espectador' : 'Estás observando la partida'}${specNote}</span></div>`;
   }
 
   // Incoming trade alert
@@ -114,16 +119,23 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
   }
 
   if (state.phase === 'resolving_debt' && state.pendingDebt) {
+    const creditor = state.pendingDebt.creditorId
+      ? state.players.find((p) => p.id === state.pendingDebt!.creditorId)
+      : undefined;
     if (state.pendingDebt.debtorId === myPlayerId) {
       const canPay = me.money >= state.pendingDebt.amount;
+      const shortfall = Math.max(0, state.pendingDebt.amount - me.money);
       return `
         <div class="action-parchment accent-danger">
           <div class="ap-header">
-            <span class="ap-title">${pxIcon('warning', 20)} <span>Pago pendiente (${esc(state.pendingDebt.reason)})</span></span>
+            <span class="ap-title">${pxIcon('warning', 20)} <span>Deuda ${creditor ? `a ${esc(creditor.name)}` : 'al Banco'} (${esc(state.pendingDebt.reason)})</span></span>
             <span class="ap-price danger tabular">$${state.pendingDebt.amount}</span>
           </div>
+          <div class="ap-sub">
+            ${canPay ? '<strong>¡Ya puedes pagar!</strong>' : `<strong>Te faltan $${shortfall}.</strong> Vende mejoras o hipoteca propiedades.`}
+          </div>
           <div class="ap-buttons">
-            <button type="button" class="btn btn-primary" id="btn-resolve-debt" ${canPay ? '' : 'disabled'}>Pagar</button>
+            <button type="button" class="btn btn-primary" id="btn-resolve-debt" ${canPay ? '' : 'disabled'}>Pagar $${state.pendingDebt.amount}</button>
             <button type="button" class="btn btn-parchment" id="btn-open-props-debt">Mis propiedades</button>
             <button type="button" class="btn btn-danger" id="btn-bankrupt">Bancarrota</button>
           </div>
@@ -150,16 +162,18 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
 
   if (state.phase === 'rolling') {
     if (me.inJail) {
+      const fine = getJailFine(state, me);
       return `
-        <div class="action-parchment accent-wood">
+        <div class="action-parchment accent-jail">
           <div class="ap-header">
-            <span class="ap-title">${pxIcon('bed', 20)} <span>Descansando en la Posada</span></span>
+            <span class="ap-title">${pxIcon('jail', 20)} <span>En la Cárcel</span></span>
             <span class="ap-badge tabular">Intento ${me.jailTurns + 1}/3</span>
           </div>
+          <div class="ap-sub">Sal con dobles, fianza ($${fine}) o Carta de Libertad.</div>
           <div class="ap-buttons">
-            <button type="button" class="btn btn-primary" id="btn-roll">${pxIcon('dice', 18)} Tirar dobles</button>
-            <button type="button" class="btn btn-gold" id="btn-pay-jail" ${me.money < JAIL_FINE ? 'disabled' : ''}>Pagar $${JAIL_FINE}</button>
-            ${me.jailCards > 0 ? `<button type="button" class="btn btn-parchment" id="btn-use-jail-card">${pxIcon('tea', 16)} Usar pase</button>` : ''}
+            <button type="button" class="btn btn-primary" id="btn-roll">${pxIcon('dice', 17)} Tirar dobles</button>
+            <button type="button" class="btn btn-gold" id="btn-pay-jail" ${me.money < fine ? 'disabled' : ''}>Pagar $${fine}</button>
+            <button type="button" class="btn btn-parchment" id="btn-use-jail-card" ${me.jailCards > 0 ? '' : 'disabled'}>${pxIcon('key', 16)} Carta (${me.jailCards})</button>
           </div>
         </div>
       `;
@@ -246,7 +260,7 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
                 ${isTurn ? '<span class="pill-tag pill-turn">Turno actual</span>' : ''}
                 ${p.id === myPlayerId ? '<span class="pill-tag pill-me">Tú</span>' : ''}
                 ${p.isBot ? `<span class="pill-tag pill-bot">${pxIcon('bot', 12)} IA</span>` : ''}
-                ${p.inJail ? `<span class="pill-tag pill-warn">${pxIcon('bed', 12)} Posada</span>` : ''}
+                ${p.inJail ? `<span class="pill-tag pill-warn">${pxIcon('jail', 12)} Cárcel</span>` : ''}
               </div>
               <div class="vc-sub">${esc(av.title)} · En ${esc(tile?.name ?? 'Plaza')}</div>
               <div class="vc-stats">
@@ -267,9 +281,35 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
   `;
 }
 
-export function renderCardDrawnModalHtml(lastCard: LastCardDrawn): string {
+function cardEffectBadge(effect: CardEffect, map?: MapId): { label: string; tone: 'good' | 'bad' | 'info' } {
+  switch (effect.kind) {
+    case 'cash':
+      return effect.amount >= 0
+        ? { label: `+$${effect.amount}`, tone: 'good' }
+        : { label: `−$${Math.abs(effect.amount)}`, tone: 'bad' };
+    case 'jail_card':
+      return { label: 'Carta de Libertad (+1)', tone: 'good' };
+    case 'go_to_jail':
+      return { label: 'Directo a la Cárcel', tone: 'bad' };
+    case 'move_to':
+      return { label: `Ir a ${tilesFor(map)[effect.tileId]?.name ?? 'casilla'}`, tone: 'info' };
+    case 'move_relative':
+      return { label: `${effect.delta >= 0 ? 'Avanza' : 'Retrocede'} ${Math.abs(effect.delta)} casillas`, tone: 'info' };
+    case 'nearest_station':
+      return { label: 'Próximo transporte', tone: 'info' };
+    case 'from_each_player':
+      return { label: `+$${effect.amount} de cada vecino`, tone: 'good' };
+    case 'to_each_player':
+      return { label: `−$${effect.amount} a cada vecino`, tone: 'bad' };
+    case 'repairs':
+      return { label: `Reparaciones ($${effect.perGranero}/obra · $${effect.perHacienda}/fin)`, tone: 'bad' };
+  }
+}
+
+export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId): string {
   const isChance = lastCard.card.deck === 'chance';
   const iconKey = (lastCard.card.icon || 'card') as PixelIconName;
+  const badge = cardEffectBadge(lastCard.card.effect, map);
   return `
     <div class="drawn-card-showcase ${isChance ? 'deck-chance' : 'deck-community'}">
       <div class="dc-ribbon">
@@ -280,6 +320,7 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn): string {
         ${pxIcon(iconKey, 46)}
       </div>
       <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
+      <div class="card-effect-pill tone-${badge.tone}">${esc(badge.label)}</div>
       <p class="dc-body">${esc(lastCard.card.text)}</p>
       <div class="dc-who">Carta sacada por <strong>${esc(lastCard.playerName)}</strong></div>
       <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
@@ -443,17 +484,38 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
 }
 
 export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, visiting=false): string {
+  const me = state.players.find((p) => p.id === myPlayerId);
   const ownedIds = Object.entries(state.properties)
     .filter(([, p]) => p.ownerId === myPlayerId)
     .map(([id]) => Number(id))
     .sort((a, b) => a - b);
 
+  const debtBanner = !visiting && state.phase === 'resolving_debt' && state.pendingDebt?.debtorId === myPlayerId && me
+    ? `<div class="debt-inline-banner">
+        <div>
+          <strong>Deuda pendiente: $${state.pendingDebt.amount}</strong>
+          <span>${me.money >= state.pendingDebt.amount ? '¡Ya te alcanza para liquidar!' : `Te faltan $${state.pendingDebt.amount - me.money}`}</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-compact" id="btn-resolve-debt-modal" ${me.money >= state.pendingDebt.amount ? '' : 'disabled'}>Pagar</button>
+      </div>`
+    : '';
+
+  const supply = getBuildingSupply(state);
+  const supplyBar = state.config.houseRules?.buildingScarcity !== false
+    ? `<div class="supply-bar tabular">
+        <span>${pxIcon('house', 14)} Casas: <b>${supply.housesLeft}/${BANK_HOUSES}</b></span>
+        <span>${pxIcon('estate', 14)} Haciendas: <b>${supply.hotelsLeft}/${BANK_HOTELS}</b></span>
+      </div>`
+    : '';
+
   if (ownedIds.length === 0) {
-    return `<div class="parchment-notice">${pxIcon('barn', 20)} <span>Aún no tienes propiedades. Compra cuando caigas en una casilla disponible.</span></div>`;
+    return `${debtBanner}${supplyBar}<div class="parchment-notice">${pxIcon('barn', 20)} <span>Aún no tienes propiedades. Compra cuando caigas en una casilla disponible.</span></div>`;
   }
 
   return `
-    ${state.config.map!=='mexico' ? `<p class="harvest">🌻 Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
+    ${debtBanner}
+    ${supplyBar}
+    ${state.config.map!=='mexico' ? `<p class="harvest">Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
     <div class="prop-list">
       ${ownedIds
         .map((tid) => {
@@ -468,6 +530,28 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
                 ? 'Camino'
                 : 'Servicio';
 
+          const canBuild = Boolean(
+            !visiting &&
+            tile.type === 'property' &&
+            tile.group &&
+            tile.upgradeCost &&
+            ownsFullGroup(state, myPlayerId, tile.group) &&
+            !groupHasMortgaged(state, tile.group) &&
+            prop.level < 5 &&
+            prop.level === Math.min(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level)) &&
+            (state.config.houseRules?.buildingScarcity === false || (prop.level < 4 ? supply.housesLeft > 0 : supply.hotelsLeft > 0)) &&
+            (me?.money ?? 0) >= tile.upgradeCost,
+          );
+          const canSell = Boolean(
+            !visiting &&
+            tile.type === 'property' &&
+            tile.group &&
+            prop.level > 0 &&
+            prop.level === Math.max(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level)),
+          );
+          const canMortgage = !visiting && !prop.mortgaged && (!tile.group || !groupHasImprovements(state, tile.group));
+          const canUnmortgage = !visiting && prop.mortgaged && (me?.money ?? 0) >= getUnmortgageCost(tile);
+
           return `
             <div class="prop-card" style="border-left:10px solid ${groupColor}">
               <div class="prop-card-head">
@@ -478,9 +562,15 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
                 </span>
                 <span class="prop-stage-badge ${prop.mortgaged ? 'is-mortgaged' : ''}">${stageTxt}</span>
               </div>
-              <button type="button" class="btn btn-parchment" data-inspect="${tile.id}">
-                ${pxIcon('hammer', 16)} <span>${visiting ? 'Ver detalles' : 'Administrar / Mejorar'}</span>
-              </button>
+              <div class="prop-quick-actions">
+                <button type="button" class="btn btn-parchment btn-compact" data-inspect="${tile.id}">
+                  ${pxIcon('hammer', 14)} <span>${visiting ? 'Ver detalles' : 'Detalles'}</span>
+                </button>
+                ${canBuild ? `<button type="button" class="btn btn-primary btn-compact" data-build="${tile.id}">+$${tile.upgradeCost} Mejorar</button>` : ''}
+                ${canSell ? `<button type="button" class="btn btn-parchment btn-compact" data-sell="${tile.id}">Vender (+$${Math.floor((tile.upgradeCost ?? 0) / 2)})</button>` : ''}
+                ${!visiting && prop.mortgaged ? `<button type="button" class="btn btn-gold btn-compact" data-unmortgage="${tile.id}" ${canUnmortgage ? '' : 'disabled'}>Deship. (-$${getUnmortgageCost(tile)})</button>` : ''}
+                ${canMortgage ? `<button type="button" class="btn btn-danger btn-compact" data-mortgage="${tile.id}">Hipotecar (+$${getMortgageValue(tile)})</button>` : ''}
+              </div>
             </div>
           `;
         })
@@ -495,16 +585,14 @@ export function renderRulesHtml(map?:string): string {
       <div class="rule-item">${pxIcon('sunflower', 20)}<p><strong>Objetivo:</strong> Haz crecer tu patrimonio. Sé el último jugador en pie o lidera el patrimonio al final de las rondas.</p></div>
       ${map==='mexico' ? '<div class="rule-item"><p><strong>Barrio del Comal.</strong> Compra tres locales y recibe $75. El contador vuelve a cero y también incluye subastas y reparto inicial. El pregón y el buzón traen sorpresas.</p></div>':''}
       ${map!=='mexico' ? `<div class="rule-item"><p><strong>Cosecha.</strong> Cada nivel de mejora en tus fincas produce $${HARVEST_PER_LEVEL} extra al pasar por la Plaza. Los girasoles indican los niveles construidos.</p></div>` : ''}
-      <div class="rule-item">${pxIcon('coin',20)}<p><strong>Hora pico.</strong> Ocho rondas sin subastas. Las rentas se duplican a partir de la quinta ronda.</p></div>
-      <div class="rule-item">${pxIcon('dice', 20)}<p><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan a la <strong>Posada del Descanso</strong>.</p></div>
-      <div class="rule-item">${pxIcon('sun', 20)}<p><strong>Plaza del Gallo (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong>.</p></div>
-      <div class="rule-item">${pxIcon('hammer', 20)}<p><strong>Comprar o subastar:</strong> Al caer en una propiedad libre puedes comprarla o abrir una <strong>subasta rápida</strong> (15 s). En cooperativo o al pasar el móvil puedes dejarla libre.</p></div>
-      <div class="rule-item">${pxIcon('barn', 20)}<p><strong>Mejoras 3D:</strong> Al reunir todas las propiedades del mismo grupo mejoras de forma pareja: <em>${stagesFor(map).join(' → ')}</em>.</p></div>
-      <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas.</strong> Paga al dueño al visitar su propiedad. Un grupo completo duplica la renta base. Las propiedades hipotecadas no cobran. Si te falta dinero vende mejoras o hipoteca desde tu lista de propiedades antes de declararte en bancarrota.</p></div>
-      <div class="rule-item">${pxIcon('bed',20)}<p><strong>Posada.</strong> Usa un pase, paga $${JAIL_FINE} o intenta sacar dobles. Al tercer intento fallido pagas y avanzas.</p></div>
-      <div class="rule-item">${pxIcon('flag',20)}<p><strong>Equipos y cooperativo.</strong> Los aliados no se cobran renta y suman patrimonios. En cooperativo los impuestos y la mitad de las rentas financian la Casa del Cabildo. Reúne $2500 o completa ocho haciendas en 25 rondas.</p></div>
-      <div class="rule-item">${pxIcon('users',20)}<p><strong>Pasar el móvil.</strong> Entrega el dispositivo al vecino indicado para su turno o trueque. El primer jugador conserva el progreso en este navegador.</p></div>
-      <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques e hipotecas:</strong> Antes de tirar o al terminar tu jugada, ofrece dinero, pases o escrituras de zonas sin mejoras. Pulsa Negociar para ajustar la oferta recibida. Las hipotecas siguen con la escritura.</p></div>
+      <div class="rule-item">${pxIcon('dice', 20)}<p><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan a la <strong>Cárcel</strong>.</p></div>
+      <div class="rule-item">${pxIcon('jail',20)}<p><strong>Cárcel (visita vs preso):</strong> Al caer de paso en la casilla 10 estás <em>solo de visita</em> sin castigo. Si te envían por «Ve a la Cárcel», carta o 3 dobles, puedes salir de 3 formas: <strong>sacar dobles</strong>, <strong>pagar fianza</strong> ($${JAIL_FINE} o la regla de sala) o usar una <strong>Carta de Libertad</strong>. Al 3er intento fallido pagas fianza y avanzas.</p></div>
+      <div class="rule-item">${pxIcon('sun', 20)}<p><strong>Plaza del Gallo (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong> (o $400 si activas «Doble en Salida»).</p></div>
+      <div class="rule-item">${pxIcon('hammer', 20)}<p><strong>Comprar o subastar:</strong> Al caer en una propiedad libre puedes comprarla o abrir una <strong>subasta rápida</strong> (15 s).</p></div>
+      <div class="rule-item">${pxIcon('barn', 20)}<p><strong>Mejoras 3D y escasez:</strong> Al reunir todas las propiedades del mismo grupo mejoras de forma pareja: <em>${stagesFor(map).join(' → ')}</em>. Con escasez clásica hay ${BANK_HOUSES} casas y ${BANK_HOTELS} haciendas en el banco.</p></div>
+      <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas, hipotecas y bote:</strong> Paga al dueño al visitar su propiedad (un grupo completo duplica la renta base). Si te falta dinero vende mejoras o hipoteca antes de quebrar. Si activas el <em>Bote de Feria</em>, los impuestos y fianzas se acumulan en la casilla 20.</p></div>
+      <div class="rule-item">${pxIcon('eye',20)}<p><strong>Espectadores y reglas de casa:</strong> Al crear sala puedes personalizar las reglas de casa y otros amigos pueden entrar con el código en modo <em>Observar</em>.</p></div>
+      <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques:</strong> Antes de tirar o al terminar tu jugada, ofrece dinero, Cartas de Libertad o escrituras de zonas sin mejoras. Pulsa Negociar para contraofertar.</p></div>
     </div>
   `;
 }
@@ -525,6 +613,10 @@ export function renderWinnerHtml(state: GameState): string {
       ? `Gana el Equipo ${state.winnerTeam === 'sol' ? 'Sol' : 'Río'}`
       : `${esc(winner?.name ?? 'Ganador')} ganó la partida`;
 
+  const topRent = [...state.players].sort((a, b) => b.stats.rentCollected - a.stats.rentCollected)[0];
+  const topProps = [...state.players].sort((a, b) => countPlayerProperties(state, b.id) - countPlayerProperties(state, a.id))[0];
+  const topBuild = [...state.players].sort((a, b) => b.stats.buildsDone - a.stats.buildsDone)[0];
+
   return `
     <div class="winner-showcase">
       <div class="winner-crest">
@@ -533,6 +625,11 @@ export function renderWinnerHtml(state: GameState): string {
       <h2 class="winner-heading">${heading}</h2>
       <p>Ronda ${state.roundNumber} · ${state.turnNumber} turnos</p>
       ${isCoop ? `<div class="winner-coop tabular">Fondo vecinal: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
+      <div class="winner-highlights">
+        <div>${pxIcon('coin', 16)} <span>Rentas</span><strong>${esc(topRent?.name ?? '-')} · $${topRent?.stats.rentCollected ?? 0}</strong></div>
+        <div>${pxIcon('house', 16)} <span>Propiedades</span><strong>${esc(topProps?.name ?? '-')} · ${topProps ? countPlayerProperties(state, topProps.id) : 0}</strong></div>
+        <div>${pxIcon('barn', 16)} <span>Obras</span><strong>${esc(topBuild?.name ?? '-')} · ${topBuild?.stats.buildsDone ?? 0}</strong></div>
+      </div>
       <div class="villager-roster">
         ${ranked
           .map(
@@ -545,16 +642,21 @@ export function renderWinnerHtml(state: GameState): string {
                 <strong>${esc(p.name)}</strong>
                 ${p.team ? `<span class="pill-tag">${p.team === 'sol' ? 'Sol' : 'Río'}</span>` : ''}
               </div>
-              <div class="vc-sub">${countPlayerProperties(state, p.id)} propiedades · ${p.stats.buildsDone} obras · $${p.stats.rentCollected} en rentas</div>
+              <div class="vc-sub">${countPlayerProperties(state, p.id)} prop. · ${p.stats.buildsDone} obras · $${p.stats.rentCollected} rentas · ${p.stats.tradesCompleted} trueques</div>
             </div>
             <strong class="winner-worth tabular">$${calculateNetWorth(state, p.id)}</strong>
           </div>`,
           )
           .join('')}
       </div>
-      <button type="button" class="btn btn-primary btn-hero" id="btn-reset-lobby">
-        ${pxIcon('refresh', 20)} <span>Volver a la sala</span>
-      </button>
+      <div class="two-col-actions">
+        <button type="button" class="btn btn-primary btn-hero" id="btn-rematch">
+          ${pxIcon('refresh', 18)} <span>Revancha rápida</span>
+        </button>
+        <button type="button" class="btn btn-parchment btn-hero" id="btn-reset-lobby">
+          ${pxIcon('door', 18)} <span>Volver a la sala</span>
+        </button>
+      </div>
     </div>
   `;
 }

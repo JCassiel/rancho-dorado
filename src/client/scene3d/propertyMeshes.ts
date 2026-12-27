@@ -460,14 +460,15 @@ export function createSpecialTileProp(tileId: number, tileType: string, isCity =
     for (const k of [-1, 1]) ball('#E4432F', k * 0.88, 1.22, 0, 0.12);
     g.position.set(0, 0, -1.25);
   } else if (tileId === 10) {
-    // Posada del Descanso: cozy lantern post & wooden bench
-    box('#542F27', -0.42, 0.55, 0, 0.13, 1.1, 0.13);
-    box('#542F27', -0.2, 1.05, 0, 0.52, 0.1, 0.1);
-    ball('#FFE380', 0.04, 0.92, 0, 0.13);
-    box('#935037', 0.42, 0.22, 0.08, 0.76, 0.1, 0.28);
-    box('#542F27', 0.14, 0.11, 0.08, 0.08, 0.22, 0.24);
-    box('#542F27', 0.7, 0.11, 0.08, 0.08, 0.22, 0.24);
-    g.position.set(-0.95, 0, -1.15);
+    // Cárcel de pueblo: stone cellhouse with iron bars & warm lantern
+    box('#737B84', 0, 0.36, -0.08, 1.08, 0.72, 0.72);
+    box('#5A4636', 0, 0.76, -0.08, 1.18, 0.14, 0.84);
+    box('#2D333B', 0, 0.32, 0.29, 0.62, 0.52, 0.06);
+    for (let i = -1; i <= 1; i++) box('#D4DCE3', i * 0.18, 0.32, 0.32, 0.055, 0.5, 0.055);
+    box('#D4DCE3', 0, 0.32, 0.325, 0.6, 0.05, 0.05);
+    box('#3F4752', -0.66, 0.42, 0.18, 0.08, 0.84, 0.08);
+    ball('#FFE380', -0.66, 0.86, 0.18, 0.11);
+    g.position.set(-0.92, 0, -1.16);
   } else if (tileId === 20) {
     // Pradera de Feria / Kiosco: octagonal festive pavilion
     cyl('#D8C099', 0, 0.1, 0, 0.82, 0.88, 0.2, 8);
@@ -479,11 +480,13 @@ export function createSpecialTileProp(tileId: number, tileType: string, isCity =
     ball('#FFD04E', 0, 1.48, 0, 0.14);
     g.position.set(0, 0, -1.15);
   } else if (tileId === 30) {
-    // Siesta / Go to Posada: wooden signpost with red/amber lamp
-    box('#542F27', 0, 0.58, 0, 0.14, 1.16, 0.14);
-    box('#C84747', 0.28, 0.9, 0, 0.62, 0.2, 0.08, -0.08);
-    box('#E8A328', -0.22, 0.68, 0, 0.48, 0.18, 0.08, 0.08);
-    ball('#FFDF7A', 0, 1.24, 0, 0.14);
+    // Ve a la Cárcel: red alert signpost & beacon directing toward tile 10
+    box('#4A2E1B', 0, 0.58, 0, 0.14, 1.16, 0.14);
+    box('#C8382C', 0.28, 0.92, 0, 0.68, 0.22, 0.09, -0.06);
+    box('#2D333B', -0.22, 0.68, 0, 0.52, 0.2, 0.09, 0.06);
+    box('#D4DCE3', -0.34, 0.68, 0.055, 0.04, 0.16, 0.02);
+    box('#D4DCE3', -0.22, 0.68, 0.055, 0.04, 0.16, 0.02);
+    ball('#FF5A4E', 0, 1.24, 0, 0.14);
     g.position.set(0.95, 0, -1.15);
   } else if (tileType === 'chance') {
     // Tablón / Pregón wooden bulletin board
@@ -527,6 +530,8 @@ export class PropertyVisualizer {
   private upgradeGroups: T.Mesh[] = [];
   private level = -1;
   private pop = 0;
+  private flagPop = 0;
+  private hadOwner = false;
   private baseScale = 1;
 
   constructor(id: number, label?: string) {
@@ -659,15 +664,25 @@ export class PropertyVisualizer {
     (this.house.material as T.MeshStandardMaterial).color.set(mortgaged ? '#8E8E9E' : '#ffffff');
 
     if (ownerColor) {
+      if (!this.hadOwner && this.level >= 0) this.flagPop = 0.42;
+      this.hadOwner = true;
       this.flagGroup.visible = true;
       this.flagClothMat.color.set(ownerColor);
     } else {
+      this.hadOwner = false;
       this.flagGroup.visible = false;
+      this.flagGroup.scale.setScalar(1);
     }
     this.mortgageSign.visible = mortgaged;
   }
 
   update(dt: number, reduced: boolean) {
+    if (this.flagPop > 0) {
+      this.flagPop = reduced ? 0 : Math.max(0, this.flagPop - dt);
+      const t = 1 - this.flagPop / 0.42;
+      const bounce = reduced ? 1 : 1 + Math.sin(t * Math.PI) * 0.35;
+      this.flagGroup.scale.setScalar(bounce);
+    }
     if (!this.pop) return;
     this.pop = reduced ? 0 : Math.max(0, this.pop - dt);
     const s = this.baseScale || this.group.scale.x;

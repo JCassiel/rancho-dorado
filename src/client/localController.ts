@@ -1,7 +1,7 @@
 import { decideBotAction } from '../shared/bots';
 import { dispatchAction, findPendingBotId } from '../shared/actions';
 import { addBotPlayer, addOrReconnectPlayer, createInitialState, handleTurnTimeout,
-  normalizeState, resolveAuction, startGame } from '../shared/engine';
+  normalizeState, rematchGame, resolveAuction, startGame } from '../shared/engine';
 import { getDailySeedString, hashSeed, mulberry32 } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, GameConfig, GameState } from '../shared/types';
 
@@ -193,6 +193,19 @@ export class LocalController {
     if (!res) return;
     if (res.error) {
       if (actorId === this.getPlayerId()) this.onError(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.emit();
+    this.scheduleTimers();
+  }
+
+  rematch(): void {
+    const hostId = this.state.players.find((p) => p.isHost)?.id ?? this.state.players[0]?.id;
+    if (!hostId) return;
+    const res = rematchGame(this.state, hostId, this.rng);
+    if (res.error) {
+      this.onError(res.error);
       return;
     }
     this.state = res.state;

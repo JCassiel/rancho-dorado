@@ -1,7 +1,7 @@
 import { canTradeTile } from '../../shared/engine';
-import { BOARD_THEMES, DICE, FRAMES } from '../progression';
+import { BOARD_THEMES, DICE, EFFECTS, FRAMES, getDisplayTitle, isTitleUnlocked } from '../progression';
 import { GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
-import { ACHIEVEMENTS, getAchievementProgress, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
+import { ACHIEVEMENTS, getAchievementProgress, getDailyMissions, getLevelFromXp, getWeekKey, getWeeklyMissions, PLAYER_TITLES } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
 import { RANCH_DISCOVERIES } from '../../shared/content';
 import type { AvatarId, GameState } from '../../shared/types';
@@ -137,10 +137,16 @@ export function renderAchievementsModalHtml(
 ): string {
   const lvl = getLevelFromXp(profile.xp);
   const dateStr = getDailySeedString();
+  const weekKey = getWeekKey();
   const missions = getDailyMissions(dateStr);
+  const weekly = getWeeklyMissions(weekKey);
   const unlockedCount = profile.unlockedAchievements.length;
   const totalCount = ACHIEVEMENTS.length;
   const achPct = Math.round((unlockedCount / totalCount) * 100);
+  const playStreak = profile.dailyPlayStreak?.count ?? 0;
+  const bestPlayStreak = profile.dailyPlayStreak?.best ?? 0;
+  const equippedEffect = profile.equippedEffect ?? 0;
+  const history = profile.matchHistory ?? [];
   const filtered = ACHIEVEMENTS.filter((a) => {
     const isUnlocked = profile.unlockedAchievements.includes(a.id);
     if (activeFilter === 'unlocked') return isUnlocked;
@@ -150,10 +156,14 @@ export function renderAchievementsModalHtml(
 
   return `
     <div class="ach-shell">
-      <div class="kv-row">
-        <div>
-          <div class="ach-lvl-title">Nivel ${lvl.level} · ${esc(lvl.title)}</div>
-          <div class="ach-lvl-sub">${profile.gamesPlayed} partidas · ${profile.wins} victorias · Racha ${profile.currentStreak}</div>
+      <div class="profile-summary-card">
+        <div class="cos-preview-frame" data-frame-preview="${FRAMES[profile.frame]?.id ?? 'classic'}">
+          ${pxPortrait(selectedAvatar, 48)}
+        </div>
+        <div class="psc-body">
+          <div class="ach-lvl-title">${esc(profile.playerName || 'Granjero invitado')} · Niv. ${lvl.level}</div>
+          <div class="ach-lvl-sub">${esc(getDisplayTitle(profile))}</div>
+          <div class="ach-lvl-sub">${profile.gamesPlayed} partidas · ${profile.wins} victorias · Racha diaria ${playStreak}d (máx. ${bestPlayStreak}d)</div>
         </div>
         <strong class="tabular ach-xp">${profile.xp} XP</strong>
       </div>
@@ -162,12 +172,24 @@ export function renderAchievementsModalHtml(
         <div class="ach-overall-fill" style="width:${achPct}%;"></div>
       </div>
 
+      <details class="profile-backup-box">
+        <summary>${pxIcon('shield', 16)} <span>Respaldo / Transferir perfil (sin cuenta)</span></summary>
+        <p class="backup-note">Tu progreso de invitado se guarda automáticamente aquí. Usa un código <code>RB1-…</code> para respaldarlo o pasarlo a otro dispositivo.</p>
+        <div class="backup-actions">
+          <button type="button" class="btn btn-parchment btn-compact" id="btn-copy-profile-code">${pxIcon('copy', 15)} Copiar código de perfil</button>
+        </div>
+        <form id="form-import-profile" class="backup-import-form">
+          <input class="parchment-input" id="input-profile-code" type="text" placeholder="Pega tu código RB1-..." autocomplete="off" />
+          <button type="submit" class="btn btn-gold btn-compact">Restaurar</button>
+        </form>
+      </details>
+
       <div class="field-group">
         <div class="field-label">Vitrina · ${unlockedCount} de ${totalCount} trofeos (${achPct}%)</div>
-        <p>Mejor racha ${profile.bestStreak} · Patrimonio récord $${profile.bestNetWorth} · Récord diario $${profile.dailyBestDate===dateStr?profile.dailyBestScore:0}</p>
-        <p>${profile.stats.propertiesBought} fincas · ${profile.stats.buildsDone} obras · $${profile.stats.rentCollected} en rentas</p>
-        <div class="field-label">${pxIcon('seed',18)} ${profile.seeds} semillas · Dados</div>
-        <small>Gana 5 semillas por compra, 3 por mejora y 10 por victoria. Sin pay-to-win: todo se gana jugando.</small>
+        <p>Racha victorias ${profile.currentStreak} (máx. ${profile.bestStreak}) · Patrimonio récord $${profile.bestNetWorth} · Diario $${profile.dailyBestDate===dateStr?profile.dailyBestScore:0}</p>
+        <p>${profile.stats.propertiesBought} fincas · ${profile.stats.buildsDone} obras · $${profile.stats.rentCollected} en rentas · ${profile.stats.jailEscapes ?? 0} fugas</p>
+        <div class="field-label">${pxIcon('seed',18)} ${profile.seeds} semillas · Dados (${DICE.length})</div>
+        <small>Gana 5 semillas por compra, 3 por mejora, 5 por logro, 10 por victoria y bonos por racha y misiones.</small>
         <div class="cosmetic-grid">
           ${DICE.map((d,i)=>{
             const locked = profile.seeds < d.seeds;
@@ -182,16 +204,7 @@ export function renderAchievementsModalHtml(
       </div>
 
       <div class="field-group">
-        <div class="field-label">Marcos de retrato · Vista previa</div>
-        <div class="cosmetic-preview-row">
-          <div class="cos-preview-frame" data-frame-preview="${FRAMES[profile.frame]?.id ?? 'classic'}">
-            ${pxPortrait(selectedAvatar, 46)}
-          </div>
-          <div class="cos-preview-meta">
-            <strong>${esc(FRAMES[profile.frame]?.name ?? FRAMES[0].name)}</strong>
-            <small>Se aplica a tu retrato en el lobby, barra superior y vecinos.</small>
-          </div>
-        </div>
+        <div class="field-label">Marcos de retrato (${FRAMES.length})</div>
         <div class="cosmetic-grid">
           ${FRAMES.map((f,i)=>{
             const locked = profile.seeds < f.seeds;
@@ -206,7 +219,7 @@ export function renderAchievementsModalHtml(
       </div>
 
       <div class="field-group">
-        <div class="field-label">Ambientación del tablero 3D</div>
+        <div class="field-label">Ambientación del tablero 3D (${BOARD_THEMES.length})</div>
         <div class="cosmetic-grid">
           ${BOARD_THEMES.map((t,i)=>{
             const locked = profile.seeds < t.seeds;
@@ -221,7 +234,33 @@ export function renderAchievementsModalHtml(
       </div>
 
       <div class="field-group">
-        <div class="field-label">Misiones de hoy (${dateStr})</div>
+        <div class="field-label">Efectos de partículas 3D (${EFFECTS.length})</div>
+        <div class="cosmetic-grid">
+          ${EFFECTS.map((ef,i)=>{
+            const locked = profile.seeds < ef.seeds;
+            const eq = equippedEffect === i;
+            return `<button type="button" class="cosmetic-card ${eq?'selected':''}" data-effect="${i}" ${locked?'disabled':''} aria-pressed="${eq}">
+              <span class="effect-swatch" style="background:linear-gradient(90deg,${ef.colors.slice(0,4).join(',')});" aria-hidden="true"></span>
+              <span class="cos-name">${esc(ef.name)}</span>
+              <span class="cos-state">${eq?'✓ Equipado':locked?`${ef.seeds} sem.`:'Usar'}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">Títulos de jugador</div>
+        <div class="title-picker-grid">
+          ${PLAYER_TITLES.map((t)=>{
+            const unlocked = isTitleUnlocked(t.id, profile);
+            const eq = (profile.equippedTitle ?? 'auto') === t.id;
+            return `<button type="button" class="btn btn-compact ${eq ? 'btn-primary' : 'btn-parchment'}" data-title="${t.id}" ${unlocked ? '' : 'disabled'} title="${esc(t.requirement)}" aria-pressed="${eq}">${eq ? '✓ ' : ''}${esc(t.label)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">Misiones diarias (${dateStr})</div>
         <div class="prop-list">
           ${missions
             .map((m) => {
@@ -229,6 +268,7 @@ export function renderAchievementsModalHtml(
               const done = prog >= m.target;
               const claimed = profile.dailyMissions.claimed.includes(m.id);
               const pct = Math.min(100, Math.round((prog / m.target) * 100));
+              const seeds = m.rewardSeeds ?? 8;
               return `
                 <div class="prop-card">
                   <div class="prop-card-head">
@@ -236,12 +276,12 @@ export function renderAchievementsModalHtml(
                       ${pxIcon(getAchievementIconName(m.id), 20)}
                       <strong>${esc(m.title)}</strong>
                     </span>
-                    <span class="tabular prop-stage-badge">${Math.min(prog, m.target)}/${m.target} · +${m.rewardXp} XP</span>
+                    <span class="tabular prop-stage-badge">${Math.min(prog, m.target)}/${m.target} · +${m.rewardXp} XP · +${seeds} sem.</span>
                   </div>
                   <div class="ach-prog-track"><div class="ach-prog-fill" style="width:${pct}%;"></div></div>
                   ${
                     done && !claimed
-                      ? `<button type="button" class="btn btn-gold" data-claim-mission="${m.id}" data-claim-xp="${m.rewardXp}">${pxIcon('gift', 16)} Reclamar +${m.rewardXp} XP</button>`
+                      ? `<button type="button" class="btn btn-gold btn-compact" data-claim-mission="${m.id}" data-claim-xp="${m.rewardXp}" data-claim-seeds="${seeds}">${pxIcon('gift', 16)} Reclamar +${m.rewardXp} XP · +${seeds} sem.</button>`
                       : claimed
                         ? `<div class="claimed-note">${pxIcon('check', 15)} Reclamada</div>`
                         : ''
@@ -252,6 +292,51 @@ export function renderAchievementsModalHtml(
             .join('')}
         </div>
       </div>
+
+      <div class="field-group">
+        <div class="field-label">Misiones semanales (${weekKey})</div>
+        <div class="prop-list">
+          ${weekly
+            .map((m) => {
+              const wm = profile.weeklyMissions;
+              const prog = wm?.progress[m.id] ?? 0;
+              const done = prog >= m.target;
+              const claimed = wm?.claimed.includes(m.id) ?? false;
+              const pct = Math.min(100, Math.round((prog / m.target) * 100));
+              return `
+                <div class="prop-card">
+                  <div class="prop-card-head">
+                    <span class="prop-card-name">
+                      ${pxIcon(getAchievementIconName(m.id), 20)}
+                      <strong>${esc(m.title)}</strong>
+                    </span>
+                    <span class="tabular prop-stage-badge">${Math.min(prog, m.target)}/${m.target} · +${m.rewardXp} XP · +${m.rewardSeeds} sem.</span>
+                  </div>
+                  <div class="ach-prog-track"><div class="ach-prog-fill" style="width:${pct}%;"></div></div>
+                  ${
+                    done && !claimed
+                      ? `<button type="button" class="btn btn-gold btn-compact" data-claim-weekly="${m.id}" data-claim-xp="${m.rewardXp}" data-claim-seeds="${m.rewardSeeds}">${pxIcon('gift', 16)} Reclamar +${m.rewardXp} XP · +${m.rewardSeeds} sem.</button>`
+                      : claimed
+                        ? `<div class="claimed-note">${pxIcon('check', 15)} Reclamada</div>`
+                        : ''
+                  }
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+
+      ${history.length > 0 ? `<div class="field-group">
+        <div class="field-label">Historial reciente (${history.length})</div>
+        <div class="match-history-list">
+          ${history.slice(0, 8).map((h) => `
+            <div class="mh-row ${h.won ? 'is-win' : ''}">
+              <span><b>${h.won ? 'Victoria' : 'Partida'}</b> · ${esc(h.map === 'mexico' ? 'Barrio' : 'Valle')} · ${esc(h.mode)} (${h.rounds}r)</span>
+              <strong class="tabular">$${h.netWorth}</strong>
+            </div>`).join('')}
+        </div>
+      </div>` : ''}
 
       <div class="field-group">
         <div class="field-label">Secretos del Rancho · ${profile.discoveredSecrets.length} de ${RANCH_DISCOVERIES.length}</div>
@@ -354,6 +439,12 @@ export function renderSettingsModalHtml(
       <label class="setting-toggle"><input type="checkbox" id="chk-reduced" ${s.reducedMotion ? 'checked' : ''} /> <span>Reducir movimiento</span></label>
       <label class="setting-toggle"><input type="checkbox" id="chk-contrast" ${s.highContrast ? 'checked' : ''} /> <span>Alto contraste</span></label>
       <label class="setting-toggle"><input type="checkbox" id="chk-colorblind" ${s.colorblind ? 'checked' : ''} /> <span>Símbolos de daltonismo</span></label>
+      <label class="field-label" for="sel-text-scale">Tamaño de texto</label>
+      <select id="sel-text-scale" class="parchment-select">
+        <option value="normal" ${(s.textScale ?? 'normal') === 'normal' ? 'selected' : ''}>Normal</option>
+        <option value="large" ${s.textScale === 'large' ? 'selected' : ''}>Grande (+12%)</option>
+        <option value="xlarge" ${s.textScale === 'xlarge' ? 'selected' : ''}>Extra grande (+22%)</option>
+      </select>
 
       <div class="two-col-actions">
         <button type="button" class="btn btn-parchment" id="btn-open-tut-from-set">${pxIcon('lamp', 18)} Guía</button>

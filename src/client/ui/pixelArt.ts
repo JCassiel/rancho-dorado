@@ -87,7 +87,13 @@ export type PixelIconName =
   | 'ribbon'
   | 'estate'
   | 'bell'
-  | 'menu';
+  | 'menu'
+  | 'jail'
+  | 'handcuffs'
+  | 'key'
+  | 'sparkle'
+  | 'eye'
+  | 'shield';
 
 /**
  * Pixel-art 16x16 SVG icon renderer (crispEdges, zero system emojis).
@@ -434,6 +440,29 @@ const ICON_SHAPES: Record<PixelIconName, string> = {
   menu:
     '<rect x="3" y="4" width="10" height="2" fill="currentColor"/><rect x="3" y="7" width="10" height="2" fill="currentColor"/>' +
     '<rect x="3" y="10" width="10" height="2" fill="currentColor"/>',
+  jail:
+    '<rect x="1" y="2" width="14" height="2" fill="#374151"/><rect x="1" y="12" width="14" height="2" fill="#374151"/>' +
+    '<rect x="2" y="4" width="2" height="8" fill="#64748B"/><rect x="6" y="4" width="2" height="8" fill="#64748B"/>' +
+    '<rect x="10" y="4" width="2" height="8" fill="#64748B"/><rect x="13" y="4" width="2" height="8" fill="#475569"/>' +
+    '<rect x="1" y="7" width="14" height="2" fill="#94A3B8"/>',
+  handcuffs:
+    '<rect x="2" y="6" width="5" height="5" fill="#475569"/><rect x="3" y="7" width="3" height="3" fill="#CBD5E1"/>' +
+    '<rect x="9" y="6" width="5" height="5" fill="#475569"/><rect x="10" y="7" width="3" height="3" fill="#CBD5E1"/>' +
+    '<rect x="6" y="8" width="4" height="1" fill="#334155"/><rect x="7" y="3" width="2" height="3" fill="#E4432F"/>',
+  key:
+    '<rect x="2" y="5" width="5" height="5" fill="#F59E0B"/><rect x="3" y="6" width="3" height="3" fill="#FEF3C7"/>' +
+    '<rect x="7" y="7" width="7" height="2" fill="#F59E0B"/><rect x="11" y="9" width="2" height="3" fill="#D97706"/>' +
+    '<rect x="13" y="9" width="1" height="2" fill="#D97706"/>',
+  sparkle:
+    '<rect x="7" y="1" width="2" height="14" fill="#FBBF24"/><rect x="1" y="7" width="14" height="2" fill="#FBBF24"/>' +
+    '<rect x="5" y="5" width="6" height="6" fill="#FEF08A"/><rect x="7" y="7" width="2" height="2" fill="#FFFFFF"/>',
+  eye:
+    '<rect x="2" y="7" width="12" height="3" fill="#1E293B"/><rect x="4" y="5" width="8" height="7" fill="#F8FAFC"/>' +
+    '<rect x="6" y="6" width="4" height="5" fill="#0EA5E9"/><rect x="7" y="7" width="2" height="3" fill="#0F172A"/>',
+  shield:
+    '<rect x="3" y="2" width="10" height="8" fill="#2563EB"/><rect x="4" y="10" width="8" height="3" fill="#1D4ED8"/>' +
+    '<rect x="6" y="13" width="4" height="2" fill="#1E3A8A"/><rect x="4" y="3" width="8" height="2" fill="#93C5FD"/>' +
+    '<rect x="7" y="5" width="2" height="6" fill="#FDE047"/>',
 };
 
 export function pxIcon(name: PixelIconName, size = 18, extraClass = ''): string {
@@ -460,6 +489,8 @@ const PORTRAITS: Record<AvatarId, PortraitPalette> = {
   luna: {bg:'#ddd6ff',bgDark:'#9899dd',skin:'#ab6841',hair:'#352646',hat:'#4546a9',hatTrim:'#ffd26b',shirt:'#4546a9',accent:'#ffcf56',style:'leafBonnet'},
   nina_nimbo: {bg:'#d9efff',bgDark:'#85b7d6',skin:'#d99565',hair:'#554a61',hat:'#effaff',hatTrim:'#9ed8ef',shirt:'#628cb8',accent:'#effaff',style:'cloudHat'},
   pico_picoso: {bg:'#ffe396',bgDark:'#e24137',skin:'#b76f43',hair:'#31231a',hat:'#e54024',hatTrim:'#299449',shirt:'#be3936',accent:'#fff3cd',style:'chileHat'},
+  comisario: {bg:'#DCE8F5',bgDark:'#9AB6D6',skin:'#D9A17A',hair:'#3B2A20',hat:'#27384D',hatTrim:'#F4C430',shirt:'#3A506B',accent:'#F4C430',style:'strawHat'},
+  catrina: {bg:'#F8DDF2',bgDark:'#D9A3CE',skin:'#F3DFC8',hair:'#2E1E2B',hat:'#6F2A62',hatTrim:'#FF8C1A',shirt:'#8E3B7B',accent:'#FFD166',style:'flowerCrown'},
   brisa: {bg:'#a1ffff',bgDark:'#148faa',skin:'#da9565',hair:'#502719',hat:'#0aa1af',hatTrim:'#ffd552',shirt:'#078d99',accent:'#fff',style:'strawHat'},
   chile: {bg:'#ffe396',bgDark:'#e24137',skin:'#b76f43',hair:'#31231a',hat:'#e54024',hatTrim:'#299449',shirt:'#be3936',accent:'#fff',style:'strawHat'},
   mielera: {bg:'#ffeb89',bgDark:'#ec9932',skin:'#d99565',hair:'#663320',hat:'#ffd15d',hatTrim:'#512d26',shirt:'#cc7520',accent:'#fff',style:'strawHat'},
@@ -683,7 +714,7 @@ export function getTileIconName(tileId: number, tileType: TileType,map?:string):
     7: 'board',
     8: 'anchor',
     9: 'fish',
-    10: 'bed',
+    10: 'jail',
     11: 'clinic',
     12: 'windmill',
     13: 'store',
@@ -703,7 +734,7 @@ export function getTileIconName(tileId: number, tileType: TileType,map?:string):
     27: 'lake',
     28: 'well',
     29: 'pickaxe',
-    30: 'moon',
+    30: 'handcuffs',
     31: 'telescope',
     32: 'tower',
     33: 'mailbox',
@@ -729,9 +760,9 @@ export function getTileIconName(tileId: number, tileType: TileType,map?:string):
     case 'utility':
       return 'windmill';
     case 'jail':
-      return 'bed';
+      return 'jail';
     case 'go_to_jail':
-      return 'moon';
+      return 'handcuffs';
     case 'rest':
       return 'festival';
     default:
@@ -808,11 +839,28 @@ export function getAchievementIconName(id: string): PixelIconName {
     coop_hero: 'wheat',
     first_win: 'trophy',
     veteran_turn: 'clock',
+    jail_bird: 'jail',
+    jail_doubles: 'dice',
+    jail_bail: 'coin',
+    jail_card_use: 'key',
+    free_parking_jackpot: 'gift',
+    mortgage_pro: 'shield',
+    debt_survivor: 'warning',
+    win_streak_3: 'crown',
+    monopoly_emperor: 'crown',
     m_buy_2: 'house',
+    m_buy_4: 'crown',
     m_build_2: 'barn',
     m_rent_300: 'coin',
+    m_rent_600: 'gem',
     m_turns_8: 'dice',
+    m_turns_12: 'clock',
     m_trade_1: 'trade',
+    w_buy_10: 'house',
+    w_build_8: 'barn',
+    w_rent_1800: 'gem',
+    w_wins_2: 'trophy',
+    w_jail_2: 'key',
   };
   return map[id] ?? 'trophy';
 }

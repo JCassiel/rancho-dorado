@@ -13,6 +13,8 @@ export interface Env {
 
 interface SocketMeta {
   playerId?: string;
+  spectator?: boolean;
+  spectatorName?: string;
 }
 
 const BOT_STEP_DELAY_MS = 950;
@@ -50,14 +52,25 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  private getSpectatorCount(): number {
+    let count = 0;
+    for (const ws of this.ctx.getWebSockets()) {
+      if ((ws.deserializeAttachment() as SocketMeta | null)?.spectator) count += 1;
+    }
+    return count;
+  }
+
   private broadcastState(state: GameState): void {
+    const clean = sanitizeStateForClient(state);
+    clean.spectatorCount = this.getSpectatorCount();
     const payload = JSON.stringify({
       type: 'STATE',
-      state: sanitizeStateForClient(state),
+      state: clean,
     } satisfies ServerMessage);
 
     for (const ws of this.ctx.getWebSockets()) {
-      if (!(ws.deserializeAttachment() as SocketMeta | null)?.playerId) continue;
+      const meta = ws.deserializeAttachment() as SocketMeta | null;
+      if (!meta?.playerId && !meta?.spectator) continue;
       try {
         ws.send(payload);
       } catch {
@@ -187,8 +200,21 @@ export class GameRoom extends DurableObject<Env> {
     const state = await this.ensureState();
     const meta = (ws.deserializeAttachment() as SocketMeta | null) ?? {};
 
-    if (meta.playerId && (parsed.type === 'JOIN' || parsed.type === 'RECONNECT')) {
-      this.send(ws, { type: 'ERROR', message: 'Ya tienes asiento en la sala.' });
+    if ((meta.playerId || meta.spectator) && (parsed.type === 'JOIN' || parsed.type === 'RECONNECT' || parsed.type === 'SPECTATE')) {
+      this.send(ws, { type: 'ERROR', message: 'Ya estás conectado a la sala.' });
+      return;
+    }
+
+    if (parsed.type === 'SPECTATE') {
+      const spectatorName = (parsed.name || 'Espectador').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Espectador';
+      ws.serializeAttachment({ spectator: true, spectatorName } satisfies SocketMeta);
+      const spectatorCount = this.getSpectatorCount();
+      this.send(ws, {
+        type: 'SPECTATOR',
+        roomCode: state.roomCode,
+        spectatorCount,
+      });
+      this.broadcastState(state);
       return;
     }
 
@@ -233,6 +259,11 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
+    if (meta.spectator) {
+      this.send(ws, { type: 'ERROR', message: 'Los espectadores solo pueden observar la partida.' });
+      return;
+    }
+
     const playerId = meta.playerId;
     if (!playerId) {
       this.send(ws, { type: 'ERROR', message: 'Primero únete a la sala.' });
@@ -257,6 +288,11 @@ export class GameRoom extends DurableObject<Env> {
 
   async webSocketClose(ws: WebSocket): Promise<void> {
     const meta = (ws.deserializeAttachment() as SocketMeta | null) ?? {};
+    if (meta.spectator) {
+      const state = await this.ensureState();
+      this.broadcastState(state);
+      return;
+    }
     if (!meta.playerId) return;
 
     const stillConnected = this.ctx.getWebSockets().some((other) => {

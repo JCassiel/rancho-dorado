@@ -94,7 +94,7 @@ export const VILLAGERS: VillagerDef[] = [
     hatColor: '#FFFFFF',
     activity: 'walk',
     pos: [-1.4, 1.4],
-    greetings: ['Recuerda descansar en la Posada si te cansas.', 'Un té de manzanilla siempre reconforta.'],
+    greetings: ['Recuerda tomar un respiro en la plaza entre ronda y ronda.', 'Un té de manzanilla siempre reconforta.'],
     onBuy: ['Cuida tus fuerzas mientras creces.'],
     onStart: ['Se te ve con excelente ánimo hoy.'],
   },

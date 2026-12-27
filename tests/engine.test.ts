@@ -1,6 +1,6 @@
 import { receipts } from "../src/client/ui/feedback";
 import { describe, expect, it } from 'vitest';
-import { AVATARS, CHANCE_CARDS, COMMUNITY_CARDS, JAIL_FINE, JAIL_TILE_ID, NEIGHBORS, PASS_START_REWARD, STARTING_MONEY, roster } from '../src/shared/board';
+import { AVATARS, BANK_HOTELS, BANK_HOUSES, CHANCE_CARDS, COMMUNITY_CARDS, JAIL_FINE, JAIL_TILE_ID, NEIGHBORS, PASS_START_REWARD, STARTING_MONEY, TILES, roster } from '../src/shared/board';
 import { evaluateAchievements, getAchievementProgress, getDailyMissions, getLevelFromXp } from '../src/shared/achievements';
 import { decideBotAction } from '../src/shared/bots';
 import { createActiveEvent, FESTIVAL_EVENTS, RANCH_DISCOVERIES } from '../src/shared/content';
@@ -15,6 +15,8 @@ import {
   declareBankruptcy,
   declineProperty,
   endTurn,
+  getBuildingSupply,
+  getJailFine,
   markPlayerDisconnected,
   mortgageProperty,
   passAuction,
@@ -23,6 +25,7 @@ import {
   proposeTrade,
   reconnectPlayer,
   rejectTrade,
+  rematchGame,
   rollDice,
   resolveDebt,
   sanitizeStateForClient,
@@ -549,4 +552,194 @@ it('aplica la renta doble y el aumento lineal de Bonanza', () => {
   expect(calculateRent(state,9,4)).toBe(Math.round(1.5*base));
   state.config.mode='duel';
   expect(calculateRent(state,9,4)).toBe(2*base);
+});
+
+describe('Rancho Bravío 3.3.0 · Cárcel, reglas de casa, escasez, quiebra y revancha', () => {
+  it('distingue Solo de visita en casilla 10 y envía a la Cárcel desde casilla 30 sin cobrar salida', () => {
+    const { state, p1 } = setupTwoPlayerGame();
+    expect(TILES[10].name).toBe('Cárcel');
+    expect(TILES[30].name).toBe('Ve a la Cárcel');
+
+    // Free visit: land on tile 10 normally from tile 6 (roll 2 + 2 = 4)
+    state.players[0].position = 6;
+    const visit = rollDice(state, p1.playerId, makeRng([1 / 6, 1 / 6])).state;
+    expect(visit.players[0].position).toBe(JAIL_TILE_ID);
+    expect(visit.players[0].inJail).toBe(false);
+
+    // Go to jail from tile 26 (roll 2 + 2 = 4 -> tile 30)
+    const beforeMoney = state.players[0].money;
+    state.players[0].position = 26;
+    state.phase = 'rolling';
+    state.players[0].doublesStreak = 0;
+    const jailed = rollDice(state, p1.playerId, makeRng([1 / 6, 1 / 6])).state;
+    expect(jailed.players[0].position).toBe(JAIL_TILE_ID);
+    expect(jailed.players[0].inJail).toBe(true);
+    expect(jailed.players[0].money).toBe(beforeMoney);
+    expect(jailed.players[0].stats.jailVisits).toBe(1);
+  });
+
+  it('permite salir de la Cárcel con dobles, fianza (50% Comisario), carta o fianza forzada al 3er turno', () => {
+    // 1. Doubles escape
+    const s1 = setupTwoPlayerGame();
+    s1.state.players[0].position = JAIL_TILE_ID;
+    s1.state.players[0].inJail = true;
+    const dOut = rollDice(s1.state, s1.p1.playerId, makeRng([2 / 6, 2 / 6])).state; // 3 + 3 = 6
+    expect(dOut.players[0].inJail).toBe(false);
+    expect(dOut.players[0].position).toBe(JAIL_TILE_ID + 6);
+    expect(dOut.players[0].stats.jailDoublesEscapes).toBe(1);
+
+    // 2. Bail escape (classic + Comisario Bravo 50% discount)
+    const s2 = setupTwoPlayerGame();
+    s2.state.players[0].position = JAIL_TILE_ID;
+    s2.state.players[0].inJail = true;
+    const beforeBail = s2.state.players[0].money;
+    const bOut = payJailFine(s2.state, s2.p1.playerId).state;
+    expect(bOut.players[0].inJail).toBe(false);
+    expect(bOut.players[0].money).toBe(beforeBail - JAIL_FINE);
+    expect(bOut.players[0].stats.jailBailPaid).toBe(1);
+
+    const sCom = setupTwoPlayerGame();
+    sCom.state.players[0].avatar = 'comisario';
+    expect(getJailFine(sCom.state, sCom.state.players[0])).toBe(Math.floor(JAIL_FINE / 2));
+
+    // 3. Card escape
+    const s3 = setupTwoPlayerGame();
+    s3.state.players[0].position = JAIL_TILE_ID;
+    s3.state.players[0].inJail = true;
+    s3.state.players[0].jailCards = 1;
+    const cOut = useJailCard(s3.state, s3.p1.playerId).state;
+    expect(cOut.players[0].inJail).toBe(false);
+    expect(cOut.players[0].jailCards).toBe(0);
+    expect(cOut.players[0].stats.jailCardsUsed).toBe(1);
+
+    // 4. 3rd failed roll forces bail and moves
+    const s4 = setupTwoPlayerGame();
+    s4.state.players[0].position = JAIL_TILE_ID;
+    s4.state.players[0].inJail = true;
+    s4.state.players[0].jailTurns = 2;
+    const moneyBefore = s4.state.players[0].money;
+    const forced = rollDice(s4.state, s4.p1.playerId, makeRng([0, 1 / 6])).state; // 1 + 2 = 3 (no doubles)
+    expect(forced.players[0].inJail).toBe(false);
+    expect(forced.players[0].money).toBe(moneyBefore - JAIL_FINE);
+    expect(forced.players[0].position).toBe(JAIL_TILE_ID + 3);
+  });
+
+  it('aplica reglas de casa: Bote en Feria/Kiosco, Doble en Salida y Sin renta en Cárcel', () => {
+    const { state, p1, p2 } = setupTwoPlayerGame({
+      houseRules: { freeParkingPot: true, doubleOnStart: true, noRentInJail: true, buildingScarcity: true, jailFine: 100 },
+    });
+    // Jail fine feeds pot
+    state.players[0].inJail = true;
+    state.players[0].position = JAIL_TILE_ID;
+    const afterBail = payJailFine(state, p1.playerId).state;
+    expect(afterBail.freeParkingPot).toBe(100);
+
+    // Landing on rest tile (20) collects pot
+    afterBail.players[0].position = 16;
+    afterBail.phase = 'rolling';
+    const cashBefore = afterBail.players[0].money;
+    const jackpot = rollDice(afterBail, p1.playerId, makeRng([1 / 6, 1 / 6])).state;
+    expect(jackpot.players[0].position).toBe(20);
+    expect(jackpot.players[0].money).toBe(cashBefore + 100);
+    expect(jackpot.freeParkingPot).toBe(0);
+    expect(jackpot.players[0].stats.jackpotsWon).toBe(1);
+
+    // Exact landing on start (0) awards double ($400)
+    const sStart = setupTwoPlayerGame({
+      houseRules: { freeParkingPot: false, doubleOnStart: true, noRentInJail: false, buildingScarcity: true, jailFine: 50 },
+    });
+    sStart.state.players[0].position = 36;
+    const beforeStart = sStart.state.players[0].money;
+    const landedStart = rollDice(sStart.state, sStart.p1.playerId, makeRng([1 / 6, 1 / 6])).state;
+    expect(landedStart.players[0].position).toBe(0);
+    expect(landedStart.players[0].money).toBe(beforeStart + PASS_START_REWARD * 2);
+
+    // Owner in jail collects no rent when noRentInJail is enabled
+    const sNoRent = setupTwoPlayerGame({
+      houseRules: { freeParkingPot: false, doubleOnStart: false, noRentInJail: true, buildingScarcity: true, jailFine: 50 },
+    });
+    sNoRent.state.properties[9].ownerId = sNoRent.p2.playerId;
+    sNoRent.state.players[1].inJail = true;
+    expect(calculateRent(sNoRent.state, 9, 4)).toBe(0);
+    sNoRent.state.players[0].position = 5;
+    const rentSkipped = rollDice(sNoRent.state, sNoRent.p1.playerId, makeRng([1 / 6, 1 / 6])).state;
+    expect(rentSkipped.pendingDebt).toBeNull();
+  });
+
+  it('controla escasez de casas/haciendas (32/12) y degradación segura de hotel', () => {
+    const { state, p1, p2 } = setupTwoPlayerGame({
+      houseRules: { freeParkingPot: false, doubleOnStart: false, noRentInJail: false, buildingScarcity: true, jailFine: 50 },
+    });
+    // Give p1 brown group (1, 3) and fill all 32 bank houses on p2's properties
+    state.properties[1].ownerId = p1.playerId;
+    state.properties[3].ownerId = p1.playerId;
+    for (const tid of [6, 8, 9, 11, 13, 14, 16, 18]) {
+      state.properties[tid].ownerId = p2.playerId;
+      state.properties[tid].level = 4;
+    }
+    expect(getBuildingSupply(state).housesLeft).toBe(0);
+    expect(getBuildingSupply(state).hotelsLeft).toBe(BANK_HOTELS);
+
+    const blocked = buildImprovement(state, p1.playerId, 1);
+    expect(blocked.error).toBeDefined();
+
+    // Hotel downgrade when < 4 houses remain drops directly to available houses
+    state.properties[1].level = 5;
+    state.properties[3].level = 5;
+    const downgraded = sellImprovement(state, p1.playerId, 1);
+    expect(downgraded.error).toBeUndefined();
+    expect(downgraded.state.properties[1].level).toBe(0);
+    expect(getBuildingSupply(downgraded.state).hotelsLeft).toBe(BANK_HOTELS - 1);
+  });
+
+  it('liquida mejoras al 50% en bancarrota y permite revancha en un toque', () => {
+    const { state, p1, p2 } = setupTwoPlayerGame({
+      houseRules: { freeParkingPot: true, doubleOnStart: false, noRentInJail: false, buildingScarcity: true, jailFine: 100 },
+    });
+    state.properties[1].ownerId = p1.playerId;
+    state.properties[3].ownerId = p1.playerId;
+    state.properties[1].level = 2;
+    state.players[0].money = 50;
+    state.phase = 'resolving_debt';
+    state.pendingDebt = { debtorId: p1.playerId, creditorId: p2.playerId, amount: 300, reason: 'Renta', kind: 'rent', tileId: 9 };
+    const p2Before = state.players[1].money;
+    const done = declareBankruptcy(state, p1.playerId).state;
+    expect(done.players[0].bankrupt).toBe(true);
+    expect(done.properties[1].level).toBe(0);
+    expect(done.properties[1].ownerId).toBe(p2.playerId);
+    expect(done.players[1].money).toBeGreaterThan(p2Before + 50);
+    expect(done.phase).toBe('finished');
+
+    // One-tap rematch preserves roster and houseRules
+    const rematch = rematchGame(done, p1.playerId, makeRng([0.3, 0.7])).state;
+    expect(rematch.phase).toBe('rolling');
+    expect(rematch.roundNumber).toBe(1);
+    expect(rematch.players.length).toBe(2);
+    expect(rematch.players.every((p) => !p.bankrupt && p.money === STARTING_MONEY)).toBe(true);
+    expect(rematch.config.houseRules?.jailFine).toBe(100);
+    expect(rematch.freeParkingPot).toBe(0);
+  });
+
+  it('evalúa los nuevos logros 3.3.0', () => {
+    const { state, p1 } = setupTwoPlayerGame();
+    state.players[0].stats.jailVisits = 2;
+    state.players[0].stats.jailDoublesEscapes = 1;
+    state.players[0].stats.jailBailPaid = 1;
+    state.players[0].stats.jailCardsUsed = 1;
+    state.players[0].stats.jackpotsWon = 1;
+    state.players[0].stats.mortgagesDone = 1;
+    state.players[0].stats.unmortgagesDone = 1;
+    state.players[0].stats.debtsSurvived = 1;
+    const res = evaluateAchievements(state.players[0].stats, state, p1.playerId, [], [], 3);
+    const ids = new Set(res.newlyUnlocked.map((a) => a.id));
+    expect(ids.has('jail_bird')).toBe(true);
+    expect(ids.has('jail_doubles')).toBe(true);
+    expect(ids.has('jail_bail')).toBe(true);
+    expect(ids.has('jail_card_use')).toBe(true);
+    expect(ids.has('free_parking_jackpot')).toBe(true);
+    expect(ids.has('mortgage_pro')).toBe(true);
+    expect(ids.has('debt_survivor')).toBe(true);
+    expect(ids.has('win_streak_3')).toBe(true);
+    expect(BANK_HOUSES).toBe(32);
+  });
 });

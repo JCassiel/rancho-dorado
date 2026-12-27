@@ -106,12 +106,13 @@ export class ReceiptQueue {
       line('small','Saldo · '+item.balances);
       const close=line('button','×');
       close.setAttribute('aria-label','Cerrar recibo');
-      close.addEventListener('click',this.advance);
+      close.addEventListener('click', (e) => { e.stopPropagation(); this.advance(); });
+      panel.addEventListener('click', this.advance);
       this.active=panel;
     }
     if (this.active) {
       host.insertBefore(this.active,host.firstChild);
-      if (this.timer===undefined) this.timer=window.setTimeout(this.advance,5200);
+      if (this.timer===undefined) this.timer=window.setTimeout(this.advance,3200);
     }
   }
 
@@ -149,5 +150,5 @@ export function showRoll(layer: HTMLElement, dice: [number,number]) {
     }
   }
   layer.appendChild(result);
-  window.setTimeout(()=>result.remove(),2200);
+  window.setTimeout(()=>result.remove(),1650);
 }

@@ -3,10 +3,10 @@ import { mountRoute } from './ui/route';
 let updateRoute: ReturnType<typeof mountRoute> | undefined;
 import { receipts, showRoll, ReceiptQueue } from './ui/feedback';
 import { AVATARS, tilesFor, roster } from '../shared/board';
-import { evaluateAchievements, getDailyMissions } from '../shared/achievements';
+import { evaluateAchievements, getDailyMissions, getWeekKey, getWeeklyMissions } from '../shared/achievements';
 import { MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
-import type { AvatarId, BotDifficulty, ClientMessage, GameMode, GameState, MoneyEvent } from '../shared/types';
+import type { AvatarId, BotDifficulty, ClientMessage, GameMode, GameState, HouseRules, MoneyEvent } from '../shared/types';
 import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth } from '../shared/engine';
@@ -15,16 +15,27 @@ import { GameSocket, clearSession, createRoom, loadSession, saveSession } from '
 import {
   BOARD_THEMES,
   DICE,
+  EFFECTS,
   FRAMES,
   applyAccessibilitySettings,
   applyCosmeticSettings,
   claimMissionReward,
+  claimWeeklyMissionReward,
+  exportProfileCode,
+  importProfileCode,
+  isAvatarUnlocked,
+  isTitleUnlocked,
   loadProfile,
   recordGameStart,
+  recordMatchHistory,
   recordMissionProgress,
+  recordWeeklyMissionProgress,
   resetDailyMissionsIfNeeded,
+  resetWeeklyMissionsIfNeeded,
   saveProfile,
+  touchDailyPlayStreak,
   type PlayerProfile,
+  type TextScale,
 } from './progression';
 import { RanchoWorld3D } from './scene3d/world';
 import {
@@ -55,12 +66,27 @@ type ModalType =
   | 'settings'
   | 'tutorial';
 
+const QUICK_EMOTES = ['👍', '😄', '🎉', '😅', '🤝', '😮'] as const;
+const DEFAULT_HOUSE_RULES: HouseRules = {
+  freeParkingPot: false,
+  doubleOnStart: false,
+  noRentInJail: false,
+  buildingScarcity: true,
+  jailFine: 50,
+};
+
 const root = document.getElementById('app')!;
 const urlCode =
   new URLSearchParams(location.search).get('codigo')?.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) ?? '';
 
 const saved = loadSession();
-let profile: PlayerProfile = resetDailyMissionsIfNeeded(loadProfile(), getDailySeedString());
+const todayKey = getDailySeedString();
+let profile: PlayerProfile = resetWeeklyMissionsIfNeeded(
+  resetDailyMissionsIfNeeded(loadProfile(), todayKey),
+  getWeekKey(),
+);
+const streakRes = touchDailyPlayStreak(profile, todayKey);
+profile = streakRes.profile;
 saveProfile(profile);
 profile.settings.reducedMotion ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
 applyAccessibilitySettings(profile.settings);
@@ -70,8 +96,9 @@ audio.setMusicVolume(profile.settings.musicVolume);
 audio.setSfxVolume(profile.settings.sfxVolume);
 audio.setMuted(profile.settings.muted);
 
-let name = saved?.name ?? '';
-let avatar: AvatarId = (saved?.avatar as AvatarId) || 'fox';
+let name = saved?.name ?? profile.playerName ?? '';
+let avatar: AvatarId = (saved?.avatar as AvatarId) || (profile.preferredAvatar as AvatarId) || 'fox';
+if (!AVATARS.some((a) => a.id === avatar)) avatar = 'fox';
 let lobbyTab: 'local' | 'online' = urlCode ? 'online' : 'local';
 let selectedMap: 'mexico'|'valle' = roster('mexico').some(a=>a.id===avatar)?'mexico':'valle';
 let selectedMode: GameMode = 'solo_bots';
@@ -80,9 +107,11 @@ let shared = false;
 let moving = false;
 let handoff = false;
 let botDifficulty: BotDifficulty = 'medium';
+let houseRules: HouseRules = { ...DEFAULT_HOUSE_RULES };
 let joinCode = urlCode || saved?.roomCode || '';
 let busy = false;
 let connected = false;
+let isSpectator = false;
 let roomCode: string | null = saved?.roomCode ?? null;
 let myPlayerId: string | null = saved?.playerId ?? null;
 let sessionToken: string | null = saved?.sessionToken ?? null;
@@ -97,10 +126,13 @@ let inspectedTileId: number | null = null;
 let counterId: string | undefined;
 let tradePartnerId: string | undefined;
 let tutorialStep = 0;
+let tutorialJailDemo = 'doubles';
+let tutorialUpgradeLvl = 0;
 let lastAnimatedMoveSeq = 0;
 let lastProcessedMoneySeq = 0;
 let lastSeenCardSeq = 0;
 let lastSeenChatCount = 0;
+let lastEmoteChatId = '';
 let unreadChatCount = 0;
 let myMoneyFlash: '' | 'up' | 'down' = '';
 let lastMyMoney: number | null = null;
@@ -124,6 +156,14 @@ function esc(str: string): string {
 
 function sendAction(msg: ClientMessage): void {
   audio.unlock();
+  if (isSpectator) {
+    if (msg.type === 'CHAT' || msg.type === 'REACTION') {
+      socket?.send(msg);
+      return;
+    }
+    showToast('Estás observando la partida.', 'info', 'eye');
+    return;
+  }
   if (localCtrl) {
     if (moving || handoff) return;
     localCtrl.send(msg);
@@ -150,18 +190,46 @@ function showToast(msg: string, tone: 'info' | 'achievement' | 'good' = 'info', 
   const container = ensureToastLayer();
   const el = document.createElement('div');
   el.className = `toast ${tone === 'achievement' ? 'toast-ach' : tone === 'good' ? 'toast-good' : ''}`;
-  el.innerHTML = `${pxIcon(tone === 'achievement' ? 'trophy' : icon, 18)} <span>${esc(msg)}</span>`;
+  el.innerHTML = `${pxIcon(tone === 'achievement' ? 'trophy' : icon, 16)} <span>${esc(msg)}</span>`;
   el.role = icon==='warning'?'alert':'status';
+  el.title = 'Toca para cerrar';
+  el.addEventListener('click', () => el.remove(), { once: true });
   const deliver = () => {
     if (!container.isConnected) return;
     if (icon!=='warning' && (payments.busy || moving)) {
-      window.setTimeout(deliver, 500);
+      window.setTimeout(deliver, 420);
       return;
     }
+    while (container.children.length >= 2) container.firstElementChild?.remove();
     container.appendChild(el);
-    window.setTimeout(() => el.remove(), tone === 'achievement' ? 3800 : 2800);
+    window.setTimeout(() => el.remove(), tone === 'achievement' ? 3200 : 2400);
   };
   deliver();
+}
+
+function showFloatingEmote(playerId: string, emoji: string): void {
+  if (!fxLayerEl) return;
+  const el = document.createElement('div');
+  el.className = 'emote-float';
+  el.textContent = emoji;
+  let placed = false;
+  if (world3d) {
+    const pos = world3d.getPlayerWorldPos(playerId);
+    if (pos) {
+      const p2d = world3d.projectWorldToScreen(pos.clone().setY(pos.y + 2.3));
+      if (p2d.visible) {
+        el.style.left = `${p2d.x}px`;
+        el.style.top = `${p2d.y}px`;
+        placed = true;
+      }
+    }
+  }
+  if (!placed) {
+    el.style.left = '50%';
+    el.style.top = '38%';
+  }
+  fxLayerEl.appendChild(el);
+  window.setTimeout(() => el.remove(), 1950);
 }
 
 function showFloatingMoney(ev: MoneyEvent): void {
@@ -255,7 +323,9 @@ function processMoneyEvents(nextState: GameState): void {
     if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta<0) world3d?.celebratePlayer(ev.playerId);
     else if (ev.kind!=='festival') world3d?.setPlayerMood(ev.playerId, ev.delta < 0 ? 'sad' : 'wave');
 
-    if (ev.kind === 'start') {
+    if (ev.kind === 'festival' && ev.reason.includes('Bote')) {
+      audio.playJackpot();
+    } else if (ev.kind === 'start') {
       audio.playStartCelebration();
     } else if (ev.kind === 'buy' && ev.delta < 0) {
       audio.playBuy();
@@ -283,7 +353,7 @@ function handleIncomingState(nextState: GameState): void {
   }
 
   if (state.phase !== 'lobby') {
-    if (prev?.phase === 'lobby' && !localCtrl) {
+    if (prev?.phase === 'lobby' && !localCtrl && !isSpectator) {
       profile = recordGameStart(profile);
       saveProfile(profile);
     }
@@ -291,8 +361,21 @@ function handleIncomingState(nextState: GameState): void {
       lastProcessedMoneySeq=state.recentMoneyEvents.at(-1)?.seq ?? 0;
       lastAnimatedMoveSeq=state.lastMove?.seq ?? 0;
       lastSeenCardSeq=state.lastCard?.seq ?? 0;
+      lastEmoteChatId=state.chat.at(-1)?.id ?? '';
     }
     if (!gameShellMounted) mountGameShell();
+
+    // Detect jail escape sound
+    if (prev) {
+      for (const p of state.players) {
+        const oldP = prev.players.find((x) => x.id === p.id);
+        if (oldP?.inJail && !p.inJail && !p.bankrupt) {
+          audio.playJailEscape();
+          break;
+        }
+      }
+    }
+
     if(prev && state.lastDice && fxLayerEl && state.players.some(p=>
       p.stats.turnsTaken > (prev.players.find(old=>old.id===p.id)?.stats.turnsTaken ?? p.stats.turnsTaken)
     )) showRoll(fxLayerEl,state.lastDice);
@@ -306,7 +389,7 @@ function handleIncomingState(nextState: GameState): void {
     );
 
     // Track money delta flash for my player
-    if (myPlayerId) {
+    if (myPlayerId && !isSpectator) {
       const me = state.players.find((p) => p.id === myPlayerId);
       if (me) {
         if (lastMyMoney !== null && me.money !== lastMyMoney) {
@@ -319,7 +402,17 @@ function handleIncomingState(nextState: GameState): void {
       }
     }
 
-    // Track unread chat count
+    // Track unread chat count & floating emotes
+    const latestChat = state.chat.at(-1);
+    if (prev && latestChat && latestChat.id !== lastEmoteChatId) {
+      lastEmoteChatId = latestChat.id;
+      const trimmed = latestChat.text.trim();
+      if ((QUICK_EMOTES as readonly string[]).includes(trimmed)) {
+        showFloatingEmote(latestChat.playerId, trimmed);
+        world3d?.setPlayerMood(latestChat.playerId, 'wave');
+        audio.playEmote();
+      }
+    }
     if (activeModal === 'chat') {
       lastSeenChatCount = state.chat.length;
       unreadChatCount = 0;
@@ -360,8 +453,8 @@ function handleIncomingState(nextState: GameState): void {
 
     if (!moving) processMoneyEvents(state);
 
-    // Evaluate achievements locally
-    if (myPlayerId) {
+    // Evaluate achievements locally (not for spectators)
+    if (myPlayerId && !isSpectator) {
       // The device profile always belongs to the first human at a shared table.
       const profileId = localCtrl?.shared ? state.players[0].id : myPlayerId;
       const player = state.players.find((p) => p.id === profileId);
@@ -377,12 +470,17 @@ function handleIncomingState(nextState: GameState): void {
       const meStats = player?.stats;
       const before = prev?.players.find((p) => p.id === profileId)?.stats;
       if (before && meStats) {
-        const delta = (key: keyof typeof before) => Math.max(0, meStats[key] - before[key]);
+        const delta = (key: keyof typeof before) => Math.max(0, Number(meStats[key] ?? 0) - Number(before[key] ?? 0));
         for (const key of Object.keys(profile.stats) as (keyof typeof profile.stats)[])
           profile.stats[key] += delta(key);
         profile.seeds += 5 * delta('propertiesBought') + 3 * delta('buildsDone');
-        for (const m of getDailyMissions(getDailySeedString()))
+        const today = getDailySeedString();
+        for (const m of getDailyMissions(today))
           profile = recordMissionProgress(profile, m.id, delta(m.metric));
+        const weekKey = getWeekKey();
+        for (const wm of getWeeklyMissions(weekKey)) {
+          if (wm.metric !== 'wins') profile = recordWeeklyMissionProgress(profile, wm.id, delta(wm.metric));
+        }
         profile.bestNetWorth = Math.max(profile.bestNetWorth, calculateNetWorth(state, profileId));
         saveProfile(profile);
       }
@@ -392,12 +490,14 @@ function handleIncomingState(nextState: GameState): void {
         profileId,
         profile.unlockedAchievements,
         profile.discoveredSecrets,
+        profile.bestStreak,
       );
       if (evalRes.newlyUnlocked.length > 0) {
         for (const ach of evalRes.newlyUnlocked) {
           profile.unlockedAchievements.push(ach.id);
           profile.xp += ach.xp;
-          showToast(`Logro desbloqueado: ${ach.title} (+${ach.xp} XP)`, 'achievement', 'trophy');
+          profile.seeds += 5;
+          showToast(`Logro: ${ach.title} (+${ach.xp} XP, +5 sem.)`, 'achievement', 'trophy');
           audio.playAchievement();
         }
         saveProfile(profile);
@@ -407,11 +507,12 @@ function handleIncomingState(nextState: GameState): void {
         if (sceneFor(state, profileId).mood === 'win') audio.playWin();
         else audio.playLoss();
         if (state.winnerId) world3d?.celebratePlayer(state.winnerId);
+        const myNetWorth = calculateNetWorth(state, profileId);
         if (state.config.mode === 'daily') {
           const day = state.config.seed || getDailySeedString();
           profile.dailyBestScore = Math.max(
             profile.dailyBestDate === day ? profile.dailyBestScore : 0,
-            calculateNetWorth(state, profileId),
+            myNetWorth,
           );
           profile.dailyBestDate = day;
         }
@@ -419,16 +520,30 @@ function handleIncomingState(nextState: GameState): void {
           state.coopWon ||
           (state.config.mode !== 'coop' &&
             (state.winnerId === profileId || (player?.team && state.winnerTeam === player.team)));
-        if (won) profile.seeds += 10;
         if (won) {
+          profile.seeds += 10;
           profile.wins += 1;
           profile.currentStreak += 1;
           profile.bestStreak = Math.max(profile.bestStreak, profile.currentStreak);
           profile.xp += 120;
+          for (const wm of getWeeklyMissions(getWeekKey())) {
+            if (wm.metric === 'wins') profile = recordWeeklyMissionProgress(profile, wm.id, 1);
+          }
         } else {
           profile.currentStreak = 0;
           profile.xp += 40;
         }
+        const winnerObj = state.players.find((p) => p.id === state!.winnerId);
+        profile = recordMatchHistory(profile, {
+          date: getDailySeedString(),
+          mode: state.config.mode,
+          map: state.config.map ?? 'valle',
+          won: Boolean(won),
+          netWorth: myNetWorth,
+          rounds: state.roundNumber,
+          players: state.players.length,
+          winnerName: winnerObj?.name ?? (state.winnerTeam ? `Equipo ${state.winnerTeam === 'sol' ? 'Sol' : 'Río'}` : 'Empate'),
+        });
         profile = recordMissionProgress(profile, 'play_game', 1);
         saveProfile(profile);
       }
@@ -481,6 +596,8 @@ function mountGameShell(): void {
     onTileClick: inspect,
   });
   world3d.effectsColor(DICE[profile.dice].color);
+  const activeEffect = EFFECTS[profile.equippedEffect ?? 0] ?? EFFECTS[0];
+  world3d.setEffectPalette(activeEffect.colors);
   const activeTheme = BOARD_THEMES[profile.boardTheme] ?? BOARD_THEMES[0];
   world3d.setBoardTheme(activeTheme.bg, activeTheme.sun);
   isAutoFollowing = true;
@@ -602,9 +719,11 @@ function startLocalGame(resume?: LocalSave): void {
   socket?.close();
   socket = null;
   localCtrl?.dispose();
+  isSpectator = false;
   lastAnimatedMoveSeq = resume?.state.lastMove?.seq ?? 0;
   lastProcessedMoneySeq = resume?.state.recentMoneyEvents.at(-1)?.seq ?? 0;
   lastSeenCardSeq = resume?.state.lastCard?.seq ?? 0;
+  lastEmoteChatId = '';
   lastMyMoney = null;
   state = null;
   moving = handoff = false;
@@ -616,7 +735,7 @@ function startLocalGame(resume?: LocalSave): void {
     shared, resume,
     name: name.trim() || 'Granjero',
     avatar,
-    config: { ...preset, mode: selectedMode, map:selectedMap },
+    config: { ...preset, mode: selectedMode, map: selectedMap, houseRules: { ...houseRules } },
     botCount,
     botDifficulty,
     onState: (s) => {
@@ -636,15 +755,17 @@ function startLocalGame(resume?: LocalSave): void {
   handleIncomingState(localCtrl.getState());
 }
 
-function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
+function connectToRoom(code: string, mode: 'join' | 'reconnect' | 'spectate'): void {
   localCtrl?.dispose();
   localCtrl = null;
   socket?.close();
+  isSpectator = mode === 'spectate';
   roomCode = code.toUpperCase();
   lastAnimatedMoveSeq = 0;
   lastProcessedMoneySeq = 0;
   lastSeenCardSeq = 0;
   lastSeenChatCount = 0;
+  lastEmoteChatId = '';
   unreadChatCount = 0;
 
   socket = new GameSocket(roomCode, {
@@ -656,15 +777,29 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
       else renderLobbyView();
     },
     onOpen: () => {
-      if (mode === 'reconnect' && myPlayerId && sessionToken) {
+      if (mode === 'spectate') {
+        socket?.send({ type: 'SPECTATE', name: name.trim() || 'Espectador' });
+      } else if (mode === 'reconnect' && myPlayerId && sessionToken) {
         socket?.send({ type: 'RECONNECT', playerId: myPlayerId, sessionToken });
       } else {
         socket?.send({ type: 'JOIN', name: name.trim() || 'Granjero', avatar });
       }
     },
     onMessage: (msg) => {
+      if (msg.type === 'SPECTATOR') {
+        isSpectator = true;
+        connected = true;
+        busy = false;
+        roomCode = msg.roomCode;
+        myPlayerId = null;
+        sessionToken = null;
+        history.replaceState(null, '', `${location.pathname}?codigo=${msg.roomCode}`);
+        showToast('Entraste en modo espectador', 'info', 'eye');
+        return;
+      }
       if (msg.type === 'SESSION') {
         // Subsequent socket opens must reclaim the same seat.
+        isSpectator = false;
         mode = 'reconnect';
         myPlayerId = msg.playerId;
         sessionToken = msg.sessionToken;
@@ -686,6 +821,7 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
         showToast(msg.message, 'info', 'warning');
         if (msg.message.includes('Sesión no encontrada')) {
           clearSession();
+          isSpectator = false;
           myPlayerId = null;
           sessionToken = null;
           roomCode = null;
@@ -702,7 +838,7 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
       }
       if (msg.type === 'STATE') {
         connected = true;
-        const seat = msg.state.players.find(p => p.id === myPlayerId);
+        const seat = myPlayerId ? msg.state.players.find(p => p.id === myPlayerId) : undefined;
         if (seat && sessionToken && seat.avatar !== avatar) {
           avatar = seat.avatar;
           saveSession({roomCode: msg.state.roomCode, playerId: seat.id, sessionToken, name: seat.name, avatar});
@@ -723,7 +859,7 @@ async function handleCreateRoom(): Promise<void> {
   busy = true;
   renderLobbyView();
   try {
-    const data = await createRoom({ mode: 'online', map: selectedMap, maxRounds: 20 });
+    const data = await createRoom({ mode: 'online', map: selectedMap, maxRounds: 20, houseRules: { ...houseRules } });
     joinCode = data.code;
     connectToRoom(data.code, 'join');
   } catch (err) {
@@ -762,8 +898,34 @@ async function handleJoinRoom(): Promise<void> {
   }
 }
 
+async function handleSpectateRoom(): Promise<void> {
+  audio.unlock();
+  const code = joinCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 4) {
+    showToast('Ingresa un código válido para observar.', 'info', 'warning');
+    return;
+  }
+  busy = true;
+  renderLobbyView();
+  try {
+    const res = await fetch(`/api/rooms/${code}`);
+    if (res.status === 404) {
+      busy = false;
+      showToast('No encontramos una sala con ese código.', 'info', 'warning');
+      renderLobbyView();
+      return;
+    }
+    connectToRoom(code, 'spectate');
+  } catch {
+    busy = false;
+    showToast('No se pudo conectar con el servidor.', 'info', 'warning');
+    renderLobbyView();
+  }
+}
+
 function handleLeaveRoom(): void {
   moving=handoff=false;
+  isSpectator = false;
   localCtrl?.dispose();
   localCtrl = null;
   socket?.close();
@@ -822,8 +984,8 @@ function renderModalHtml(): string {
     body = renderRulesHtml(state?.config.map ?? selectedMap);
   } else if (activeModal === 'tutorial') {
     titleIcon = 'lamp';
-    title = 'Guía del Valle';
-    body = renderTutorialHtml(tutorialStep);
+    title = 'Guía del Valle · 60 s';
+    body = renderTutorialHtml(tutorialStep, tutorialJailDemo, tutorialUpgradeLvl);
   } else if (activeModal === 'achievements') {
     titleIcon = 'trophy';
     title = 'Vitrina y progreso';
@@ -834,10 +996,10 @@ function renderModalHtml(): string {
     body = renderSettingsModalHtml(profile, audio.getSettings(), Boolean(gameShellMounted));
     if(!localCtrl && state?.roomCode) body=`<div class="invite"><strong>Sala ${esc(state.roomCode)}</strong><button class="btn btn-primary" id="invite-copy">Copiar código</button><button class="btn btn-parchment" id="invite-share">Invitar</button></div>`+body;
     if(localCtrl) body='<button id="resume" class="btn btn-primary btn-hero">Reanudar</button>'+body.replace('> Salir</button>', '> Guardar y salir</button>');
-  } else if (activeModal === 'players' && state && myPlayerId) {
+  } else if (activeModal === 'players' && state) {
     titleIcon = 'users';
     title = 'Vecinos en Partida';
-    body = renderPlayersModalHtml(state, myPlayerId);
+    body = renderPlayersModalHtml(state, myPlayerId ?? '');
   } else if (activeModal === 'props' && state && myPlayerId) {
     titleIcon = 'barn';
     title = state?.config.map==='mexico'?'Mis locales':'Mis Fincas';
@@ -846,14 +1008,14 @@ function renderModalHtml(): string {
     titleIcon = 'trade';
     title = 'Trueque entre Vecinos';
     body = renderTradeModalHtml(state, myPlayerId, tradePartnerId, counterId);
-  } else if (activeModal === 'tile' && state && myPlayerId && inspectedTileId !== null) {
+  } else if (activeModal === 'tile' && state && inspectedTileId !== null) {
     titleIcon = 'house';
     title = tilesFor(state.config.map)[inspectedTileId].name;
-    body = renderTileInspectorHtml(state, inspectedTileId, myPlayerId);
+    body = renderTileInspectorHtml(state, inspectedTileId, myPlayerId ?? '');
   } else if (activeModal === 'card' && state?.lastCard) {
     titleIcon = state.lastCard.card.deck === 'chance' ? 'board' : 'mailbox';
     title = state.lastCard.card.deck === 'chance' ? 'Carta del Tablón' : 'Carta del Buzón';
-    body = renderCardDrawnModalHtml(state.lastCard);
+    body = renderCardDrawnModalHtml(state.lastCard, state.config.map);
   } else if (activeModal === 'log' && state) {
     titleIcon = 'scroll';
     title = 'Diario y Cartas';
@@ -894,6 +1056,9 @@ function renderModalHtml(): string {
       'Gran partida',
     ];
     body = `
+      <div class="emote-bar" aria-label="Reacciones rápidas">
+        ${QUICK_EMOTES.map((em) => `<button type="button" class="emote-btn" data-emote="${esc(em)}" aria-label="Enviar reacción ${esc(em)}">${esc(em)}</button>`).join('')}
+      </div>
       <div class="quick-chat-grid">
         ${quickPhrases
           .map((t) => `<button type="button" class="quick-chat-btn" data-quick-chat="${esc(t)}">${esc(t)}</button>`)
@@ -1004,6 +1169,67 @@ function bindModalEvents(container: HTMLElement): void {
         else renderLobbyView();
       }),
   );
+  container.querySelectorAll<HTMLButtonElement>('[data-effect]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const i = Number(btn.dataset.effect);
+        if (!EFFECTS[i] || profile.seeds < EFFECTS[i].seeds) return;
+        profile.equippedEffect = i;
+        saveProfile(profile);
+        audio.playClick();
+        world3d?.setEffectPalette(EFFECTS[i].colors);
+        showToast(`Efecto equipado: ${EFFECTS[i].name}`, 'good', 'sparkle');
+        if (gameShellMounted) renderHudAndModal();
+        else renderLobbyView();
+      }),
+  );
+  container.querySelectorAll<HTMLButtonElement>('[data-title]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const tid = btn.dataset.title || '';
+        if (!tid || !isTitleUnlocked(tid, profile)) return;
+        profile.equippedTitle = tid;
+        saveProfile(profile);
+        audio.playClick();
+        showToast('Título actualizado', 'good', 'shield');
+        if (gameShellMounted) renderHudAndModal();
+        else renderLobbyView();
+      }),
+  );
+  container.querySelector('#btn-copy-profile-code')?.addEventListener('click', async () => {
+    const code = exportProfileCode(profile);
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast('Código de perfil copiado', 'good', 'copy');
+    } catch {
+      const inp = container.querySelector<HTMLInputElement>('#input-profile-code');
+      if (inp) { inp.value = code; inp.select(); }
+      showToast('Código listo para copiar', 'info', 'copy');
+    }
+  });
+  container.querySelector<HTMLFormElement>('#form-import-profile')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = container.querySelector<HTMLInputElement>('#input-profile-code')?.value.trim() ?? '';
+    const imported = importProfileCode(raw);
+    if (!imported) {
+      showToast('Código de perfil no válido (RB1-...)', 'info', 'warning');
+      return;
+    }
+    profile = resetWeeklyMissionsIfNeeded(resetDailyMissionsIfNeeded(imported, getDailySeedString()), getWeekKey());
+    saveProfile(profile);
+    applyAccessibilitySettings(profile.settings);
+    applyCosmeticSettings(profile);
+    if (profile.playerName) name = profile.playerName;
+    if (profile.preferredAvatar && AVATARS.some((a) => a.id === profile.preferredAvatar)) avatar = profile.preferredAvatar;
+    world3d?.effectsColor(DICE[profile.dice]?.color ?? DICE[0].color);
+    world3d?.setEffectPalette((EFFECTS[profile.equippedEffect ?? 0] ?? EFFECTS[0]).colors);
+    const activeTheme = BOARD_THEMES[profile.boardTheme] ?? BOARD_THEMES[0];
+    world3d?.setBoardTheme(activeTheme.bg, activeTheme.sun);
+    audio.playAchievement();
+    showToast('Perfil restaurado con éxito', 'good', 'check');
+    if (gameShellMounted) renderHudAndModal();
+    else renderLobbyView();
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-ach-filter]').forEach(
     (btn) =>
       (btn.onclick = () => {
@@ -1040,15 +1266,45 @@ function bindModalEvents(container: HTMLElement): void {
       else renderLobbyView();
     }
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-tut-jail]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tutorialJailDemo = btn.dataset.tutJail || 'doubles';
+      audio.playClick();
+      if (gameShellMounted) renderHudAndModal();
+      else renderLobbyView();
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-tut-lvl]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tutorialUpgradeLvl = Number(btn.dataset.tutLvl || 0);
+      audio.playClick();
+      if (gameShellMounted) renderHudAndModal();
+      else renderLobbyView();
+    });
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-claim-mission]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.claimMission || '';
       const xp = Number(btn.dataset.claimXp || 0);
-      profile = claimMissionReward(profile, id, xp);
+      const seeds = Number(btn.dataset.claimSeeds || 0);
+      profile = claimMissionReward(profile, id, xp, seeds);
       saveProfile(profile);
       audio.playAchievement();
-      showToast(`+${xp} XP reclamados`, 'good', 'gift');
+      showToast(seeds > 0 ? `+${xp} XP y +${seeds} sem. reclamados` : `+${xp} XP reclamados`, 'good', 'gift');
+      if (gameShellMounted) renderHudAndModal();
+      else renderLobbyView();
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-claim-weekly]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.claimWeekly || '';
+      const xp = Number(btn.dataset.claimXp || 0);
+      const seeds = Number(btn.dataset.claimSeeds || 0);
+      profile = claimWeeklyMissionReward(profile, id, xp, seeds);
+      saveProfile(profile);
+      audio.playAchievement();
+      showToast(`Semanal: +${xp} XP y +${seeds} sem.`, 'good', 'gift');
       if (gameShellMounted) renderHudAndModal();
       else renderLobbyView();
     });
@@ -1131,6 +1387,11 @@ function bindModalEvents(container: HTMLElement): void {
     applyAccessibilitySettings(profile.settings);
     world3d?.setColorblind(profile.settings.colorblind);
   });
+  container.querySelector('#sel-text-scale')?.addEventListener('change', (e) => {
+    profile.settings.textScale = (e.target as HTMLSelectElement).value as TextScale;
+    saveProfile(profile);
+    applyAccessibilitySettings(profile.settings);
+  });
   container.querySelector('#btn-open-tut-from-set')?.addEventListener('click', () => {
     tutorialStep = 0;
     activeModal = 'tutorial';
@@ -1195,6 +1456,10 @@ function bindModalEvents(container: HTMLElement): void {
   });
 
   // Property / Inspector events
+  container.querySelector('#btn-resolve-debt-modal')?.addEventListener('click', () => {
+    sendAction({ type: 'RESOLVE_DEBT' });
+    closeModal();
+  });
   container.querySelector('#btn-inspector-buy')?.addEventListener('click', () => {
     sendAction({ type: 'BUY_PROPERTY' });
     closeModal();
@@ -1240,6 +1505,12 @@ function bindModalEvents(container: HTMLElement): void {
   container.querySelectorAll<HTMLButtonElement>('[data-unmortgage]').forEach((btn) => {
     btn.addEventListener('click', () => sendAction({ type: 'UNMORTGAGE', tileId: Number(btn.dataset.unmortgage) }));
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-emote]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const em = btn.dataset.emote ?? '';
+      if (em) sendAction({ type: 'REACTION', emoji: em });
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-quick-chat]').forEach((btn) => {
     btn.addEventListener('click', () => sendAction({ type: 'CHAT', text: btn.dataset.quickChat ?? '' }));
   });
@@ -1250,6 +1521,26 @@ function bindModalEvents(container: HTMLElement): void {
     if (txt) {
       sendAction({ type: 'CHAT', text: txt });
       if (input) input.value = '';
+    }
+  });
+  container.querySelector('#btn-rematch')?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    if (localCtrl) {
+      lastAnimatedMoveSeq = 0;
+      lastProcessedMoneySeq = 0;
+      lastSeenCardSeq = 0;
+      lastSeenChatCount = 0;
+      lastEmoteChatId = '';
+      unreadChatCount = 0;
+      lastMyMoney = null;
+      activeModal = null;
+      moving = handoff = false;
+      profile = recordGameStart(profile);
+      saveProfile(profile);
+      localCtrl.rematch();
+    } else {
+      sendAction({ type: 'REMATCH' });
     }
   });
   container.querySelector('#btn-reset-lobby')?.addEventListener('click', () => {
@@ -1265,6 +1556,7 @@ function renderLobbyView(): void {
   root.dataset.mode=state?.config.mode ?? selectedMode;
   audio.setScene(menu(state?.config.mode ?? selectedMode, (state?.config.map ?? selectedMap) === 'mexico'));
   const offset = root.querySelector('.lobby-viewport')?.scrollTop ?? 0;
+  const hrOpen = root.querySelector<HTMLDetailsElement>('.house-rules-box')?.open ?? false;
   renderLobby(
     root,
     {
@@ -1276,6 +1568,7 @@ function renderLobbyView(): void {
       selectedMode,
       botCount,
       botDifficulty,
+      houseRules: state?.config.houseRules ?? houseRules,
       joinCode,
       busy,
       state,
@@ -1288,16 +1581,30 @@ function renderLobbyView(): void {
       onMapChange: map=>{
         if(map===selectedMap) return;
         selectedMap=map;
-        avatar=roster(map)[0].id;
+        const mapRoster = roster(map);
+        avatar = (mapRoster.find((a) => isAvatarUnlocked(a, profile)) ?? mapRoster[0]).id;
+        profile.preferredAvatar = avatar;
+        saveProfile(profile);
         audio.unlock();
         audio.playClick();
         renderLobbyView();
       },
-      onNameChange: (v) => (name = v),
+      onNameChange: (v) => {
+        name = v;
+        profile.playerName = v.trim() || undefined;
+        saveProfile(profile);
+      },
       onAvatarChange: (a) => {
+        const def = AVATARS.find((x) => x.id === a);
+        if (def && !isAvatarUnlocked(def, profile)) {
+          showToast(def.unlockHint ?? `Requiere ${def.unlockSeeds} semillas`, 'info', 'shield');
+          return;
+        }
         audio.unlock();
         audio.playClick();
         avatar = a;
+        profile.preferredAvatar = a;
+        saveProfile(profile);
         renderLobbyView();
       },
       onTabChange: (t) => {
@@ -1311,10 +1618,19 @@ function renderLobbyView(): void {
       },
       onBotCountChange: (c) => (botCount = c),
       onBotDifficultyChange: (d) => (botDifficulty = d),
+      onHouseRulesChange: (patch) => {
+        houseRules = { ...houseRules, ...patch };
+        if (state && state.phase === 'lobby' && !localCtrl) {
+          sendAction({ type: 'UPDATE_CONFIG', config: { houseRules: { ...(state.config.houseRules ?? DEFAULT_HOUSE_RULES), ...patch } } });
+        } else {
+          renderLobbyView();
+        }
+      },
       onStartLocal: requestNewGame,
       onJoinCodeChange: (c) => (joinCode = c),
       onCreateRoom: handleCreateRoom,
       onJoinRoom: handleJoinRoom,
+      onSpectateRoom: handleSpectateRoom,
       onRoundsChange: maxRounds => sendAction({ type: 'UPDATE_CONFIG', config: { maxRounds } }),
       onStartGame: () => sendAction({ type: 'START_GAME' }),
       onAddBotOnline: () => sendAction({ type: 'ADD_BOT', difficulty: botDifficulty }),
@@ -1350,6 +1666,10 @@ function renderLobbyView(): void {
     },
   );
 
+  if (hrOpen) {
+    const details = root.querySelector<HTMLDetailsElement>('.house-rules-box');
+    if (details) details.open = true;
+  }
   root.querySelector('.lobby-viewport')?.scrollTo(0, offset);
   const selected=root.querySelector<HTMLElement>('.avatar-tile.selected');
   const strip=selected?.parentElement;
@@ -1381,11 +1701,11 @@ function renderLobbyView(): void {
 }
 
 function renderHudAndModal(): void {
-  if (!state || !myPlayerId || !hudLayerEl || !modalLayerEl) return;
+  if (!state || (!myPlayerId && !isSpectator) || !hudLayerEl || !modalLayerEl) return;
   const currentId = state.turnOrder[state.currentTurnIndex];
   const currentPlayer = state.players.find((p) => p.id === currentId);
-  const me = state.players.find((p) => p.id === myPlayerId);
-  const isMyTurn = currentId === myPlayerId;
+  const me = myPlayerId ? state.players.find((p) => p.id === myPlayerId) : undefined;
+  const isMyTurn = !isSpectator && currentId === myPlayerId;
   const sMeta = SEASON_META[state.season];
   const activeName = currentPlayer?.name ?? 'turno';
   if (world3d) {
@@ -1402,14 +1722,14 @@ function renderHudAndModal(): void {
         <button type="button" class="hud-turn-btn ${isMyTurn ? 'is-my-turn' : ''}" id="btn-hud-players" title="Ver vecinos en partida">
           <span class="htb-portrait">${currentPlayer ? pxPortrait(currentPlayer.avatar, 32) : pxIcon('users', 22)}</span>
           <span class="htb-meta" aria-live="polite">
-            <span class="htb-label">${isMyTurn ? 'Tu turno' : 'Turno'}${!localCtrl && state.config.maxRounds ? ' · ' + state.roundNumber + '/' + state.config.maxRounds : ''}</span>
+            <span class="htb-label">${isSpectator ? 'Observando' : isMyTurn ? 'Tu turno' : 'Turno'}${!localCtrl && state.config.maxRounds ? ' · ' + state.roundNumber + '/' + state.config.maxRounds : ''}</span>
             <strong class="htb-name">${esc(currentPlayer?.name ?? '...')}</strong>
           </span>
         </button>
 
-        <div class="hud-money-pill ${myMoneyFlash === 'up' ? 'flash-up' : myMoneyFlash === 'down' ? 'flash-down' : ''}" title="Saldo en soles">
-          ${pxIcon('coin', 18)}
-          <strong class="tabular">$${me?.money ?? 0}</strong>
+        <div class="hud-money-pill ${myMoneyFlash === 'up' ? 'flash-up' : myMoneyFlash === 'down' ? 'flash-down' : ''}" title="${isSpectator ? 'Modo espectador' : 'Saldo en soles'}">
+          ${pxIcon(isSpectator ? 'eye' : 'coin', 18)}
+          <strong class="tabular">${isSpectator ? `${state.spectatorCount ?? 1}` : `$${me?.money ?? 0}`}</strong>
         </div>
 
         <button type="button" class="hud-code-btn" id="btn-hud-share" title="${localCtrl?'Reglas':'Compartir código de sala'}">
@@ -1439,6 +1759,8 @@ function renderHudAndModal(): void {
         <span aria-label="Progreso del bono">${[0,1,2].map(i=>i<(me?.stats.propertiesBought??0)%3?'◆':'◇').join('')}</span> +$75
       </div></div>`:''}
       ${state.config.mode==='sprint'? `<div class="hud-sub-ribbons"><div class="hud-event-chip">Hora pico · ${state.roundNumber>=5?'Rentas ×2':'Rentas ×2 desde R5'}</div></div>`:''}
+      ${(state.freeParkingPot ?? 0) > 0 ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-pot">${pxIcon('gift', 14)} Bote: <strong class="tabular">$${state.freeParkingPot}</strong></div></div>` : ''}
+      ${(state.spectatorCount ?? 0) > 0 ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-spec">${pxIcon('eye', 14)} ${state.spectatorCount} viendo</div></div>` : ''}
       </div>
       <div class="payment-slot"></div>
     </header>
@@ -1501,13 +1823,13 @@ function renderHudAndModal(): void {
       </div>
 
       <div class="dock-action-slot">
-        ${moving ? `<div class="action-parchment">En camino · ${state.lastDice?.join(' + ')} = ${state.lastDice?.reduce((a,b)=>a+b)}</div>` : renderActionDock(state, myPlayerId)}
+        ${moving ? `<div class="action-parchment">En camino · ${state.lastDice?.join(' + ')} = ${state.lastDice?.reduce((a,b)=>a+b)}</div>` : renderActionDock(state, myPlayerId ?? '', isSpectator)}
       </div>
 
       <nav class="dock-nav-bar" aria-label="Paneles del pueblo">
         <button type="button" class="dock-nav-btn ${activeModal === 'props' ? 'active' : ''}" id="tab-props">
           ${pxIcon('barn', 20)}
-          <span>${state.config.map==='mexico'?'Locales':'Fincas'} ${Object.values(state.properties).filter(p=>p.ownerId===myPlayerId).length}</span>
+          <span>${state.config.map==='mexico'?'Locales':'Fincas'}${myPlayerId ? ' '+Object.values(state.properties).filter(p=>p.ownerId===myPlayerId).length : ''}</span>
         </button>
         <button type="button" class="dock-nav-btn ${activeModal === 'players' ? 'active' : ''}" id="tab-players">
           ${pxIcon('users', 20)}
@@ -1681,6 +2003,7 @@ function renderHudAndModal(): void {
 
   // Bottom nav tabs
   hudLayerEl.querySelector('#tab-props')?.addEventListener('click', () => {
+    if (isSpectator) { showToast('Modo espectador: sin propiedades.', 'info', 'eye'); return; }
     audio.playClick();
     activeModal = 'props';
     renderHudAndModal();
@@ -1691,6 +2014,7 @@ function renderHudAndModal(): void {
     renderHudAndModal();
   });
   hudLayerEl.querySelector('#tab-trade')?.addEventListener('click', () => {
+    if (isSpectator) { showToast('Modo espectador: sin trueques.', 'info', 'eye'); return; }
     audio.playClick();
     activeModal = 'trade';
     renderHudAndModal();
@@ -1756,3 +2080,8 @@ if (saved && saved.roomCode && (!urlCode || urlCode === saved.roomCode)) {
 }
 
 renderLobbyView();
+if (streakRes.rewarded) {
+  window.setTimeout(() => {
+    showToast(`+${streakRes.bonusSeeds} semillas por racha diaria (día ${profile.dailyPlayStreak?.count ?? 1})`, 'good', 'gift');
+  }, 600);
+}

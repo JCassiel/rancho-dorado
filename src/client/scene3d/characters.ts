@@ -25,6 +25,7 @@ export class CharacterRig {
   private mouth: THREE.Mesh;
   private halo: THREE.Mesh;
   private turnPointer: THREE.Mesh;
+  private jailBars: THREE.Group;
   private stride = 0;
 
   constructor(private readonly avatar: AvatarId, colorHex: string) {
@@ -86,7 +87,23 @@ export class CharacterRig {
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.008;
-    this.group.add(shadow, this.halo, this.turnPointer);
+
+    this.jailBars = new THREE.Group();
+    const barMat = new THREE.MeshStandardMaterial({ color: '#2D3748', metalness: 0.65, roughness: 0.38 });
+    const barGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.28, 6);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const bar = new THREE.Mesh(barGeo, barMat);
+      bar.position.set(Math.cos(a) * 0.41, 0.66, Math.sin(a) * 0.41);
+      this.jailBars.add(bar);
+    }
+    const barRim = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.028, 6, 20), barMat);
+    barRim.rotation.x = Math.PI / 2;
+    barRim.position.y = 1.26;
+    this.jailBars.add(barRim);
+    this.jailBars.visible = false;
+
+    this.group.add(shadow, this.halo, this.turnPointer, this.jailBars);
 
     this.group.add(this.bodyPivot);
 
@@ -381,6 +398,22 @@ export class CharacterRig {
         hat.ball('#56CADD', 0.16, 1.01, 0.08, 0.065);
         gear.box('#528A78', -0.24, 0.42, 0.18, 0.14, 0.2, 0.12);
         break;
+      case 'comisario':
+        hat.add(new THREE.CylinderGeometry(0.34, 0.36, 0.045, 14), '#27384D', 0, 0.94, 0);
+        hat.add(new THREE.CylinderGeometry(0.16, 0.2, 0.17, 10), '#3A506B', 0, 1.03, 0);
+        hat.box('#F4C430', 0, 0.97, 0.17, 0.08, 0.08, 0.03);
+        hat.box('#3B2A20', -0.04, 0.72, 0.19, 0.08, 0.03, 0.03, 0.18);
+        hat.box('#3B2A20', 0.04, 0.72, 0.19, 0.08, 0.03, 0.03, -0.18);
+        gear.add(new THREE.OctahedronGeometry(0.065, 0), '#F4C430', 0.09, 0.54, 0.19);
+        break;
+      case 'catrina':
+        hat.add(new THREE.CylinderGeometry(0.38, 0.4, 0.04, 16), '#6F2A62', 0, 0.95, 0);
+        hat.add(new THREE.CylinderGeometry(0.17, 0.19, 0.14, 12), '#8E3B7B', 0, 1.02, 0);
+        hat.ball('#FF8C1A', -0.16, 1.0, 0.14, 0.075);
+        hat.ball('#FFD166', 0, 1.01, 0.17, 0.07);
+        hat.ball('#FF5A7A', 0.16, 1.0, 0.14, 0.07);
+        gear.box('#F7B2D9', 0, 0.46, 0.16, 0.28, 0.16, 0.08);
+        break;
       default:
         this.addAccessory(hash % 6, outfitMat, darkMat, goldMat);
     }
@@ -487,6 +520,7 @@ export class CharacterRig {
 
     this.halo.visible = this.active;
     this.turnPointer.visible = this.active;
+    this.jailBars.visible = this.waiting;
     const sad = this.mood === 'sad' || (this.waiting && this.mood === 'idle');
     this.halo.scale.setScalar(reducedMotion ? 1 : 1 + 0.068 * Math.sin(elapsed * 5));
     if (this.active) {

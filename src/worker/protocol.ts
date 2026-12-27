@@ -6,6 +6,23 @@ const difficulty = (v: unknown) => v === 'easy' || v === 'medium' || v === 'hard
 const integer = (v: unknown, max: number) =>
   typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= max;
 
+function validHouseRules(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.entries(value).every(([key, v]) => {
+    switch (key) {
+      case 'freeParkingPot':
+      case 'doubleOnStart':
+      case 'noRentInJail':
+      case 'buildingScarcity':
+        return typeof v === 'boolean';
+      case 'jailFine':
+        return typeof v === 'number' && Number.isSafeInteger(v) && v >= 10 && v <= 500;
+      default:
+        return false;
+    }
+  });
+}
+
 export function validConfig(value: unknown): value is Partial<GameConfig> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   return Object.entries(value).every(([key, v]) => {
@@ -20,6 +37,7 @@ export function validConfig(value: unknown): value is Partial<GameConfig> {
       case 'maxRounds': return v === null || integer(v, 10000);
       case 'turnTimerSec': return v === null || integer(v, 86400);
       case 'seed': return typeof v === 'string' && v.length <= 128;
+      case 'houseRules': return validHouseRules(v);
       default: return false;
     }
   });
@@ -36,6 +54,7 @@ export function parseMessage(raw: string): ClientMessage | null {
       ((m.playerId === undefined && m.sessionToken === undefined) ||
        (typeof m.playerId === 'string' && typeof m.sessionToken === 'string')) ? m : null;
     case 'RECONNECT': return typeof m.playerId === 'string' && typeof m.sessionToken === 'string' ? m : null;
+    case 'SPECTATE': return m.name === undefined || (typeof m.name === 'string' && m.name.length <= 32) ? m : null;
     case 'UPDATE_CONFIG': return validConfig(m.config) ? m : null;
     case 'ADD_BOT': return m.difficulty === undefined || difficulty(m.difficulty) ? m : null;
     case 'REMOVE_BOT': return typeof m.botId === 'string' ? m : null;
@@ -46,7 +65,7 @@ export function parseMessage(raw: string): ClientMessage | null {
       return integer(m.tileId, BOARD_SIZE - 1) ? m : null;
     case 'ACCEPT_TRADE': case 'REJECT_TRADE': case 'CANCEL_TRADE': case 'COUNTER_TRADE':
       return typeof m.tradeId === 'string' ? m : null;
-    case 'PROPOSE_TRADE': case 'START_GAME': case 'ROLL_DICE': case 'BUY_PROPERTY':
+    case 'PROPOSE_TRADE': case 'START_GAME': case 'REMATCH': case 'ROLL_DICE': case 'BUY_PROPERTY':
     case 'DECLINE_PROPERTY': case 'PASS_AUCTION': case 'PAY_JAIL_FINE': case 'USE_JAIL_CARD':
     case 'RESOLVE_DEBT': case 'DECLARE_BANKRUPTCY': case 'END_TURN': case 'RESET_LOBBY':
     case 'PING': return m;

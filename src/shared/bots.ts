@@ -1,5 +1,5 @@
 import { GROUP_META, JAIL_FINE, tilesFor } from './board';
-import { calculateRent, groupHasImprovements, groupHasMortgaged, ownsFullGroup, type RngFn } from './engine';
+import { calculateRent, getBuildingSupply, getJailFine, groupHasImprovements, groupHasMortgaged, ownsFullGroup, type RngFn } from './engine';
 import type { BotDifficulty, ClientMessage, GameState, Player } from './types';
 
 function getDifficultyReserve(diff: BotDifficulty): number {
@@ -132,7 +132,8 @@ export function decideBotAction(
   if (state.phase === 'rolling') {
     if (bot.inJail) {
       if (bot.jailCards > 0) return { type: 'USE_JAIL_CARD' };
-      if (bot.money >= JAIL_FINE + getDifficultyReserve(diff) && bot.jailTurns >= 1) {
+      const fine = getJailFine(state, bot);
+      if (bot.money >= fine + getDifficultyReserve(diff) && bot.jailTurns >= 1) {
         return { type: 'PAY_JAIL_FINE' };
       }
     }
@@ -157,8 +158,11 @@ export function decideBotAction(
 
   if (state.phase === 'turn_end') {
     const reserve = cashReserve(state, bot, diff);
+    const scarcity = state.config.houseRules?.buildingScarcity !== false;
+    const supply = scarcity ? getBuildingSupply(state) : null;
     for (const [tidStr, prop] of Object.entries(state.properties)) {
       if (prop.ownerId !== bot.id || prop.level >= 5 || prop.mortgaged) continue;
+      if (supply && (prop.level < 4 ? supply.housesLeft < 1 : supply.hotelsLeft < 1)) continue;
       const tid = Number(tidStr);
       const tile = tilesFor(state.config.map)[tid];
       if (!tile || tile.type !== 'property' || !tile.group || !tile.upgradeCost) continue;

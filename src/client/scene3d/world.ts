@@ -644,6 +644,10 @@ export class RanchoWorld3D {
     this.effects.setDiceColor(color);
   }
 
+  public setEffectPalette(colors: string[]) {
+    this.effects.setEffectPalette(colors);
+  }
+
   public setBoardTheme(bgHex: string, sunHex: string): void {
     this.scene.background = new THREE.Color(bgHex);
     this.sunLight.color.set(sunHex);

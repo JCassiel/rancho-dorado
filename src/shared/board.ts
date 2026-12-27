@@ -11,6 +11,8 @@ export const MAX_PLAYER_NAME_LENGTH = 32;
 export const MAX_PLAYERS = 6;
 export const MIN_PLAYERS = 2;
 export const AUCTION_DURATION_MS = 15000;
+export const BANK_HOUSES = 32;
+export const BANK_HOTELS = 12;
 
 export const UPGRADE_STAGE_NAMES = [
   'Semillas',
@@ -233,6 +235,36 @@ NEIGHBORS.push({
   quote: 'Una pizca de chile y hasta las malas rachas se vuelven fiesta.',
   perk: 'Cobra $20 extra al pasar por Plaza del Gallo.',
 });
+FARMERS.push({
+  ...FARMERS[4],
+  id: 'comisario',
+  name: 'Comisario Bravo',
+  title: 'Jefe de la Plaza',
+  color: '#3A506B',
+  accentColor: '#DCE8F5',
+  shape: 'star',
+  symbol: '★',
+  personality: 'Firme y justo',
+  quote: 'Con orden y buena fe, todo el valle prospera en paz.',
+  perk: 'Paga 50% menos de fianza en la Cárcel.',
+  unlockSeeds: 20,
+  unlockHint: 'Reúne 20 semillas o escapa de la Cárcel.',
+});
+NEIGHBORS.push({
+  ...NEIGHBORS[0],
+  id: 'catrina',
+  name: 'Doña Caléndula',
+  title: 'Dama de la Feria',
+  color: '#8E3B7B',
+  accentColor: '#F8DDF2',
+  shape: 'heart',
+  symbol: '❖',
+  personality: 'Elegante y generosa',
+  quote: 'Cada carta del correo guarda una buena nueva para la feria.',
+  perk: 'Cobra $15 extra en cartas de suerte y correo.',
+  unlockSeeds: 35,
+  unlockHint: 'Reúne 35 semillas o gana 3 partidas.',
+});
 export const AVATARS = [...FARMERS,...NEIGHBORS];
 export const roster = (map?: string) => map === 'mexico' ? NEIGHBORS : FARMERS;
 
@@ -336,11 +368,11 @@ export const TILES: Tile[] = [
   },
   {
     id: 10,
-    name: 'Posada',
+    name: 'Cárcel',
     type: 'jail',
-    icon: 'bed',
-    zone: 'Posada',
-    description: 'Solo de visita... o descansando hasta pagar $50, usar pase o sacar dobles.',
+    icon: 'jail',
+    zone: 'Cárcel',
+    description: 'Solo de visita al pasar. Si estás preso: sal sacando dobles, pagando fianza ($50) o usando una Carta de Libertad.',
   },
   {
     id: 11,
@@ -536,11 +568,11 @@ export const TILES: Tile[] = [
   },
   {
     id: 30,
-    name: 'Siesta',
+    name: 'Ve a la Cárcel',
     type: 'go_to_jail',
-    icon: 'moon',
-    zone: 'Posada',
-    description: 'Te venció el cansancio del campo. Ve a la Posada del Descanso sin cobrar $200.',
+    icon: 'handcuffs',
+    zone: 'Cárcel',
+    description: '¡Directo a la Cárcel! Vas sin pasar por Salida ni cobrar $200.',
   },
   {
     id: 31,
@@ -636,11 +668,11 @@ export const TILES: Tile[] = [
 export const CHANCE_CARDS: Card[] = [
   { id: 'ch1', deck: 'chance', title: 'Listón de la milpa', text: 'Tu cosecha ganó el listón dorado en la feria. Cobra $150.', icon: 'trophy', effect: { kind: 'cash', amount: 150 } },
   { id: 'ch2', deck: 'chance', title: 'Canto del gallo', text: 'Avanza a Plaza del Gallo y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
-  { id: 'ch3', deck: 'chance', title: 'Infusión de Romero', text: 'Guarda este pase para salir gratis de la Posada del Descanso.', icon: 'tea', effect: { kind: 'jail_card' } },
+  { id: 'ch3', deck: 'chance', title: 'Carta de Libertad', text: 'Guarda esta carta para salir gratis de la Cárcel cuando lo necesites.', icon: 'key', effect: { kind: 'jail_card' } },
   { id: 'ch4', deck: 'chance', title: 'Carreta Expresa', text: 'Avanza hasta el camino de transporte más cercano.', icon: 'cart', effect: { kind: 'nearest_station' } },
   { id: 'ch5', deck: 'chance', title: 'Chubasco de Verano', text: 'Repara cercas y techos: paga $25 por mejora y $80 por finca completa.', icon: 'rain', effect: { kind: 'repairs', perGranero: 25, perHacienda: 80 } },
   { id: 'ch6', deck: 'chance', title: 'Regadera Olvidada', text: 'Regresa 3 casillas para recoger tu regadera de latón.', icon: 'water', effect: { kind: 'move_relative', delta: -3 } },
-  { id: 'ch7', deck: 'chance', title: 'Noche Cerrada', text: 'Se te hizo tarde pescando en el arroyo. Ve a la Posada del Descanso.', icon: 'moon', effect: { kind: 'go_to_jail' } },
+  { id: 'ch7', deck: 'chance', title: '¡Directo a la Cárcel!', text: 'Te sorprendieron cerrando el camino sin permiso. Ve directo a la Cárcel sin cobrar $200.', icon: 'handcuffs', effect: { kind: 'go_to_jail' } },
   { id: 'ch8', deck: 'chance', title: 'Encargo de la Fonda', text: 'Mía Canela compró tus fresas y queso fresco. Cobra $100.', icon: 'inn', effect: { kind: 'cash', amount: 100 } },
   { id: 'ch9', deck: 'chance', title: 'Abono del Vivero', text: 'Invertiste en semillas de otoño. Paga $50.', icon: 'seed', effect: { kind: 'cash', amount: -50 } },
   { id: 'ch10', deck: 'chance', title: 'Visita a la Herrería', text: 'Avanza a Herrería del Yunque. Si pasas SALIDA, cobra $200.', icon: 'anvil', effect: { kind: 'move_to', tileId: 16, collectStart: true } },
@@ -661,13 +693,13 @@ export const CHANCE_CARDS: Card[] = [
 export const COMMUNITY_CARDS: Card[] = [
   { id: 'co1', deck: 'community', title: 'Noche de antojitos', text: 'Vendiste pasteles de zarzamora. Cobra $120.', icon: 'inn', effect: { kind: 'cash', amount: 120 } },
   { id: 'co2', deck: 'community', title: 'Ronda de Sidra', text: 'Invitas sidra tibia de manzana a todos. Paga $20 a cada jugador.', icon: 'gift', effect: { kind: 'to_each_player', amount: 20 } },
-  { id: 'co3', deck: 'community', title: 'Tónico de la Botica', text: 'Sal gratis de la Posada del Descanso cuando lo necesites.', icon: 'tea', effect: { kind: 'jail_card' } },
+  { id: 'co3', deck: 'community', title: 'Indulto del Cabildo', text: 'Carta de Libertad: sal gratis de la Cárcel cuando lo necesites.', icon: 'key', effect: { kind: 'jail_card' } },
   { id: 'co4', deck: 'community', title: 'Cuidado del Establo', text: 'Revisión anual de vacas y gallinas. Paga $60.', icon: 'cow', effect: { kind: 'cash', amount: -60 } },
   { id: 'co5', deck: 'community', title: 'Queso de Rancho', text: 'Se vendió todo en la plaza dominical. Cobra $90.', icon: 'market', effect: { kind: 'cash', amount: 90 } },
   { id: 'co6', deck: 'community', title: 'Obra en Carpintería', text: 'Paga $20 por mejora y $65 por finca completa.', icon: 'hammer', effect: { kind: 'repairs', perGranero: 20, perHacienda: 65 } },
   { id: 'co7', deck: 'community', title: 'Canasta de Cumpleaños', text: 'Los vecinos te prepararon una sorpresa. Cobra $150.', icon: 'gift', effect: { kind: 'cash', amount: 150 } },
   { id: 'co8', deck: 'community', title: 'Guirnaldas de Flores', text: 'Compraste listones y ramos para la plaza. Paga $40.', icon: 'flower', effect: { kind: 'cash', amount: -40 } },
-  { id: 'co9', deck: 'community', title: 'Jornada Agotadora', text: 'La boticaria Nora Romero te manda a descansar a la Posada.', icon: 'bed', effect: { kind: 'go_to_jail' } },
+  { id: 'co9', deck: 'community', title: 'Orden del Comisario', text: 'Ve directo a la Cárcel sin pasar por Salida ni cobrar $200.', icon: 'handcuffs', effect: { kind: 'go_to_jail' } },
   { id: 'co10', deck: 'community', title: 'Amanecer en el Valle', text: 'Regresa a Plaza del Gallo y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
   { id: 'co11', deck: 'community', title: 'Premio Vecinal', text: 'Completaste una entrega para la Casa del Cabildo. Cobra $200.', icon: 'townhall', effect: { kind: 'cash', amount: 200 } },
   { id: 'co12', deck: 'community', title: 'Mano en la Cosecha', text: 'Todos agradecen tu ayuda en el trigo. Cobra $25 de cada jugador.', icon: 'wheat', effect: { kind: 'from_each_player', amount: 25 } },
@@ -705,12 +737,12 @@ export function getUnmortgageCost(tile: Tile): number {
 const streets = [
   'Salida', 'Abarrotes El Pilón', 'Buzón', 'Molino La Mazorca',
   'Predial', 'Ruta Los Adobes', 'Papelería Tinta de Luna', 'Pregón',
-  'Dulcería Siete Picos', 'Taquería El Comal Rojo', 'Posada', 'Botica La Verbena',
+  'Dulcería Siete Picos', 'Taquería El Comal Rojo', 'Cárcel', 'Botica La Verbena',
   'Agua La Cisterna', 'Consultorio La Bugambilia', 'Panadería Miga Risueña', 'Ruta Los Portales',
   'Ferretería El Tornillo', 'Buzón', 'Barbería Bigote Fino', 'Fonda La Cazuela',
   'Kiosco', 'Frutería La Guayaba', 'Pregón', 'Nevería Nube Rosa',
   'Tianguis Los Manteles', 'Ruta La Alameda', 'Taller La Tuerca', 'Bicicletas Rayo Verde',
-  'Luz El Farol', 'Mueblería La Mecedora', 'Siesta', 'Café La Sobremesa',
+  'Luz El Farol', 'Mueblería La Mecedora', 'Ve a la Cárcel', 'Café La Sobremesa',
   'Florería Patio de Abril', 'Buzón', 'Botas La Pisada', 'Ruta Plaza Mayor',
   'Pregón', 'Cine La Marquesina', 'Cuota', 'Galería Los Arcos',
 ];
@@ -719,7 +751,7 @@ export const CITY_TILES: Tile[] = TILES.map((tile,id) => ({
   zone: tile.group ? ({
     huertos:'La Cantera',ribera:'Callejón del Maíz',invernaderos:'Los Portales',miel:'Los Oficios',
     mercado:'El Jardín',bosque:'La Alameda',lago:'El Centro',hacienda:'Plaza Mayor'
-  })[tile.group] : 'Barrio',
+  })[tile.group] : tile.type === 'jail' || tile.type === 'go_to_jail' ? 'Cárcel' : 'Barrio',
   description: ['community','chance'].includes(tile.type) ? 'Saca una sorpresa del barrio.' :
     tile.type === 'tax' ? 'Paga $'+tile.taxAmount : tile.type === 'rest' ? 'Descansa en el kiosco.' : tile.description
 }));
@@ -733,7 +765,7 @@ const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   ch4:['Última combi','Viaja a la siguiente ruta.',{kind:'nearest_station'}],
   ch5:['Aguacero','Cambia toldos por $15 cada mejora o $60 por plaza comercial.',{kind:'repairs',perGranero:15,perHacienda:60}],
   ch6:['¡El cambio!','Regresa tres casillas por tus monedas.',{kind:'move_relative',delta:-3}],
-  ch7:['Serenata de madrugada','Ve a la Posada a descansar.',{kind:'go_to_jail'}],
+  ch7:['¡Directo a la Cárcel!','Multa de tránsito en la avenida. Ve directo a la Cárcel sin cobrar $200.',{kind:'go_to_jail'}],
   ch9:['Papel picado','Aporta $35 para adornar la calle.',{kind:'cash',amount:-35}],
   ch10:['Fuga de agua','Ve a Ferretería El Tornillo. Cobra $200 si pasas por la salida.',{kind:'move_to',tileId:16,collectStart:true}],
   ch12:['Envases retornables','Recuperas $65 de depósitos.',{kind:'cash',amount:65}],

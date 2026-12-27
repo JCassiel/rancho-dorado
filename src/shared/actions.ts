@@ -13,6 +13,7 @@ import {
   placeBid,
   proposeTrade,
   rejectTrade,
+  rematchGame,
   removeBotPlayer,
   resetToLobby,
   resolveDebt,
@@ -119,6 +120,8 @@ function applyAction(state: GameState, playerId: string, parsed: ClientMessage, 
       return sendChat(state, playerId, parsed.emoji.slice(0, 8));
     case 'RESET_LOBBY':
       return resetToLobby(state, playerId);
+    case 'REMATCH':
+      return rematchGame(state, playerId, rng);
     default:
       return null;
   }
