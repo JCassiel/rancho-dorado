@@ -53,7 +53,7 @@ export interface EngineResult {
   session?: { playerId: string; sessionToken: string };
 }
 
-const BOT_NAMES = ['Don Beto', 'Lía', 'Gael', 'Tere', 'Nico', 'Mar', 'Chuy', 'Pau', 'Toño', 'Vero'];
+const BOT_NAMES = ['Don Aurelio', 'Doña Lupita', 'Mateo Zarza', 'Carmela Sol', 'Pancho Yunque', 'Fabiola Trigo', 'Chava Agave', 'Ofelia Miel', 'Ramiro Sierra', 'Paloma Alba'];
 
 function nowMs(): number {
   return Date.now();
@@ -550,7 +550,9 @@ export function addBotPlayer(
   const available = roster(state.config.map);
   const freeAvatar = available.find((a) => !usedAvatars.has(a.id)) ?? available[state.players.length % available.length];
   const usedNames = new Set(state.players.map((p) => p.name));
-  const botName = BOT_NAMES.find((n) => !usedNames.has(n)) ?? `Bot ${state.players.length + 1}`;
+  const botName = !usedNames.has(freeAvatar.name)
+    ? freeAvatar.name
+    : (BOT_NAMES.find((n) => !usedNames.has(n)) ?? `Vecino ${state.players.length + 1}`);
   const botDiff: BotDifficulty = difficulty ?? state.config.botDifficulty ?? 'medium';
 
   const bot: Player = {

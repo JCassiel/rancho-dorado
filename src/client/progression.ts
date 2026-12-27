@@ -34,6 +34,8 @@ export interface ProfileSettings {
 export interface PlayerProfile {
   seeds: number;
   dice: number;
+  frame: number;
+  boardTheme: number;
   xp: number;
   gamesPlayed: number;
   wins: number;
@@ -61,6 +63,8 @@ export function createDefaultProfile(): PlayerProfile {
   return {
     seeds: 0,
     dice: 0,
+    frame: 0,
+    boardTheme: 0,
     xp: 0,
     gamesPlayed: 0,
     wins: 0,
@@ -111,6 +115,9 @@ export function loadProfile(): PlayerProfile {
     const merged: PlayerProfile = {
       ...fallback,
       ...parsed,
+      dice: typeof parsed.dice === 'number' && Number.isFinite(parsed.dice) && parsed.dice >= 0 ? Math.min(DICE.length - 1, Math.floor(parsed.dice)) : 0,
+      frame: typeof parsed.frame === 'number' && Number.isFinite(parsed.frame) && parsed.frame >= 0 ? Math.min(FRAMES.length - 1, Math.floor(parsed.frame)) : 0,
+      boardTheme: typeof parsed.boardTheme === 'number' && Number.isFinite(parsed.boardTheme) && parsed.boardTheme >= 0 ? Math.min(BOARD_THEMES.length - 1, Math.floor(parsed.boardTheme)) : 0,
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements)
         ? parsed.unlockedAchievements
         : [],
@@ -157,6 +164,12 @@ export function applyAccessibilitySettings(settings: ProfileSettings): void {
     settings.reducedMotion ? 'true' : 'false',
   );
   root.setAttribute('data-colorblind', settings.colorblind ? 'true' : 'false');
+}
+
+export function applyCosmeticSettings(profile: PlayerProfile): void {
+  if (typeof document === 'undefined') return;
+  const frameDef = FRAMES[profile.frame] ?? FRAMES[0];
+  document.documentElement.setAttribute('data-frame', frameDef.id);
 }
 
 export function resetDailyMissionsIfNeeded(
@@ -243,4 +256,20 @@ export const DICE = [
   { name: 'Miel', color: '#ffba41', seeds: 25 },
   { name: 'Lavanda', color: '#c09aff', seeds: 60 },
   { name: 'Coral', color: '#ff7665', seeds: 15 },
+  { name: 'Obsidiana', color: '#3b2b4a', seeds: 90 },
+];
+
+export const FRAMES = [
+  { id: 'classic', name: 'Madera Clásica', seeds: 0, accent: '#683b1e' },
+  { id: 'gold', name: 'Espiga Dorada', seeds: 10, accent: '#e8a328' },
+  { id: 'talavera', name: 'Talavera Azul', seeds: 20, accent: '#2c588c' },
+  { id: 'marigold', name: 'Cempasúchil', seeds: 40, accent: '#e26a1f' },
+  { id: 'royal', name: 'Hacienda Real', seeds: 75, accent: '#7d3a8c' },
+];
+
+export const BOARD_THEMES = [
+  { id: 'dawn', name: 'Amanecer Dorado', seeds: 0, bg: '#EFE0C4', sun: '#FFF2D6', swatch: '#e8a328' },
+  { id: 'sunset', name: 'Atardecer Agave', seeds: 15, bg: '#F0CFA8', sun: '#FFD59E', swatch: '#d9642b' },
+  { id: 'twilight', name: 'Noche de Feria', seeds: 35, bg: '#C7D2E6', sun: '#DCE8FF', swatch: '#455499' },
+  { id: 'sierra', name: 'Mañana de Sierra', seeds: 55, bg: '#D9E8D6', sun: '#F2FFE8', swatch: '#3f8b4f' },
 ];

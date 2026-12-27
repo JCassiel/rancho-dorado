@@ -1,9 +1,9 @@
-import { DICE } from '../progression';
+import { BOARD_THEMES, DICE, FRAMES } from '../progression';
 import { GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
-import { ACHIEVEMENTS, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
+import { ACHIEVEMENTS, getAchievementProgress, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
 import { RANCH_DISCOVERIES } from '../../shared/content';
-import type { GameState } from '../../shared/types';
+import type { AvatarId, GameState } from '../../shared/types';
 import type { AudioSettings } from '../audio';
 import type { PlayerProfile } from '../progression';
 import { getAchievementIconName, getTileIconName, pxIcon, pxPortrait } from './pixelArt';
@@ -116,10 +116,23 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
   `;
 }
 
-export function renderAchievementsModalHtml(profile: PlayerProfile): string {
+export function renderAchievementsModalHtml(
+  profile: PlayerProfile,
+  activeFilter: 'all' | 'unlocked' | 'locked' = 'all',
+  selectedAvatar: AvatarId = 'fox',
+): string {
   const lvl = getLevelFromXp(profile.xp);
   const dateStr = getDailySeedString();
   const missions = getDailyMissions(dateStr);
+  const unlockedCount = profile.unlockedAchievements.length;
+  const totalCount = ACHIEVEMENTS.length;
+  const achPct = Math.round((unlockedCount / totalCount) * 100);
+  const filtered = ACHIEVEMENTS.filter((a) => {
+    const isUnlocked = profile.unlockedAchievements.includes(a.id);
+    if (activeFilter === 'unlocked') return isUnlocked;
+    if (activeFilter === 'locked') return !isUnlocked;
+    return true;
+  });
 
   return `
     <div class="ach-shell">
@@ -131,14 +144,68 @@ export function renderAchievementsModalHtml(profile: PlayerProfile): string {
         <strong class="tabular ach-xp">${profile.xp} XP</strong>
       </div>
 
+      <div class="ach-overall-bar" aria-label="Progreso total de logros: ${achPct}%">
+        <div class="ach-overall-fill" style="width:${achPct}%;"></div>
+      </div>
+
       <div class="field-group">
-        <div class="field-label">Vitrina · ${profile.unlockedAchievements.length} de ${ACHIEVEMENTS.length} trofeos</div>
+        <div class="field-label">Vitrina · ${unlockedCount} de ${totalCount} trofeos (${achPct}%)</div>
         <p>Mejor racha ${profile.bestStreak} · Patrimonio récord $${profile.bestNetWorth} · Récord diario $${profile.dailyBestDate===dateStr?profile.dailyBestScore:0}</p>
         <p>${profile.stats.propertiesBought} fincas · ${profile.stats.buildsDone} obras · $${profile.stats.rentCollected} en rentas</p>
         <div class="field-label">${pxIcon('seed',18)} ${profile.seeds} semillas · Dados</div>
-        <small>Gana 5 semillas por compra, 3 por mejora y 10 por victoria. Los colores se desbloquean automáticamente.</small>
-        <div class="two-col-fields">${DICE.map((d,i)=>`<button class="btn ${profile.dice===i?'btn-primary':'btn-parchment'}" data-dice="${i}" ${profile.seeds<d.seeds?'disabled':''}><span style="color:${d.color};text-shadow:0 1px 3px #432">◆</span>${d.name} ${profile.dice===i?'✓':profile.seeds<d.seeds?d.seeds:''}</button>`).join('')}</div>
+        <small>Gana 5 semillas por compra, 3 por mejora y 10 por victoria. Sin pay-to-win: todo se gana jugando.</small>
+        <div class="cosmetic-grid">
+          ${DICE.map((d,i)=>{
+            const locked = profile.seeds < d.seeds;
+            const eq = profile.dice === i;
+            return `<button type="button" class="cosmetic-card ${eq?'selected':''}" data-dice="${i}" ${locked?'disabled':''} aria-pressed="${eq}">
+              <span class="die-swatch" style="background:${d.color};" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="cos-name">${esc(d.name)}</span>
+              <span class="cos-state">${eq?'✓ Equipado':locked?`${d.seeds} sem.`:'Usar'}</span>
+            </button>`;
+          }).join('')}
+        </div>
       </div>
+
+      <div class="field-group">
+        <div class="field-label">Marcos de retrato · Vista previa</div>
+        <div class="cosmetic-preview-row">
+          <div class="cos-preview-frame" data-frame-preview="${FRAMES[profile.frame]?.id ?? 'classic'}">
+            ${pxPortrait(selectedAvatar, 46)}
+          </div>
+          <div class="cos-preview-meta">
+            <strong>${esc(FRAMES[profile.frame]?.name ?? FRAMES[0].name)}</strong>
+            <small>Se aplica a tu retrato en el lobby, barra superior y vecinos.</small>
+          </div>
+        </div>
+        <div class="cosmetic-grid">
+          ${FRAMES.map((f,i)=>{
+            const locked = profile.seeds < f.seeds;
+            const eq = profile.frame === i;
+            return `<button type="button" class="cosmetic-card ${eq?'selected':''}" data-frame="${i}" ${locked?'disabled':''} aria-pressed="${eq}">
+              <span class="frame-swatch" style="--f-accent:${f.accent};" aria-hidden="true"></span>
+              <span class="cos-name">${esc(f.name)}</span>
+              <span class="cos-state">${eq?'✓ Equipado':locked?`${f.seeds} sem.`:'Usar'}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">Ambientación del tablero 3D</div>
+        <div class="cosmetic-grid">
+          ${BOARD_THEMES.map((t,i)=>{
+            const locked = profile.seeds < t.seeds;
+            const eq = profile.boardTheme === i;
+            return `<button type="button" class="cosmetic-card ${eq?'selected':''}" data-theme="${i}" ${locked?'disabled':''} aria-pressed="${eq}">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,${t.bg} 0%,${t.sun} 55%,${t.swatch} 100%);" aria-hidden="true"></span>
+              <span class="cos-name">${esc(t.name)}</span>
+              <span class="cos-state">${eq?'✓ Equipado':locked?`${t.seeds} sem.`:'Usar'}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
       <div class="field-group">
         <div class="field-label">Misiones de hoy (${dateStr})</div>
         <div class="prop-list">
@@ -147,6 +214,7 @@ export function renderAchievementsModalHtml(profile: PlayerProfile): string {
               const prog = profile.dailyMissions.progress[m.id] ?? 0;
               const done = prog >= m.target;
               const claimed = profile.dailyMissions.claimed.includes(m.id);
+              const pct = Math.min(100, Math.round((prog / m.target) * 100));
               return `
                 <div class="prop-card">
                   <div class="prop-card-head">
@@ -156,6 +224,7 @@ export function renderAchievementsModalHtml(profile: PlayerProfile): string {
                     </span>
                     <span class="tabular prop-stage-badge">${Math.min(prog, m.target)}/${m.target} · +${m.rewardXp} XP</span>
                   </div>
+                  <div class="ach-prog-track"><div class="ach-prog-fill" style="width:${pct}%;"></div></div>
                   ${
                     done && !claimed
                       ? `<button type="button" class="btn btn-gold" data-claim-mission="${m.id}" data-claim-xp="${m.rewardXp}">${pxIcon('gift', 16)} Reclamar +${m.rewardXp} XP</button>`
@@ -186,20 +255,30 @@ export function renderAchievementsModalHtml(profile: PlayerProfile): string {
         </div>
       </div>
       <div class="field-group">
-        <div class="field-label">Logros (${profile.unlockedAchievements.length}/${ACHIEVEMENTS.length})</div>
+        <div class="field-label">Logros (${unlockedCount}/${totalCount})</div>
+        <div class="ach-filters" role="group" aria-label="Filtrar logros">
+          <button type="button" class="btn btn-compact ${activeFilter==='all'?'btn-primary':'btn-parchment'}" data-ach-filter="all" aria-pressed="${activeFilter==='all'}">Todos (${totalCount})</button>
+          <button type="button" class="btn btn-compact ${activeFilter==='unlocked'?'btn-primary':'btn-parchment'}" data-ach-filter="unlocked" aria-pressed="${activeFilter==='unlocked'}">Logrados (${unlockedCount})</button>
+          <button type="button" class="btn btn-compact ${activeFilter==='locked'?'btn-primary':'btn-parchment'}" data-ach-filter="locked" aria-pressed="${activeFilter==='locked'}">Pendientes (${totalCount - unlockedCount})</button>
+        </div>
         <div class="ach-grid">
-          ${ACHIEVEMENTS.map((a) => {
-            const unlocked = profile.unlockedAchievements.includes(a.id);
-            return `
-              <div class="ach-card ${unlocked ? 'unlocked' : ''}">
-                <span class="ach-ico">${pxIcon(getAchievementIconName(a.id), 24)}</span>
-                <div>
-                  <div class="ach-title">${esc(a.title)}</div>
-                  <div class="ach-desc">${esc(a.description)}</div>
-                </div>
-              </div>
-            `;
-          }).join('')}
+          ${filtered.length === 0
+            ? `<div class="parchment-notice">${pxIcon('trophy', 18)} <span>No hay logros en esta vista todavía.</span></div>`
+            : filtered.map((a) => {
+                const unlocked = profile.unlockedAchievements.includes(a.id);
+                const prog = !unlocked ? getAchievementProgress(a.id, profile) : null;
+                const pct = prog ? Math.min(100, Math.round((prog.current / prog.target) * 100)) : 0;
+                return `
+                  <div class="ach-card ${unlocked ? 'unlocked' : ''}">
+                    <span class="ach-ico">${pxIcon(getAchievementIconName(a.id), 24)}</span>
+                    <div class="ach-body">
+                      <div class="ach-title">${esc(a.title)} <span class="ach-xp-pill">+${a.xp} XP</span></div>
+                      <div class="ach-desc">${esc(a.description)}</div>
+                      ${prog ? `<div class="ach-prog-row"><div class="ach-prog-track"><div class="ach-prog-fill" style="width:${pct}%;"></div></div><small class="tabular">${prog.current}/${prog.target}</small></div>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
         </div>
       </div>
     </div>

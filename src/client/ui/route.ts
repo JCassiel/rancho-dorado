@@ -36,6 +36,10 @@ export function mountRoute(container: HTMLElement, map: GameState['config']['map
         details.textContent = info;
         button.setAttribute('aria-label', tile.name + ', ' + info);
       }
+      button.classList.toggle('is-owned', Boolean(owner));
+      button.classList.toggle('is-mortgaged', Boolean(owner && prop.mortgaged));
+      if (owner) button.style.setProperty('--owner', owner.color);
+      else button.style.removeProperty('--owner');
     }
     if (position === last || !stops[position]) return;
     stops[last]?.button.removeAttribute('aria-current');

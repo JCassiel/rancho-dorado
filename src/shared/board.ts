@@ -60,7 +60,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'bunny',
-    name: 'Lía',
+    name: 'Lía Acuarela',
     title: 'Pintora de la Ribera',
     emoji: '',
     color: '#C25B84',
@@ -84,7 +84,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'sheep',
-    name: 'Clara',
+    name: 'Clara Robledo',
     title: 'Carpintera del Pinar',
     emoji: '',
     color: '#528A78',
@@ -96,7 +96,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'frog',
-    name: 'Tomás',
+    name: 'Tomás Ribera',
     title: 'Pescador del Arroyo',
     emoji: '',
     color: '#3A8F49',
@@ -108,7 +108,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'bee',
-    name: 'Mía',
+    name: 'Mía Canela',
     title: 'Panadera del Horno',
     emoji: '',
     color: '#B57D00',
@@ -132,7 +132,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'cat',
-    name: 'Nora',
+    name: 'Nora Romero',
     title: 'Boticaria de la Plaza',
     emoji: '',
     color: '#C77A3C',
@@ -144,7 +144,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'dog',
-    name: 'Leo',
+    name: 'Leo Cantera',
     title: 'Cantero de la Sierra',
     emoji: '',
     color: '#7A5434',
@@ -156,7 +156,7 @@ const FARMERS: AvatarDef[] = [
   },
   {
     id: 'duck',
-    name: 'Abril',
+    name: 'Abril Vivero',
     title: 'Herbolaria del Vivero',
     emoji: '',
     color: '#2B83A6',
@@ -186,24 +186,24 @@ export const GROUP_META: Record<ColorGroup, { name: string; color: string; bg: s
 };
 
 FARMERS.push({
-  ...FARMERS[0], id:'mielera', name:'Pepa', title:'Guardiana de colmenas', color:'#cc7520',
+  ...FARMERS[0], id:'mielera', name:'Pepa Colmena', title:'Guardiana de colmenas', color:'#cc7520',
   personality:'Paciente y curiosa', quote:'Seguí a una abeja hasta un manzano y allí fundé mi primera colmena.'
 });
 
 export const NEIGHBORS: AvatarDef[] = ([
-  ['luna','Luna','Farolera del barrio','#4546a9','De niña dibujaba estrellas. Ahora las enciendo cada noche en la plaza.'],
+  ['luna','Luna Farol','Farolera del barrio','#4546a9','De niña dibujaba estrellas. Ahora las enciendo cada noche en la plaza.'],
   ['doctor','Dra. Nopal','Botarga de genéricos','#00867e','Aprendí a curar el miedo a las vacunas bailando en la banqueta.'],
-  ['pregon','Chispa','Pregonero del centro','#e25f34','A los siete años ya anunciaba los partidos del barrio con un cucurucho.'],
-  ['skater','Rulo','Patinador de la plaza','#5945ac','Arreglé una tabla olvidada y ahora enseño a patinar en la plaza.'],
-  ['tendera','Lucha','Tenderita de la esquina','#ce4370','Mi mamá abrió la tienda con dos cajas de fruta. De ella aprendí a dar pilón.'],
-  ['tacos','Beto','Taquero del trompo','#bc3929','Crecí junto al trompo de mi tío y soñé con inventar una salsa de mango.'],
-  ['bici','Veloz','Repartidora en bici','#2672c6','Aprendí todas las calles llevando el pan de la mañana.'],
-  ['abuela','Tita','Abuela del mandado','#834185','Llevo medio siglo comprando aquí. Aún guardo mi primera lista.'],
-  ['musico','Son','Músico callejero','#ae6712','Cambié mi primer sueldo por una guitarra y estrené canción en la plaza.'],
+  ['pregon','Chispa Pregón','Pregonero del centro','#e25f34','A los siete años ya anunciaba los partidos del barrio con un cucurucho.'],
+  ['skater','Rulo Banqueta','Patinador de la plaza','#5945ac','Arreglé una tabla olvidada y ahora enseño a patinar en la plaza.'],
+  ['tendera','Lucha Pilón','Tenderita de la esquina','#ce4370','Mi mamá abrió la tienda con dos cajas de fruta. De ella aprendí a dar pilón.'],
+  ['tacos','Goyo Trompo','Taquero del trompo','#bc3929','Crecí junto al trompo de mi tío y soñé con inventar una salsa de mango.'],
+  ['bici','Kika Pedal','Repartidora en bici','#2672c6','Aprendí todas las calles llevando el pan de la mañana.'],
+  ['abuela','Doña Tita','Abuela del mandado','#834185','Llevo medio siglo comprando aquí. Aún guardo mi primera lista.'],
+  ['musico','Son Cuerdas','Músico callejero','#ae6712','Cambié mi primer sueldo por una guitarra y estrené canción en la plaza.'],
 ] as const).map(([id,name,title,color,quote],i)=>({
   ...FARMERS[i],id,name,title,color,quote,personality:['Imaginativa y noctámbula','Atenta y bromista','Incansable','Audaz','Generosa','Sociable','Aventurera','Previsora','Romántico'][i],unlockLevel:0
 }));
-FARMERS.push({...FARMERS[0],id:'brisa',name:'Brisa',title:'Pilota de papalotes',color:'#078d99',
+FARMERS.push({...FARMERS[0],id:'brisa',name:'Brisa Papalote',title:'Pilota de papalotes',color:'#078d99',
   personality:'Inquieta y alegre',quote:'Con dos varitas y un hilo le hago cosquillas al cielo.'});
 FARMERS.push({
   ...FARMERS[1],
@@ -218,7 +218,7 @@ FARMERS.push({
   quote: 'Cuando el cielo se nubla, el rancho también tiene algo que contar.',
   perk: 'Paga 10% menos de renta (mínimo $1).',
 });
-NEIGHBORS.push({...NEIGHBORS[0],id:'chile',name:'Pico',title:'Rey del chile',color:'#da4132',
+NEIGHBORS.push({...NEIGHBORS[0],id:'chile',name:'Chuy Habanero',title:'Rey del chile',color:'#da4132',
   personality:'Bailarín y valiente',quote:'¡Mi salsa hace bailar hasta a las piedras!'});
 NEIGHBORS.push({
   ...NEIGHBORS[2],
@@ -681,7 +681,7 @@ export const CHANCE_CARDS: Card[] = [
   { id: 'ch5', deck: 'chance', title: 'Chubasco de Verano', text: 'Repara cercas y techos: paga $25 por mejora y $80 por finca completa.', icon: 'rain', effect: { kind: 'repairs', perGranero: 25, perHacienda: 80 } },
   { id: 'ch6', deck: 'chance', title: 'Regadera Olvidada', text: 'Regresa 3 casillas para recoger tu regadera de latón.', icon: 'water', effect: { kind: 'move_relative', delta: -3 } },
   { id: 'ch7', deck: 'chance', title: 'Noche Cerrada', text: 'Se te hizo tarde pescando en el arroyo. Ve a la Posada del Descanso.', icon: 'moon', effect: { kind: 'go_to_jail' } },
-  { id: 'ch8', deck: 'chance', title: 'Encargo de la Fonda', text: 'Mía compró tus fresas y queso fresco. Cobra $100.', icon: 'inn', effect: { kind: 'cash', amount: 100 } },
+  { id: 'ch8', deck: 'chance', title: 'Encargo de la Fonda', text: 'Mía Canela compró tus fresas y queso fresco. Cobra $100.', icon: 'inn', effect: { kind: 'cash', amount: 100 } },
   { id: 'ch9', deck: 'chance', title: 'Abono del Vivero', text: 'Invertiste en semillas de otoño. Paga $50.', icon: 'seed', effect: { kind: 'cash', amount: -50 } },
   { id: 'ch10', deck: 'chance', title: 'Visita a la Herrería', text: 'Avanza a Herrería del Yunque. Si pasas SALIDA, cobra $200.', icon: 'anvil', effect: { kind: 'move_to', tileId: 16, collectStart: true } },
   { id: 'ch11', deck: 'chance', title: 'Mermelada Artesanal', text: 'Todos los vecinos te compraron frascos. Cobra $20 de cada jugador.', icon: 'gift', effect: { kind: 'from_each_player', amount: 20 } },
@@ -692,6 +692,10 @@ export const CHANCE_CARDS: Card[] = [
   { id: 'ch16', deck: 'chance', title: 'Jaripeo de domingo', text: 'Ve directo a la Pradera de Feria.', icon: 'festival', effect: { kind: 'move_to', tileId: 20, collectStart: true } },
   { id: 'ch17', deck: 'chance', title: 'Hallazgo en la Sierra', text: 'Desenterraste un cuarzo brillante. Cobra $180.', icon: 'gem', effect: { kind: 'cash', amount: 180 } },
   { id: 'ch18', deck: 'chance', title: 'Café de Olla', text: 'Avanza 4 casillas con energía renovada.', icon: 'sun', effect: { kind: 'move_relative', delta: 4 } },
+  { id: 'ch19', deck: 'chance', title: 'Viento de Sierra', text: 'El aire fresco empuja tu carreta 2 casillas adelante.', icon: 'windmill', effect: { kind: 'move_relative', delta: 2 } },
+  { id: 'ch20', deck: 'chance', title: 'Rifa de la Plaza', text: 'Tu boleto dorado salió premiado. Cobra $140.', icon: 'star', effect: { kind: 'cash', amount: 140 } },
+  { id: 'ch21', deck: 'chance', title: 'Cerca Caída', text: 'Contrata tablas nuevas para el potrero. Paga $55.', icon: 'hammer', effect: { kind: 'cash', amount: -55 } },
+  { id: 'ch22', deck: 'chance', title: 'Camino al Mirador', text: 'Avanza al Mirador. Si pasas por la Salida, cobra $200.', icon: 'tower', effect: { kind: 'move_to', tileId: 32, collectStart: true } },
 ];
 
 export const COMMUNITY_CARDS: Card[] = [
@@ -703,7 +707,7 @@ export const COMMUNITY_CARDS: Card[] = [
   { id: 'co6', deck: 'community', title: 'Obra en Carpintería', text: 'Paga $20 por mejora y $65 por finca completa.', icon: 'hammer', effect: { kind: 'repairs', perGranero: 20, perHacienda: 65 } },
   { id: 'co7', deck: 'community', title: 'Canasta de Cumpleaños', text: 'Los vecinos te prepararon una sorpresa. Cobra $150.', icon: 'gift', effect: { kind: 'cash', amount: 150 } },
   { id: 'co8', deck: 'community', title: 'Guirnaldas de Flores', text: 'Compraste listones y ramos para la plaza. Paga $40.', icon: 'flower', effect: { kind: 'cash', amount: -40 } },
-  { id: 'co9', deck: 'community', title: 'Jornada Agotadora', text: 'La boticaria Nora te manda a descansar a la Posada.', icon: 'bed', effect: { kind: 'go_to_jail' } },
+  { id: 'co9', deck: 'community', title: 'Jornada Agotadora', text: 'La boticaria Nora Romero te manda a descansar a la Posada.', icon: 'bed', effect: { kind: 'go_to_jail' } },
   { id: 'co10', deck: 'community', title: 'Amanecer en el Valle', text: 'Regresa a Plaza del Gallo y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
   { id: 'co11', deck: 'community', title: 'Premio Vecinal', text: 'Completaste una entrega para la Casa del Pueblo. Cobra $200.', icon: 'townhall', effect: { kind: 'cash', amount: 200 } },
   { id: 'co12', deck: 'community', title: 'Mano en la Cosecha', text: 'Todos agradecen tu ayuda en el trigo. Cobra $25 de cada jugador.', icon: 'wheat', effect: { kind: 'from_each_player', amount: 25 } },
@@ -713,6 +717,10 @@ export const COMMUNITY_CARDS: Card[] = [
   { id: 'co16', deck: 'community', title: 'Pesca del Arroyo', text: 'Atrapaste una trucha dorada en el muelle. Cobra $95.', icon: 'fish', effect: { kind: 'cash', amount: 95 } },
   { id: 'co17', deck: 'community', title: 'Apoyo del Concejo', text: 'Estímulo local a pequeños productores. Cobra $60.', icon: 'scroll', effect: { kind: 'cash', amount: 60 } },
   { id: 'co18', deck: 'community', title: 'Reunión del Pueblo', text: 'Avanza hasta la Casa del Pueblo.', icon: 'townhall', effect: { kind: 'move_to', tileId: 37, collectStart: true } },
+  { id: 'co19', deck: 'community', title: 'Tanda de Atole', text: 'Cada vecino te paga su taza de atole caliente. Cobra $15 de cada uno.', icon: 'tea', effect: { kind: 'from_each_player', amount: 15 } },
+  { id: 'co20', deck: 'community', title: 'Siembra Compartida', text: 'Reparten ganancias de la parcela vecinal. Cobra $110.', icon: 'seed', effect: { kind: 'cash', amount: 110 } },
+  { id: 'co21', deck: 'community', title: 'Tejado de Barro', text: 'Arreglaste unas tejas tras la tormenta. Paga $50.', icon: 'barn', effect: { kind: 'cash', amount: -50 } },
+  { id: 'co22', deck: 'community', title: 'Banda de la Feria', text: 'Apoyaste a los músicos de la plaza y te devolvieron la alegría. Cobra $85.', icon: 'festival', effect: { kind: 'cash', amount: 85 } },
 ];
 
 export const CARD_BY_ID: Record<string, Card> = Object.fromEntries(
@@ -772,10 +780,18 @@ const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   co15:['Corte de estreno','Paga $45 por un nuevo peinado.',{kind:'cash',amount:-45}],
   co16:['Tianguis nocturno','Vendiste toda la mercancía. Cobra $95.',{kind:'cash',amount:95}],
   co18:['Función doble','Avanza al cine de barrio.',{kind:'move_to',tileId:37,collectStart:true}],
+  ch19:['Atajo en bici','Pedaleas con viento a favor y avanzas 2 casillas.',{kind:'move_relative',delta:2}],
+  ch20:['Lotería de la cuadra','¡Cantaste buenas con la chalupa! Cobra $140.',{kind:'cash',amount:140}],
+  ch21:['Toldo rasgado','Paga $55 por reforzar el toldo del puesto.',{kind:'cash',amount:-55}],
+  ch22:['Cita en el Centro','Avanza al local de Flores. Si pasas por la Salida, cobra $200.',{kind:'move_to',tileId:32,collectStart:true}],
+  co19:['Ronda de champurrado','Cada vecino te paga $15 por su jarrito caliente.',{kind:'from_each_player',amount:15}],
+  co20:['Tanda vecinal','Te tocó el turno de la tanda. Cobra $110.',{kind:'cash',amount:110}],
+  co21:['Foco fundido','Paga $50 para cambiar el foco de la esquina.',{kind:'cash',amount:-50}],
+  co22:['Organillero del kiosco','Tu propina alegró la tarde y los vecinos te cooperan $85.',{kind:'cash',amount:85}],
 };
 export function cardFor(id:string,map?:string): Card {
   const event = map === 'mexico' && barrioEvents[id];
   if(!event) return CARD_BY_ID[id];
   const [title,text,effect] = event;
-  return {...CARD_BY_ID[id],title,text,effect,icon:'festival'};
+  return {...CARD_BY_ID[id],title,text,effect,icon:CARD_BY_ID[id].icon || 'festival'};
 }

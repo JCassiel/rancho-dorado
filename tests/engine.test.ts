@@ -1,7 +1,7 @@
 import { receipts } from "../src/client/ui/feedback";
 import { describe, expect, it } from 'vitest';
-import { AVATARS, JAIL_FINE, JAIL_TILE_ID, NEIGHBORS, PASS_START_REWARD, STARTING_MONEY, roster } from '../src/shared/board';
-import { evaluateAchievements, getDailyMissions, getLevelFromXp } from '../src/shared/achievements';
+import { AVATARS, CHANCE_CARDS, COMMUNITY_CARDS, JAIL_FINE, JAIL_TILE_ID, NEIGHBORS, PASS_START_REWARD, STARTING_MONEY, roster } from '../src/shared/board';
+import { evaluateAchievements, getAchievementProgress, getDailyMissions, getLevelFromXp } from '../src/shared/achievements';
 import { decideBotAction } from '../src/shared/bots';
 import { createActiveEvent, FESTIVAL_EVENTS, RANCH_DISCOVERIES } from '../src/shared/content';
 import {
@@ -100,7 +100,7 @@ describe('Rancho Bravío', () => {
       'trueque_de_faroles',
       'brisa_de_la_sierra',
     ]));
-    expect(RANCH_DISCOVERIES).toHaveLength(2);
+    expect(RANCH_DISCOVERIES).toHaveLength(4);
 
     let state = createInitialState('FIESTA', makeRng([0]), { mode: 'fiesta', weatherEvents: true });
     const p1 = addOrReconnectPlayer(state, { name: 'Nina', avatar: 'nina_nimbo' });
@@ -140,6 +140,53 @@ describe('Rancho Bravío', () => {
       'secret_scout',
       'secret_keeper',
     ]));
+  });
+
+  it('keeps character names unique, ranch-themed, and bots non-duplicating', () => {
+    const names = AVATARS.map((a) => a.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) {
+      expect(name.includes(' ')).toBe(true);
+    }
+
+    let state = createInitialState('BOTS');
+    const host = addOrReconnectPlayer(state, { name: 'Toño Milpas', avatar: 'fox' });
+    state = host.state;
+    for (let i = 0; i < 4; i++) {
+      state = addBotPlayer(state, host.session!.playerId, 'medium').state;
+    }
+    const playerNames = state.players.map((p) => p.name);
+    expect(new Set(playerNames).size).toBe(playerNames.length);
+  });
+
+  it('includes 3.1.0 festivals, cards, discoveries, and achievement progress', () => {
+    expect(FESTIVAL_EVENTS.map((e) => e.id)).toEqual(expect.arrayContaining([
+      'serenata_dorada',
+      'cosecha_agave',
+      'chubasco_sierra',
+    ]));
+    expect(RANCH_DISCOVERIES.map((d) => d.id)).toEqual(expect.arrayContaining([
+      'campana_fonda',
+      'eco_del_pinar',
+    ]));
+    expect(CHANCE_CARDS.map((c) => c.id)).toEqual(expect.arrayContaining(['ch19', 'ch20', 'ch21', 'ch22']));
+    expect(COMMUNITY_CARDS.map((c) => c.id)).toEqual(expect.arrayContaining(['co19', 'co20', 'co21', 'co22']));
+
+    const { state, p1 } = setupTwoPlayerGame({ map: 'mexico' });
+    state.players[0].stats.propertiesBought = 8;
+    state.discoveries[p1.playerId] = ['arroyo_cantor', 'luciernagas_del_mirador', 'campana_fonda', 'eco_del_pinar'];
+    const result = evaluateAchievements(state.players[0].stats, state, p1.playerId, []);
+    expect(result.newlyUnlocked.map((a) => a.id)).toEqual(expect.arrayContaining([
+      'secret_master',
+      'property_mogul',
+      'barrio_bonus',
+    ]));
+
+    expect(getAchievementProgress('property_mogul', {
+      stats: { propertiesBought: 3, buildsDone: 0, rentCollected: 0, tradesCompleted: 0, auctionsWon: 0, timesPassedStart: 0 },
+      wins: 0,
+      discoveredSecrets: [],
+    })).toEqual({ current: 3, target: 8 });
   });
   it('enforces 2-6 player lobby limits and reconnection preserves identity', () => {
     let state = createInitialState('ABCDE');

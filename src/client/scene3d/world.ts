@@ -589,6 +589,11 @@ export class RanchoWorld3D {
     this.effects.setDiceColor(color);
   }
 
+  public setBoardTheme(bgHex: string, sunHex: string): void {
+    this.scene.background = new THREE.Color(bgHex);
+    this.sunLight.color.set(sunHex);
+  }
+
   public celebratePlayer(playerId: string): void {
     this.setPlayerMood(playerId, 'celebrate');
     const pos = this.getPlayerWorldPos(playerId);

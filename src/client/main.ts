@@ -13,8 +13,11 @@ import { calculateNetWorth } from '../shared/engine';
 import { LocalController, readLocalSave, type LocalSave } from './localController';
 import { GameSocket, clearSession, createRoom, loadSession, saveSession } from './network';
 import {
+  BOARD_THEMES,
   DICE,
+  FRAMES,
   applyAccessibilitySettings,
+  applyCosmeticSettings,
   claimMissionReward,
   loadProfile,
   recordGameStart,
@@ -61,6 +64,7 @@ let profile: PlayerProfile = resetDailyMissionsIfNeeded(loadProfile(), getDailyS
 saveProfile(profile);
 profile.settings.reducedMotion ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
 applyAccessibilitySettings(profile.settings);
+applyCosmeticSettings(profile);
 audio.setMasterVolume(profile.settings.masterVolume);
 audio.setMusicVolume(profile.settings.musicVolume);
 audio.setSfxVolume(profile.settings.sfxVolume);
@@ -88,6 +92,7 @@ let state: GameState | null = null;
 
 // UI & 3D state
 let activeModal: ModalType = null;
+let achFilter: 'all' | 'unlocked' | 'locked' = 'all';
 let inspectedTileId: number | null = null;
 let tradePartnerId: string | undefined;
 let tutorialStep = 0;
@@ -475,6 +480,8 @@ function mountGameShell(): void {
     onTileClick: inspect,
   });
   world3d.effectsColor(DICE[profile.dice].color);
+  const activeTheme = BOARD_THEMES[profile.boardTheme] ?? BOARD_THEMES[0];
+  world3d.setBoardTheme(activeTheme.bg, activeTheme.sun);
   isAutoFollowing = true;
   if (profile.settings.cameraMode === 'trail') {
     world3d.setCameraMode('trail');
@@ -806,7 +813,7 @@ function renderModalHtml(): string {
   } else if (activeModal === 'achievements') {
     titleIcon = 'trophy';
     title = 'Vitrina y progreso';
-    body = renderAchievementsModalHtml(profile);
+    body = renderAchievementsModalHtml(profile, achFilter, avatar);
   } else if (activeModal === 'settings') {
     titleIcon = 'gear';
     title = localCtrl?'Pausa · Partida guardada':'Ajustes y menú';
@@ -847,16 +854,18 @@ function renderModalHtml(): string {
       <details class="ledger"><summary>Movimientos de dinero</summary>
       ${receipts(state).reverse().map(r=>`<p><b>${esc(r.title)} · $${r.amount}</b><br>${esc(r.concept)}<br>${esc(r.route)}<br>Saldo · ${esc(r.balances)}</p>`).join('') || 'Todavía no hay pagos.'}</details>
       <div class="log-list">
-        ${state.log
-          .slice(0, 40)
-          .map(
-            (l) => `
-          <div class="log-item tone-${l.tone}">
-            <span class="log-ico">${pxIcon(logToneIcon(l.tone), 16)}</span>
-            <span>${esc(l.text)}</span>
-          </div>`,
-          )
-          .join('')}
+        ${state.log.length === 0
+          ? `<div class="parchment-notice">${pxIcon('scroll', 18)} <span>Aún no hay movimientos registrados en el diario.</span></div>`
+          : state.log
+              .slice(0, 40)
+              .map(
+                (l) => `
+              <div class="log-item tone-${l.tone}">
+                <span class="log-ico">${pxIcon(logToneIcon(l.tone), 16)}</span>
+                <span>${esc(l.text)}</span>
+              </div>`,
+              )
+              .join('')}
       </div>
     `;
   } else if (activeModal === 'chat' && state) {
@@ -945,7 +954,46 @@ function bindModalEvents(container: HTMLElement): void {
         if (profile.seeds < DICE[i].seeds) return;
         profile.dice = i;
         saveProfile(profile);
+        audio.playClick();
         world3d?.effectsColor(DICE[i].color);
+        showToast(`Dado equipado: ${DICE[i].name}`, 'good', 'dice');
+        if (gameShellMounted) renderHudAndModal();
+        else renderLobbyView();
+      }),
+  );
+  container.querySelectorAll<HTMLButtonElement>('[data-frame]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const i = Number(btn.dataset.frame);
+        if (!FRAMES[i] || profile.seeds < FRAMES[i].seeds) return;
+        profile.frame = i;
+        saveProfile(profile);
+        applyCosmeticSettings(profile);
+        audio.playClick();
+        showToast(`Marco equipado: ${FRAMES[i].name}`, 'good', 'star');
+        if (gameShellMounted) renderHudAndModal();
+        else renderLobbyView();
+      }),
+  );
+  container.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const i = Number(btn.dataset.theme);
+        if (!BOARD_THEMES[i] || profile.seeds < BOARD_THEMES[i].seeds) return;
+        profile.boardTheme = i;
+        saveProfile(profile);
+        audio.playClick();
+        world3d?.setBoardTheme(BOARD_THEMES[i].bg, BOARD_THEMES[i].sun);
+        showToast(`Ambientación: ${BOARD_THEMES[i].name}`, 'good', 'sun');
+        if (gameShellMounted) renderHudAndModal();
+        else renderLobbyView();
+      }),
+  );
+  container.querySelectorAll<HTMLButtonElement>('[data-ach-filter]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        achFilter = (btn.dataset.achFilter as 'all' | 'unlocked' | 'locked') || 'all';
+        audio.playClick();
         if (gameShellMounted) renderHudAndModal();
         else renderLobbyView();
       }),

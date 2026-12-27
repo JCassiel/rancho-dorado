@@ -191,6 +191,18 @@ export function createTileTexture(
   const {color} = getTileHeaderAccent(tile);
   ctx.fillStyle = visual.mortgaged ? '#cec7bd' : tile.group ? GROUP_META[tile.group].bg : '#ffedbf';
   ctx.fillRect(0,0,256,256);
+  if (visual.mortgaged) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(73, 41, 29, 0.14)';
+    ctx.lineWidth = 10;
+    for (let x = -256; x < 512; x += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, 93);
+      ctx.lineTo(x + 163, 256);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   ctx.fillStyle = color;
   ctx.fillRect(0,0,256,93);
   ctx.textAlign='center';
@@ -204,6 +216,18 @@ export function createTileTexture(
   if (visual.ownerName) {
     ctx.font = 'bold 41px sans-serif';
     ctx.fillText(visual.mortgaged ? 'H' : 'N'+visual.level, 39, 73, 50);
+    if (!visual.mortgaged && visual.level > 0 && !visual.colorblind) {
+      for (let pip = 0; pip < Math.min(5, visual.level); pip++) {
+        const px = 224 - pip * 22;
+        ctx.fillStyle = '#FFE082';
+        ctx.beginPath();
+        ctx.arc(px, 32, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#372114';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
   }
   ctx.fillStyle='#372114';
   const price = visual.mortgaged ? 'Hip.' : '$'+tile.price;
@@ -217,9 +241,15 @@ export function createTileTexture(
     ctx.font='800 47px "Nunito", sans-serif';
     ctx.fillText(price,128,208,206);
   }
-  if (visual.ownerColor || visual.highlighted !== 'none') {
-    ctx.strokeStyle = visual.highlighted !== 'none' ? '#ffbd18' : visual.ownerColor!;
-    ctx.lineWidth = 9;
+  if (visual.ownerColor || (visual.highlighted && visual.highlighted !== 'none')) {
+    const highlightColor =
+      visual.highlighted === 'pending' ? '#38b85a' :
+      visual.highlighted === 'selected' ? '#19c8be' :
+      visual.highlighted === 'destination' ? '#ff9924' :
+      visual.highlighted === 'active' ? '#ffbd18' :
+      visual.ownerColor!;
+    ctx.strokeStyle = highlightColor;
+    ctx.lineWidth = visual.highlighted && visual.highlighted !== 'none' ? 11 : 9;
     ctx.strokeRect(12,12,232,232);
   }
   // The separator is part of the tile, including at the inner and outer edges.

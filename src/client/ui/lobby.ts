@@ -1,7 +1,8 @@
 import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
 import { MODE_DESCRIPTIONS } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState } from '../../shared/types';
-import { getLevelFromXp } from '../../shared/achievements';
+import { getDailyMissions, getLevelFromXp } from '../../shared/achievements';
+import { getDailySeedString } from '../../shared/rng';
 import type { PlayerProfile } from '../progression';
 import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
 import { renderVillageBackdropHtml } from './villageBackdrop';
@@ -192,6 +193,9 @@ export function renderLobby(
 
   const localModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
   const choice = localModes.find(m=>m.id===opts.selectedMode) ?? localModes[0];
+  const claimableCount = getDailyMissions(getDailySeedString()).filter(
+    (m) => (opts.profile.dailyMissions.progress[m.id] ?? 0) >= m.target && !opts.profile.dailyMissions.claimed.includes(m.id),
+  ).length;
 
   root.innerHTML = `
     <div class="lobby-viewport">
@@ -228,7 +232,7 @@ export function renderLobby(
           </div>
         </header>
         <div class="two-col-fields">
-          <button class="btn btn-parchment" id="collection">${pxIcon('trophy',20)} Vitrina y dados</button>
+          <button class="btn btn-parchment btn-has-badge" id="collection">${pxIcon('trophy',20)} Vitrina y dados${claimableCount > 0 ? `<em class="nav-badge tabular" aria-label="${claimableCount} misiones listas para reclamar">${claimableCount}</em>` : ''}</button>
           <button class="btn btn-parchment" id="preferences">${pxIcon('gear',20)} Ajustes</button>
         </div>
         <section class="parchment-panel">
