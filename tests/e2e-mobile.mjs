@@ -34,7 +34,7 @@ try {
   // Fix only the initial 32-bit game seed. Player identifiers still use the browser RNG.
   await page.addInitScript(() => {
     const get = crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues = (a) => (a instanceof Uint32Array ? a.fill(78847) : get(a));
+    crypto.getRandomValues = (a) => (a instanceof Uint32Array ? a.fill(21393250) : get(a));
   });
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
   await page.fill('#input-name', 'Alejandra Guadalupe Del Valle');

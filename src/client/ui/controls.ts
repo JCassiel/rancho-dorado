@@ -9,7 +9,7 @@ import {
   getUnmortgageCost,
 } from '../../shared/board';
 import {
-  calculateNetWorth, harvestIncome, HARVEST_PER_LEVEL, calculateRent,
+  acquisitionBonus, calculateNetWorth, harvestIncome, HARVEST_PER_LEVEL, calculateRent,
   groupHasImprovements,
   groupHasMortgaged,
   ownsFullGroup,
@@ -52,7 +52,7 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
     const from = state.players.find((p) => p.id === state.pendingTrade!.fromId);
     const t = state.pendingTrade;
     const goods = (money:number, ids:number[], passes:number) =>
-      [money && '$'+money, ...ids.map(id=>esc(tilesFor(state.config.map)[id].name)), passes && passes+' pases']
+      [money && '$'+money, ...ids.map(id=>esc(tilesFor(state.config.map)[id].name) + (state.properties[id].mortgaged ? ' (hipotecada)' : '')), passes && passes+' pases']
         .filter(Boolean).join(', ') || 'Nada';
     return `
       <div class="action-parchment accent-gold">
@@ -67,10 +67,15 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-accept-trade">${pxIcon('check', 16)} Aceptar</button>
           <button type="button" class="btn btn-danger" id="btn-reject-trade">${pxIcon('cross', 16)} Rechazar</button>
-          <button type="button" class="btn btn-parchment" id="btn-open-trade-detail">Detalle</button>
+          <button type="button" class="btn btn-parchment" id="btn-open-trade-detail">Negociar</button>
         </div>
       </div>
     `;
+  }
+
+  if (state.pendingTrade?.fromId === myPlayerId) {
+    const target = state.players.find(p => p.id === state.pendingTrade!.toId);
+    return `<button class="btn btn-gold btn-hero" id="btn-open-trade-detail">Oferta a ${esc(target?.name ?? 'vecino')} · Ver o cancelar</button>`;
   }
 
   if (state.phase === 'auction' && state.auction) {
@@ -87,14 +92,16 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
             ${pxIcon('hammer', 20)}
             <span>Subasta: ${esc(tile.name)}</span>
           </span>
-          <span class="ap-timer tabular">${pxIcon('clock', 16)} ${secs}s</span>
+          <span class="ap-timer tabular">${pxIcon('clock', 16)} <span data-auction-clock>${secs}s</span></span>
         </div>
         <div class="ap-sub">
-          Mejor puja: <strong class="tabular">$${state.auction.highestBid}</strong>
+          Valor $${tile.price} · Mejor puja: <strong class="tabular">$${state.auction.highestBid}</strong>
           ${leader ? `por <strong>${esc(leader.name)}</strong>` : '(sin pujas aún)'}
         </div>
         ${
-          hasPassed
+          leader?.id === myPlayerId
+            ? `<div class="dock-status-pill">Vas ganando · Te quedarían $${me.money - state.auction.highestBid}</div>`
+            : hasPassed
             ? `<div class="dock-status-pill">${pxIcon('clock', 16)} <span>Pasaste en esta subasta. Esperando cierre...</span></div>`
             : `<div class="ap-buttons">
                 <button type="button" class="btn btn-gold" data-bid="${minBid}" ${me.money < minBid ? 'disabled' : ''}>+$10 ($${minBid})</button>
@@ -169,6 +176,12 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
     const tile = tilesFor(state.config.map)[state.pendingTileId];
     const price = tile.price ?? 0;
     const canBuy = me.money >= price;
+    const bonus = acquisitionBonus(state, me.stats.propertiesBought + 1);
+    const after = { ...state, properties: { ...state.properties,
+      [tile.id]: { ownerId: me.id, level: 0, mortgaged: false } } };
+    const rent = (roll: number) => calculateRent(after, tile.id, roll);
+    const rentLabel = tile.type === 'utility' ? `$${rent(2)}–$${rent(12)}` : '$' + rent(7);
+    const completes = tile.group && ownsFullGroup(after, me.id, tile.group);
     const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
     return `
       <div class="action-parchment accent-meadow" style="border-top:8px solid ${groupColor}">
@@ -180,7 +193,12 @@ export function renderActionDock(state: GameState, myPlayerId: string): string {
           </span>
           <span class="ap-price tabular">$${price}</span>
         </div>
-        <div class="ap-sub">${canBuy ? 'Te quedan $'+(me.money-price)+' soles' : 'Te faltan $'+(price-me.money)+' soles'}${tile.rents ? ' · Renta base $'+tile.rents[0] : ''}</div>
+        <div class="ap-sub purchase-quote">
+          <strong>${canBuy ? 'Saldo $' + (me.money - price + bonus) : 'Te faltan $' + (price - me.money)}</strong>
+          ${canBuy && bonus ? `<span>Incluye +$${bonus}</span>` : ''}
+          <span>Renta ${rentLabel}</span>
+          ${completes ? '<strong>¡Completas la zona!</strong>' : ''}
+        </div>
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-buy" ${canBuy ? '' : 'disabled'}>
             ${pxIcon('coin', 18)} <span>Comprar ($${price})</span>
@@ -486,7 +504,7 @@ export function renderRulesHtml(map?:string): string {
       <div class="rule-item">${pxIcon('bed',20)}<p><strong>Posada.</strong> Usa un pase, paga $${JAIL_FINE} o intenta sacar dobles. Al tercer intento fallido pagas y avanzas.</p></div>
       <div class="rule-item">${pxIcon('flag',20)}<p><strong>Equipos y cooperativo.</strong> Los aliados no se cobran renta y suman patrimonios. En cooperativo los impuestos y la mitad de las rentas financian la Casa del Pueblo. Reúne $2500 o completa ocho haciendas en 25 rondas.</p></div>
       <div class="rule-item">${pxIcon('users',20)}<p><strong>Pasar el móvil.</strong> Entrega el dispositivo al vecino indicado para su turno o trueque. El primer jugador conserva el progreso en este navegador.</p></div>
-      <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques e hipotecas:</strong> Intercambia dinero o propiedades sin mejoras con otros vecinos, o hipoteca para obtener efectivo rápido (50%).</p></div>
+      <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques e hipotecas:</strong> Antes de tirar o al terminar tu jugada, ofrece dinero, pases o escrituras de zonas sin mejoras. Pulsa Negociar para ajustar la oferta recibida. Las hipotecas siguen con la escritura.</p></div>
     </div>
   `;
 }

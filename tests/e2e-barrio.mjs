@@ -25,7 +25,7 @@ try {
     page.setDefaultTimeout(90000);
     await page.addInitScript(() => {
       const get = crypto.getRandomValues.bind(crypto);
-      crypto.getRandomValues = (a) => (a instanceof Uint32Array ? a.fill(78847) : get(a));
+      crypto.getRandomValues = (a) => (a instanceof Uint32Array ? a.fill(21393250) : get(a));
       window.steps = [];
       window.coins = 0;
       window.bills = new Set();

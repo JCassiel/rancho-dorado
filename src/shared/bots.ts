@@ -1,5 +1,5 @@
-import { GROUP_META, JAIL_FINE, TILES } from './board';
-import { groupHasImprovements, groupHasMortgaged, ownsFullGroup, type RngFn } from './engine';
+import { GROUP_META, JAIL_FINE, tilesFor } from './board';
+import { calculateRent, groupHasImprovements, groupHasMortgaged, ownsFullGroup, type RngFn } from './engine';
 import type { BotDifficulty, ClientMessage, GameState, Player } from './types';
 
 function getDifficultyReserve(diff: BotDifficulty): number {
@@ -14,8 +14,25 @@ function getDifficultyReserve(diff: BotDifficulty): number {
   }
 }
 
+// Budget for the most expensive reachable opponent within a single roll.
+// Use the actual season, mode and utility multiplier for each landing.
+function cashReserve(state: GameState, bot: Player, diff: BotDifficulty) {
+  const minimum = getDifficultyReserve(diff);
+  if (diff === 'easy') return minimum;
+  let exposure = 0;
+  for (let roll = 2; roll <= 12; roll++) {
+    const id = (bot.position + roll) % tilesFor(state.config.map).length;
+    const owner = state.properties[id]?.ownerId;
+    if (owner && owner !== bot.id) {
+      const weight = (6 - Math.abs(7 - roll)) / 6;
+      exposure = Math.max(exposure, calculateRent(state, id, roll, bot.id) * weight);
+    }
+  }
+  return Math.max(minimum, Math.ceil(exposure * (diff === 'hard' ? 1 : .7)));
+}
+
 function estimateTileValue(state: GameState, bot: Player, tileId: number, diff: BotDifficulty): number {
-  const tile = TILES[tileId];
+  const tile = tilesFor(state.config.map)[tileId];
   if (!tile || !tile.price) return 0;
   let value = tile.price;
   if (tile.group) {
@@ -41,13 +58,23 @@ export function decideBotAction(
   // Respond to pending trade directed at the bot
   if (state.pendingTrade && state.pendingTrade.toId === bot.id) {
     const trade = state.pendingTrade;
-    let offerScore = trade.offerMoney + trade.offerJailCards * 50;
-    let requestScore = trade.requestMoney + trade.requestJailCards * 50;
-    for (const tid of trade.offerTiles) offerScore += estimateTileValue(state, bot, tid, diff);
-    for (const tid of trade.requestTiles) requestScore += estimateTileValue(state, bot, tid, diff);
-
+    // Evaluate the net difference so adding the same cash on both sides cannot
+    // inflate the bot's tolerance. Breaking a complete zone costs future rent.
+    const value = (ids: number[], selling: boolean) => ids.reduce((sum, id) => {
+      const tile = tilesFor(state.config.map)[id];
+      const price = tile.price ?? 0;
+      if (state.properties[id].mortgaged) return sum + Math.floor(price * .45);
+      if (selling && tile.group && ownsFullGroup(state, botId, tile.group))
+        return sum + price * (diff === 'hard' ? 2 : 1.5);
+      return sum + estimateTileValue(state, bot, id, diff);
+    }, 0);
+    const cash = trade.offerMoney - trade.requestMoney;
+    const passes = trade.offerJailCards - trade.requestJailCards;
+    const offerScore = value(trade.offerTiles, false) + Math.max(0, cash) + Math.max(0, passes) * JAIL_FINE;
+    const requestScore = value(trade.requestTiles, true) + Math.max(0, -cash) + Math.max(0, -passes) * JAIL_FINE;
     const threshold = diff === 'hard' ? 1.05 : diff === 'easy' ? 0.8 : 0.95;
-    if (offerScore >= requestScore * threshold && bot.money >= trade.requestMoney) {
+    if (offerScore >= requestScore * threshold && bot.money >= trade.requestMoney &&
+        (cash >= 0 || bot.money + cash >= cashReserve(state, bot, diff))) {
       return { type: 'ACCEPT_TRADE', tradeId: trade.id };
     }
     return { type: 'REJECT_TRADE', tradeId: trade.id };
@@ -60,11 +87,12 @@ export function decideBotAction(
     if (auction.highestBidderId === bot.id) return null;
     const minBid = Math.max(10, auction.highestBid + 10);
     const maxWilling = Math.min(
-      bot.money - Math.floor(getDifficultyReserve(diff) * 0.5),
+      bot.money - Math.floor(cashReserve(state, bot, diff) * 0.5),
       estimateTileValue(state, bot, auction.tileId, diff),
     );
     if (bot.money >= minBid && minBid <= maxWilling) {
-      const bump = diff === 'hard' && minBid + 10 <= maxWilling && rng() > 0.5 ? 10 : 0;
+      // Move quickly through early bids, slowing near the valuation ceiling.
+      const bump = Math.floor((maxWilling - minBid) / 40) * 10;
       return { type: 'PLACE_BID', amount: minBid + bump };
     }
     return { type: 'PASS_AUCTION' };
@@ -79,7 +107,7 @@ export function decideBotAction(
     for (const [tidStr, prop] of Object.entries(state.properties)) {
       if (prop.ownerId !== bot.id || prop.level <= 0) continue;
       const tid = Number(tidStr);
-      const tile = TILES[tid];
+      const tile = tilesFor(state.config.map)[tid];
       if (!tile?.group) continue;
       const maxLvl = Math.max(...GROUP_META[tile.group].tiles.map((id) => state.properties[id]?.level ?? 0));
       if (prop.level === maxLvl) {
@@ -90,7 +118,7 @@ export function decideBotAction(
     for (const [tidStr, prop] of Object.entries(state.properties)) {
       if (prop.ownerId !== bot.id || prop.mortgaged) continue;
       const tid = Number(tidStr);
-      const tile = TILES[tid];
+      const tile = tilesFor(state.config.map)[tid];
       if (!tile) continue;
       if (tile.group && groupHasImprovements(state, tile.group)) continue;
       return { type: 'MORTGAGE', tileId: tid };
@@ -112,10 +140,13 @@ export function decideBotAction(
   }
 
   if (state.phase === 'awaiting_buy' && state.pendingTileId !== null) {
-    const tile = TILES[state.pendingTileId];
+    const tile = tilesFor(state.config.map)[state.pendingTileId];
     const price = tile?.price ?? 0;
-    const reserve = getDifficultyReserve(diff);
-    if (bot.money >= price + (diff === 'hard' ? 40 : reserve * 0.4)) {
+    const reserve = cashReserve(state, bot, diff);
+    const group = tile.group && GROUP_META[tile.group].tiles;
+    const completes = group && group.every(id => id === tile.id || state.properties[id].ownerId === bot.id);
+    const protectedCash = completes ? reserve * .35 : reserve * .85;
+    if (bot.money >= price + protectedCash) {
       return { type: 'BUY_PROPERTY' };
     }
     if (bot.money >= price && diff === 'easy' && rng() > 0.35) {
@@ -125,11 +156,11 @@ export function decideBotAction(
   }
 
   if (state.phase === 'turn_end') {
-    const reserve = getDifficultyReserve(diff);
+    const reserve = cashReserve(state, bot, diff);
     for (const [tidStr, prop] of Object.entries(state.properties)) {
       if (prop.ownerId !== bot.id || prop.level >= 5 || prop.mortgaged) continue;
       const tid = Number(tidStr);
-      const tile = TILES[tid];
+      const tile = tilesFor(state.config.map)[tid];
       if (!tile || tile.type !== 'property' || !tile.group || !tile.upgradeCost) continue;
       if (!ownsFullGroup(state, bot.id, tile.group)) continue;
       if (groupHasMortgaged(state, tile.group)) continue;

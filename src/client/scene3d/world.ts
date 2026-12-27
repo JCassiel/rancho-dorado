@@ -7,7 +7,7 @@ import { CharacterRig, type CharacterMood } from './characters';
 import { DiceAndEffects } from './diceAndEffects';
 import { RanchEnvironment } from './environment';
 import { PropertyVisualizer, createSpecialTileProp } from './propertyMeshes';
-import { createTileTexture, type TileCardOrientation, type TileHighlightKind } from './textures';
+import { createTileTexture, type TileCardOrientation, type TileHighlightKind, type TileCardVisualState } from './textures';
 import { VillageCenter } from './villagers';
 
 export type QualityLevel = 'auto' | 'high' | 'medium' | 'low';
@@ -87,6 +87,25 @@ export function walkSegment(out: THREE.Vector3, from: THREE.Vector3, to: THREE.V
   out[across] = THREE.MathUtils.lerp(from[across], to[across], 1 - (1 - t) ** 2.5);
 }
 
+// BoxGeometry normally draws six material groups. Keep the printed face separate
+// and draw all five wooden faces together, without changing vertices or UVs.
+export function tileGeometry(width: number, height: number, depth: number) {
+  const box = new THREE.BoxGeometry(width, height, depth);
+  const top = box.groups[2]; // +Y
+  const indices = Array.from(box.index!.array);
+  const printed = indices.splice(top.start, top.count);
+  box.setIndex([...indices, ...printed]);
+  box.clearGroups();
+  box.addGroup(0, indices.length, 0);
+  box.addGroup(indices.length, printed.length, 1);
+  return box;
+}
+
+function textureKey(v: TileCardVisualState) {
+  return JSON.stringify([!!v.occupied, v.ownerName, v.ownerColor, v.ownerSymbol, v.level,
+    v.mortgaged, v.colorblind, v.orientation, v.highlighted]);
+}
+
 export class RanchoWorld3D {
   private container: HTMLElement;
   private opts: RanchoWorldOptions;
@@ -121,6 +140,21 @@ export class RanchoWorld3D {
   private resizeObserver: ResizeObserver | null = null;
   private rafId = 0;
   private lastTime = 0;
+  private shadowTime = 0;
+  private slowFrames = 0;
+  private fastFrames = 0;
+
+  // Use hysteresis so a single shader compile or camera transition never resizes the canvas.
+  private adaptResolution(seconds: number) {
+    if (!this.renderer || this.reducedMotion || (this.opts.quality ?? 'auto') !== 'auto') return;
+    this.slowFrames = seconds > .023 ? this.slowFrames + 1 : 0;
+    this.fastFrames = seconds < .018 ? this.fastFrames + 1 : 0;
+    if (this.slowFrames < 24 && this.fastFrames < 240) return;
+    const ratio = this.renderer.getPixelRatio();
+    const target = this.slowFrames ? Math.max(1, ratio - .25) : Math.min(this.pixelRatio('auto'), ratio + .25);
+    if (target !== ratio) this.renderer.setPixelRatio(target);
+    this.slowFrames = this.fastFrames = 0;
+  }
   private elapsed = 0;
   private disposed = false;
   private maxAnisotropy = 8;
@@ -244,7 +278,8 @@ export class RanchoWorld3D {
       depthWrite: false,
     });
     const halfTile = BOARD_LAYOUT.cardWidth / 2;
-    const ringGeo = new THREE.RingGeometry(halfTile - 0.14, halfTile + 0.16, 4);
+    // Leave the shared divider visible, even in the 35 px mobile overview.
+    const ringGeo = new THREE.RingGeometry(halfTile - 0.36, halfTile - 0.18, 4);
     ringGeo.rotateZ(Math.PI / 4);
     ringGeo.rotateX(-Math.PI / 2);
     ringGeo.scale(Math.SQRT2, 1, Math.SQRT2);
@@ -283,28 +318,16 @@ export class RanchoWorld3D {
       const { w, d } = footprint(tile.id);
       const h = BOARD_LAYOUT.thickness;
 
-      const visualKey = `init|${this.colorblind}`;
-      const tex = createTileTexture(
-        tile,
-        {
-          ownerName: null,
-          ownerColor: null,
-          ownerSymbol: null,
-          level: 0,
-          mortgaged: false,
-          colorblind: this.colorblind,
-          orientation,
-          highlighted: 'none',
-        },
-        this.maxAnisotropy,
-      );
+      const visual: TileCardVisualState = {
+        ownerName: null, ownerColor: null, ownerSymbol: null, level: 0, mortgaged: false,
+        colorblind: this.colorblind, orientation, highlighted: 'none',
+      };
+      const tex = createTileTexture(tile, visual, this.maxAnisotropy);
       this.tileTextures[tile.id] = tex;
-      this.tileVisualKeys[tile.id] = visualKey;
+      this.tileVisualKeys[tile.id] = textureKey(visual);
 
-      const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78 });
-      const materials = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
-
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials);
+      const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, fog: false });
+      const mesh = new THREE.Mesh(tileGeometry(w, h, d), [sideMat, topMat]);
       const pos = getTileWorldPos(tile.id);
       mesh.position.set(pos.x, getPawnAnchorPos(tile.id).y - h / 2, pos.z);
       mesh.receiveShadow = true;
@@ -365,30 +388,17 @@ export class RanchoWorld3D {
       const mortgaged = prop?.mortgaged ?? false;
 
       const occupied = state.players.some((p) => !p.bankrupt && p.position === tile.id);
-      const key = `${occupied}|${ownerName ?? ''}|${ownerColor ?? ''}|${ownerSymbol ?? ''}|${level}|${mortgaged}|${this.colorblind}|${orientation}|${highlighted}`;
+      const visual = { occupied, ownerName, ownerColor, ownerSymbol, level, mortgaged,
+        colorblind: this.colorblind, orientation, highlighted };
+      const key = textureKey(visual);
       if (key !== this.tileVisualKeys[tile.id]) {
         this.tileVisualKeys[tile.id] = key;
         if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
         const oldTex = this.tileTextures[tile.id];
-        const newTex = createTileTexture(
-          tile,
-          {
-
-            occupied,
-            ownerName,
-            ownerColor,
-            ownerSymbol,
-            level,
-            mortgaged,
-            colorblind: this.colorblind,
-            orientation,
-            highlighted,
-          },
-          this.maxAnisotropy,
-        );
+        const newTex = createTileTexture(tile, visual, this.maxAnisotropy);
         this.tileTextures[tile.id] = newTex;
         const mats = this.tileMeshes[tile.id].material as THREE.MeshStandardMaterial[];
-        mats[2].map = newTex;
+        mats[1].map = newTex;
         // Replacing an existing map leaves the shader defines unchanged.
         oldTex?.dispose();
       }
@@ -868,6 +878,7 @@ export class RanchoWorld3D {
     const dt = Math.min(frameTime, 0.2);
     this.lastTime = now;
     if (this.paused) return;
+    this.adaptResolution(frameTime);
     this.elapsed += dt;
 
     const steps = Math.max(1, Math.ceil(dt / 0.04));
@@ -890,8 +901,11 @@ export class RanchoWorld3D {
       rig.update(dt, this.elapsed, this.reducedMotion);
     }
 
-    if (this.renderer && (this.activeMove || this.diceRollFollowPos))
+    if (this.renderer && (this.activeMove || this.diceRollFollowPos) &&
+        (this.opts.quality === 'high' || this.elapsed - this.shadowTime >= 1 / 24)) {
       this.renderer.shadowMap.needsUpdate = true;
+      this.shadowTime = this.elapsed;
+    }
     // A second pawn on the same square can stand directly between the lens and the player.
     const subject = this.trailSubject;
     if(subject && this.onTrail) {

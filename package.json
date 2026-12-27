@@ -1,6 +1,6 @@
 {
   "name": "rancho-relajo",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "packageManager": "npm@12.2.2",
@@ -14,6 +14,8 @@
     "build": "vite build",
     "test": "vitest run",
     "test:e2e": "node tests/e2e-multiplayer.mjs",
+    "test:deals": "node tests/e2e-deals.mjs",
+    "test:room": "node tests/e2e-room.mjs",
     "test:invite": "node tests/e2e-invite.mjs",
     "test:replace": "node tests/e2e-replace.mjs",
     "deploy": "wrangler deploy",

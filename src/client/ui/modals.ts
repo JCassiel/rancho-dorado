@@ -1,3 +1,4 @@
+import { canTradeTile } from '../../shared/engine';
 import { BOARD_THEMES, DICE, FRAMES } from '../progression';
 import { GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
 import { ACHIEVEMENTS, getAchievementProgress, getDailyMissions, getLevelFromXp } from '../../shared/achievements';
@@ -16,15 +17,17 @@ function esc(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export function renderTradeModalHtml(state: GameState, myPlayerId: string, selectedPartnerId?: string): string {
+export function renderTradeModalHtml(state: GameState, myPlayerId: string, selectedPartnerId?: string, counterId?: string): string {
   const me = state.players.find((p) => p.id === myPlayerId);
   if (!me) return '<div class="parchment-notice">No disponible.</div>';
 
-  if (state.pendingTrade && state.pendingTrade.toId === myPlayerId) {
+  const counter = state.pendingTrade?.toId === myPlayerId && state.pendingTrade.id === counterId
+    ? state.pendingTrade : null;
+  if (!counter && state.pendingTrade && state.pendingTrade.toId === myPlayerId) {
     const t = state.pendingTrade;
     const from = state.players.find((p) => p.id === t.fromId);
-    const offerNames = t.offerTiles.map((id) => tilesFor(state.config.map)[id]?.name || `#${id}`).join(', ');
-    const reqNames = t.requestTiles.map((id) => tilesFor(state.config.map)[id]?.name || `#${id}`).join(', ');
+    const offerNames = t.offerTiles.map((id) => tilesFor(state.config.map)[id].name + (state.properties[id].mortgaged ? ' (hipotecada)' : '')).join(', ');
+    const reqNames = t.requestTiles.map((id) => tilesFor(state.config.map)[id].name + (state.properties[id].mortgaged ? ' (hipotecada)' : '')).join(', ');
     return `
       <div class="action-parchment accent-gold">
         <div class="trade-proposer">
@@ -33,8 +36,10 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
         </div>
         <div class="kv-row"><span>Te ofrece</span><strong>$${t.offerMoney}${offerNames ? ` + ${esc(offerNames)}` : ''}${t.offerJailCards ? ` + ${t.offerJailCards} pase` : ''}</strong></div>
         <div class="kv-row"><span>Te pide</span><strong>$${t.requestMoney}${reqNames ? ` + ${esc(reqNames)}` : ''}${t.requestJailCards ? ` + ${t.requestJailCards} pase` : ''}</strong></div>
+        <div class="kv-row"><span>Tu saldo al aceptar</span><strong>$${me.money + t.offerMoney - t.requestMoney}</strong></div>
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-accept-trade-modal">${pxIcon('check', 16)} Aceptar</button>
+          <button type="button" class="btn btn-gold" id="btn-counter">Negociar</button>
           <button type="button" class="btn btn-danger" id="btn-reject-trade-modal">${pxIcon('cross', 16)} Rechazar</button>
         </div>
       </div>
@@ -54,21 +59,26 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
     `;
   }
 
-  const others = state.players.filter((p) => p.id !== myPlayerId && !p.bankrupt);
+  if (!counter && state.pendingTrade) return '<p>Hay un trueque en curso. Espera a que termine.</p>';
+  if (!counter && (state.turnOrder[state.currentTurnIndex] !== myPlayerId ||
+      !['rolling', 'turn_end'].includes(state.phase)))
+    return '<p>Negocia en tu turno, antes de tirar los dados o al terminar tu jugada.</p>';
+  const others = state.players.filter(p => p.id !== myPlayerId && !p.bankrupt && (!counter || p.id === counter.fromId));
   if (others.length === 0) {
     return `<div class="parchment-notice">${pxIcon('trade', 18)} <span>No hay otros vecinos disponibles para trueque.</span></div>`;
   }
 
   const partner = others.find((p) => p.id === selectedPartnerId) ?? others[0];
   const myTiles = Object.entries(state.properties)
-    .filter(([, p]) => p.ownerId === myPlayerId && p.level === 0)
+    .filter(([id]) => canTradeTile(state, myPlayerId, Number(id)))
     .map(([id]) => Number(id));
   const partnerTiles = Object.entries(state.properties)
-    .filter(([, p]) => p.ownerId === partner.id && p.level === 0)
+    .filter(([id]) => canTradeTile(state, partner.id, Number(id)))
     .map(([id]) => Number(id));
 
   return `
-    <form id="trade-form" class="trade-form">
+    <form id="trade-form" class="trade-form" data-partner="${partner.id}" data-counter="${counter?.id ?? ''}">
+      <p class="deal-note">${counter ? 'Ajusta el trato y envía tu contraoferta.' : 'La oferta vence al continuar la jugada.'} Las hipotecas pasan al nuevo dueño.</p>
       <div class="field-group">
         <label class="field-label" for="trade-partner">Vecino</label>
         <select class="parchment-select" id="trade-partner">
@@ -79,20 +89,24 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
       <div class="two-col-fields">
         <div class="field-group">
           <label class="field-label" for="trade-offer-money">Ofreces ($)</label>
-          <input class="parchment-input tabular" id="trade-offer-money" type="number" min="0" max="${me.money}" step="1" value="0" />
+          <input class="parchment-input tabular" id="trade-offer-money" type="number" min="0" max="${me.money}" step="1" value="${counter?.requestMoney ?? 0}" />
         </div>
         <div class="field-group">
           <label class="field-label" for="trade-req-money">Pides ($)</label>
-          <input class="parchment-input tabular" id="trade-req-money" type="number" min="0" max="${partner.money}" step="1" value="0" />
+          <input class="parchment-input tabular" id="trade-req-money" type="number" min="0" max="${partner.money}" step="1" value="${counter?.offerMoney ?? 0}" />
         </div>
       </div>
 
+      ${me.jailCards || partner.jailCards ? `<div class="two-col-fields">
+        <label class="field-label">Ofreces pases<input id="offer-passes" class="parchment-input" type="number" min="0" max="${me.jailCards}" value="${counter?.requestJailCards ?? 0}"></label>
+        <label class="field-label">Pides pases<input id="request-passes" class="parchment-input" type="number" min="0" max="${partner.jailCards}" value="${counter?.offerJailCards ?? 0}"></label>
+      </div>` : ''}
       ${
         myTiles.length > 0
           ? `<div class="field-group">
               <div class="field-label">Entregas · sin mejoras</div>
               <div class="trade-chips">
-                ${myTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="offerTiles" value="${tid}" /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
+                ${myTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="offerTiles" value="${tid}" ${counter?.requestTiles.includes(tid) ? 'checked' : ''} /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
@@ -103,14 +117,14 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
           ? `<div class="field-group">
               <div class="field-label">Recibes de ${esc(partner.name)}</div>
               <div class="trade-chips">
-                ${partnerTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="reqTiles" value="${tid}" /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
+                ${partnerTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="reqTiles" value="${tid}" ${counter?.offerTiles.includes(tid) ? 'checked' : ''} /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
       }
 
       <button class="btn btn-primary btn-hero" type="submit">
-        ${pxIcon('trade', 20)} <span>Enviar oferta de trueque</span>
+        ${pxIcon('trade', 20)} <span>${counter ? 'Enviar contraoferta' : 'Enviar oferta de trueque'}</span>
       </button>
     </form>
   `;

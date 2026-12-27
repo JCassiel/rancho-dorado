@@ -3302,3 +3302,24 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+
+.purchase-quote {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 10px;
+  align-items:center;
+  font-variant-numeric:tabular-nums;
+}
+.purchase-quote strong {color:#205233}
+.purchase-quote span:last-of-type {
+  margin-left:auto;
+  background:#ffdf91;
+  padding:2px 8px;
+  border-radius:8px;
+}
+.deal-note {margin:0;line-height:1.35;font-size:14px}
+.trade-chip:has(input:checked) {
+  background:#e2f2c5;
+  box-shadow:inset 0 0 0 2px #387345;
+}
+.trade-form input[type=number] {font-size:16px}

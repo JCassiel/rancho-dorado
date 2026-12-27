@@ -8,10 +8,22 @@ import {
   getPawnAnchorPos,
   getTileOrientation,
   getTileWorldPos,
+  tileGeometry,
   walkSegment,
 } from '../src/client/scene3d/world';
 
 describe('Board layout & readable card geometry', () => {
+  it('batches the wooden sides without changing the top face', () => {
+    const box = tileGeometry(BOARD_LAYOUT.step, BOARD_LAYOUT.thickness, BOARD_LAYOUT.step);
+    expect(box.groups.map(g => g.count)).toEqual([30, 6]);
+    const indices = Array.from(box.index!.array);
+    expect(indices).toHaveLength(36);
+    for (const [i, vertex] of indices.entries()) {
+      expect(box.attributes.normal.getY(vertex) === 1).toBe(i >= 30);
+    }
+    box.dispose();
+  });
+
   it('places all 40 tiles without overlapping footprints', () => {
     expect(TILES).toHaveLength(BOARD_SIZE);
     const rects = TILES.map((t) => {

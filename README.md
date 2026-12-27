@@ -2,6 +2,16 @@
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Correo de la Feria y el Pregón del Rancho. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
+## Versión 3.2.0 · Trato de palabra
+
+Al crear una sala privada, el anfitrión elige 12, 20 o 30 rondas o una partida sin límite. Las nuevas salas de la interfaz arrancan con 20. En la última ronda gana quien tenga el mayor patrimonio. Las salas guardadas conservan su configuración.
+
+Abre **Trueque** antes de tirar o al terminar tu jugada. Elige dinero, pases y escrituras de zonas sin mejoras. Las hipotecas siguen con la propiedad. Para responder, pulsa **Negociar**, revisa tu saldo y ajusta la oferta. Al aceptar, el servidor vuelve a comprobar bienes y saldos. El logro **Trato de palabra** otorga 110 XP por terminar con una zona completa después de hacer un trueque.
+
+La tarjeta de compra incluye el bono del Barrio y la renta actual. Para servicios muestra el intervalo de tiradas de 2 a 12. El descuento personal de Nina Nimbo depende de quién caiga. La tira superior conserva precio y dueño después de comprar.
+
+Consulta [las decisiones técnicas y los pendientes de 3.2.0](docs/3.2.0.md).
+
 ## Versión 3.0.0 · Rancho Bravío
 
 En el Valle del Agave y el Barrio del Comal, la tira de casillas empieza en la ficha activa. Deslízala o usa Tab, las flechas y Enter para consultar cualquier destino. N indica el nivel e Hip. señala una hipoteca. Los precios se expresan en soles ($). La vista de escritorio reserva el lateral para la ruta, los patrimonios, las últimas jugadas y los controles.
@@ -53,6 +63,8 @@ El Worker local sirve `dist` en el puerto 8787. En otra terminal puedes ejecutar
 
 ```bash
 npm run test:e2e
+npm run test:room
+npm run test:deals
 npm run test:invite
 CHROMIUM_PATH=/usr/bin/chromium npm run test:mobile
 npm run test:release

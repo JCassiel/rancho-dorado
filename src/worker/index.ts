@@ -1,3 +1,4 @@
+import { validConfig } from './protocol';
 import { APP_VERSION } from '../shared/version';
 import { GameRoom, type Env } from './GameRoom';
 
@@ -33,6 +34,7 @@ export default {
       try {
         const json = await request.json() as { config?: unknown };
         if (json && typeof json === 'object' && json.config) {
+          if (!validConfig(json.config)) return Response.json({ error: 'Configuración inválida.' }, { status: 400 });
           bodyText = JSON.stringify({ config: json.config });
         }
       } catch {

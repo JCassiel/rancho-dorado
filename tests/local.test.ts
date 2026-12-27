@@ -73,6 +73,22 @@ describe('Partida en el dispositivo', () => {
     expect(g.getPlayerId()).toBe(a.id);
     expect(g.getState().players[1].money).toBe(1205);
   });
+  it('programa un plazo futuro y descuenta las pausas', () => {
+    const game = start();
+    const save = readLocalSave()!;
+    game.dispose();
+    save.state.turnDeadlineAt = Date.now() + 3000;
+    const resumed = start('quick', true, save);
+    vi.advanceTimersByTime(1000);
+    resumed.pause(true);
+    vi.advanceTimersByTime(5000);
+    resumed.pause(false);
+    vi.advanceTimersByTime(1999);
+    expect(resumed.getState().lastDice).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(resumed.getState().lastDice).toHaveLength(2);
+    resumed.dispose();
+  });
   it('pausa y recupera el turno de la IA', () => {
     const g = start('classic', false);
     const save = readLocalSave()!;

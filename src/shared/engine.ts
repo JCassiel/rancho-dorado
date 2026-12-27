@@ -60,7 +60,7 @@ function nowMs(): number {
 }
 
 function randomId(prefix = 'id'): string {
-  const bytes = new Uint8Array(6);
+  const bytes = new Uint8Array(prefix === 'tok' ? 24 : 6);
   if (typeof globalThis.crypto?.getRandomValues === 'function') {
     globalThis.crypto.getRandomValues(bytes);
   } else {
@@ -498,7 +498,10 @@ export function addOrReconnectPlayer(
     return { state: inputState, error: `La sala está llena (máximo ${MAX_PLAYERS} jugadores).` };
   }
 
-  const avatarDef = AVATARS.find((a) => a.id === opts.avatar) ?? AVATARS[0];
+  const available = roster(state.config.map);
+  const free = (id: AvatarId) => !state.players.some(p => p.avatar === id);
+  const avatarDef = AVATARS.find(a => a.id === opts.avatar && free(a.id))
+    ?? available.find(a => free(a.id)) ?? AVATARS[0];
   const playerId = randomId('pl');
   const sessionToken = randomId('tok');
   const isHost = state.players.length === 0;
@@ -607,7 +610,7 @@ export function removeBotPlayer(
 
 export function reconnectPlayer(inputState: GameState, playerId: string, sessionToken: string): EngineResult {
   const state = cloneState(inputState);
-  const player = state.players.find((p) => p.id === playerId && p.sessionToken === sessionToken);
+  const player = state.players.find((p) => !p.isBot && !!sessionToken && p.id === playerId && p.sessionToken === sessionToken);
   if (!player) {
     return { state: inputState, error: 'Sesión no encontrada o inválida.' };
   }
@@ -1189,10 +1192,15 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
   return { state };
 }
 
+export function acquisitionBonus(state: GameState, purchases: number): number {
+  return state.config.map === 'mexico' && purchases > 0 && purchases % 3 === 0 ? 75 : 0;
+}
+
 function neighborhoodBonus(state:GameState, player:Player) {
-  if (state.config.map !== 'mexico' || player.stats.propertiesBought % 3 !== 0) return;
-  player.money += 75;
-  recordMoneyEvent(state, player.id, 75, 'Bono del barrio', 'festival');
+  const bonus = acquisitionBonus(state, player.stats.propertiesBought);
+  if (!bonus) return;
+  player.money += bonus;
+  recordMoneyEvent(state, player.id, bonus, 'Bono del barrio', 'festival');
   addLog(state, player.name + ' reúne tres adquisiciones y gana $75.', 'good');
 }
 
@@ -1283,9 +1291,11 @@ export function placeBid(
   if (state.auction.passedIds.includes(playerId)) {
     return { state: inputState, error: 'Ya pasaste en esta subasta.' };
   }
-  const cleanAmount = Math.floor(Number(amount));
+  if (now >= state.auction.endsAt) return { state: inputState, error: 'La subasta ya cerró.' };
+  if (state.auction.highestBidderId === playerId) return { state: inputState, error: 'Ya llevas la mejor puja.' };
+  const cleanAmount = amount;
   const minBid = Math.max(10, state.auction.highestBid + 10);
-  if (!Number.isFinite(cleanAmount) || cleanAmount < minBid) {
+  if (!Number.isSafeInteger(cleanAmount) || cleanAmount < minBid) {
     return { state: inputState, error: `Tu puja debe ser de al menos $${minBid}.` };
   }
   if (player.money < cleanAmount) {
@@ -1311,6 +1321,7 @@ export function passAuction(inputState: GameState, playerId: string): EngineResu
   if (!player || player.bankrupt) {
     return { state: inputState, error: 'Jugador no válido.' };
   }
+  if (state.auction.highestBidderId === playerId) return { state: inputState, error: 'Tu puja sigue en pie.' };
   if (!state.auction.passedIds.includes(playerId)) {
     state.auction.passedIds.push(playerId);
   }
@@ -1488,48 +1499,46 @@ export function unmortgageProperty(inputState: GameState, playerId: string, tile
   return { state };
 }
 
-export function proposeTrade(
-  inputState: GameState,
-  fromId: string,
-  offer: Omit<TradeOffer, 'id' | 'fromId' | 'createdAt'>,
-): EngineResult {
-  const state = cloneState(inputState);
-  if (state.phase === 'lobby' || state.phase === 'finished') {
-    return { state: inputState, error: 'No puedes proponer trueques ahora.' };
-  }
-  if (state.pendingTrade) {
-    return { state: inputState, error: 'Ya hay un trueque pendiente.' };
-  }
+type TradeTerms = Omit<TradeOffer, 'id' | 'fromId' | 'createdAt'>;
+
+export function canTradeTile(state: GameState, ownerId: string, tileId: number): boolean {
+  const property = state.properties[tileId];
+  if (!Number.isInteger(tileId) || !property || property.ownerId !== ownerId || property.level) return false;
+  const group = getTile(state, tileId).group;
+  return !group || !groupHasImprovements(state, group);
+}
+
+function tradeError(state: GameState, fromId: string, terms: TradeTerms): string | undefined {
+  if (!terms || !Array.isArray(terms.offerTiles) || !Array.isArray(terms.requestTiles))
+    return 'Oferta incompleta.';
   const from = getPlayer(state, fromId);
-  const to = getPlayer(state, offer.toId);
-  if (!from || !to || from.bankrupt || to.bankrupt || from.id === to.id) {
-    return { state: inputState, error: 'Jugador destino no válido.' };
-  }
-  const offerMoney = Math.max(0, Math.floor(offer.offerMoney || 0));
-  const requestMoney = Math.max(0, Math.floor(offer.requestMoney || 0));
-  const offerJailCards = Math.max(0, Math.floor(offer.offerJailCards || 0));
-  const requestJailCards = Math.max(0, Math.floor(offer.requestJailCards || 0));
+  const to = getPlayer(state, terms.toId);
+  if (!from || !to || from.bankrupt || to.bankrupt || from === to) return 'Participantes no válidos.';
+  const amounts = [terms.offerMoney, terms.requestMoney, terms.offerJailCards, terms.requestJailCards];
+  if (!amounts.every(n => Number.isSafeInteger(n) && n >= 0)) return 'Usa cantidades enteras y positivas.';
+  if (from.money < terms.offerMoney || to.money < terms.requestMoney) return 'Fondos insuficientes.';
+  if (from.jailCards < terms.offerJailCards || to.jailCards < terms.requestJailCards)
+    return 'Pases de salida insuficientes.';
+  const ids = [...terms.offerTiles, ...terms.requestTiles];
+  if (!ids.length && terms.offerMoney === terms.requestMoney && terms.offerJailCards === terms.requestJailCards)
+    return 'El trueque debe cambiar algo.';
+  if (new Set(ids).size !== ids.length) return 'Cada escritura solo puede aparecer una vez.';
+  if (!terms.offerTiles.every(id => canTradeTile(state, from.id, id)) ||
+      !terms.requestTiles.every(id => canTradeTile(state, to.id, id)))
+    return 'Revisa los dueños y vende primero las mejoras de toda la zona.';
+}
 
-  if (from.money < offerMoney || to.money < requestMoney) {
-    return { state: inputState, error: 'Fondos insuficientes para este trueque.' };
-  }
-  if (from.jailCards < offerJailCards || to.jailCards < requestJailCards) {
-    return { state: inputState, error: 'Pases de salida insuficientes.' };
-  }
-
-  for (const tid of offer.offerTiles) {
-    const prop = state.properties[tid];
-    if (!prop || prop.ownerId !== fromId || prop.level > 0) {
-      return { state: inputState, error: 'Solo puedes ofrecer propiedades tuyas sin mejoras.' };
-    }
-  }
-  for (const tid of offer.requestTiles) {
-    const prop = state.properties[tid];
-    if (!prop || prop.ownerId !== to.id || prop.level > 0) {
-      return { state: inputState, error: 'Solo puedes pedir propiedades del otro jugador sin mejoras.' };
-    }
-  }
-
+export function proposeTrade(inputState: GameState, fromId: string, offer: TradeTerms, counter = false): EngineResult {
+  if (!['rolling', 'turn_end'].includes(inputState.phase) ||
+      (!counter && getCurrentPlayer(inputState)?.id !== fromId))
+    return { state: inputState, error: 'Negocia en tu turno, antes de tirar o al terminar.' };
+  if (inputState.pendingTrade) return { state: inputState, error: 'Ya hay un trueque pendiente.' };
+  const error = tradeError(inputState, fromId, offer);
+  if (error) return { state: inputState, error };
+  const state = cloneState(inputState);
+  const from = getPlayer(state, fromId)!;
+  const to = getPlayer(state, offer.toId)!;
+  const { offerMoney, requestMoney, offerJailCards, requestJailCards } = offer;
   state.pendingTrade = {
     id: randomId('tr'),
     fromId,
@@ -1543,7 +1552,7 @@ export function proposeTrade(
     createdAt: nowMs(),
   };
   state.updatedAt = nowMs();
-  addLog(state, `🤝 ${from.emoji} ${from.name} propuso un trueque a ${to.emoji} ${to.name}.`, 'info');
+  addLog(state, `🤝 ${from.emoji} ${from.name} ${counter ? 'hizo una contraoferta a' : 'propuso un trueque a'} ${to.emoji} ${to.name}.`, 'info');
   return { state };
 }
 
@@ -1556,21 +1565,10 @@ export function acceptTrade(inputState: GameState, playerId: string, tradeId: st
   if (trade.toId !== playerId) {
     return { state: inputState, error: 'No puedes aceptar este trueque.' };
   }
-  const from = getPlayer(state, trade.fromId);
-  const to = getPlayer(state, trade.toId);
-  if (!from || !to || from.bankrupt || to.bankrupt) {
-    state.pendingTrade = null;
-    return { state, error: 'Participantes no válidos.' };
-  }
-  if (from.money < trade.offerMoney || to.money < trade.requestMoney) {
-    state.pendingTrade = null;
-    return { state, error: 'Alguno ya no tiene suficiente dinero.' };
-  }
-  if (from.jailCards < trade.offerJailCards || to.jailCards < trade.requestJailCards) {
-    state.pendingTrade = null;
-    return { state, error: 'Pases de salida insuficientes.' };
-  }
-
+  const error = tradeError(state, trade.fromId, trade);
+  if (error) return { state: inputState, error };
+  const from = getPlayer(state, trade.fromId)!;
+  const to = getPlayer(state, trade.toId)!;
   from.money -= trade.offerMoney;
   to.money += trade.offerMoney;
   to.money -= trade.requestMoney;
@@ -1903,16 +1901,17 @@ export function endTurn(inputState: GameState, playerId: string): EngineResult {
   return { state };
 }
 
-export function handleTurnTimeout(inputState: GameState, now = nowMs()): EngineResult {
+export function handleTurnTimeout(inputState: GameState, now = nowMs(), rng: RngFn = Math.random): EngineResult {
   if (!inputState.turnDeadlineAt || now < inputState.turnDeadlineAt) {
     return { state: inputState };
   }
   const current = getCurrentPlayer(inputState);
   if (!current) return { state: inputState };
 
+  inputState = { ...inputState, pendingTrade: null };
   switch (inputState.phase) {
     case 'rolling':
-      return rollDice(inputState, current.id);
+      return rollDice(inputState, current.id, rng);
     case 'awaiting_buy':
       return declineProperty(inputState, current.id, now);
     case 'turn_end':
@@ -1997,6 +1996,9 @@ export function resetToLobby(inputState: GameState, requesterId: string): Engine
 
 export function sanitizeStateForClient(state: GameState): GameState {
   const copy = cloneState(state);
+  copy.chanceDeck = [];
+  copy.communityDeck = [];
+  delete copy.rngState;
   for (const p of copy.players) {
     delete p.sessionToken;
   }

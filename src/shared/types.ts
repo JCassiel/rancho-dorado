@@ -347,6 +347,7 @@ export type ClientMessage =
   | { type: 'PAY_JAIL_FINE' }
   | { type: 'USE_JAIL_CARD' }
   | { type: 'PROPOSE_TRADE'; offer: Omit<TradeOffer, 'id' | 'fromId' | 'createdAt'> }
+  | { type: 'COUNTER_TRADE'; tradeId: string; offer: Omit<TradeOffer, 'id' | 'fromId' | 'createdAt'> }
   | { type: 'ACCEPT_TRADE'; tradeId: string }
   | { type: 'REJECT_TRADE'; tradeId: string }
   | { type: 'CANCEL_TRADE'; tradeId: string }

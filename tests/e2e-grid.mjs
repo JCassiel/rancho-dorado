@@ -38,7 +38,7 @@ try {
     });
   });
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
-  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.0.0');
+  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.2.0');
   await page.click('[data-map=mexico]');
   await page.fill('#input-name','Pico');
   await page.click('[data-avatar=chile]');
@@ -51,7 +51,7 @@ try {
   const png=await page.screenshot({path:dir+'/tablero.png'});
   await writeFile(dir+'/mallas.json',JSON.stringify(boxes,null,2));
   for(const {id,w,d,screen:[a,b,c]} of boxes){
-    assert(Math.abs(w-d)<1e-6 && Math.abs(w-3.8)<1e-6,'world '+id);
+    assert(Math.abs(w-d)<1e-6 && Math.abs(w-4.6)<1e-6,'world '+id);
     assert(Math.abs(b[0]-a[0]-35)<.05 && Math.abs(c[1]-a[1]-35)<.05,'screen '+id);
     assert(a[0]>0 && a[1]>0 && b[0]<390 && c[1]<844,'bounds '+id);
   }

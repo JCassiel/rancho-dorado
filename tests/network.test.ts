@@ -33,7 +33,9 @@ afterEach(() => {
 it('limits idle pings and keeps active games responsive', () => {
   const client = setup();
   const ws = sockets[0];
+  ws.send.mockImplementation(() => ws.dispatchEvent(new MessageEvent('message', {data:'{"type":"PONG"}'})));
   ws.dispatchEvent(new Event('open'));
+  ws.dispatchEvent(new MessageEvent('message', {data:'{"type":"STATE","state":{"phase":"lobby"}}'}));
   vi.advanceTimersByTime(49000);
   expect(ws.send).not.toHaveBeenCalled();
   vi.advanceTimersByTime(300000);
@@ -67,4 +69,17 @@ it('backs off failed connections and stops offline and after leaving', () => {
   client.close();
   vi.advanceTimersByTime(60000);
   expect(sockets).toHaveLength(4);
+});
+
+it('replaces a silent connection and ignores late closes from the old socket', () => {
+  const client = setup();
+  const old = sockets[0];
+  old.dispatchEvent(new Event('open'));
+  old.dispatchEvent(new MessageEvent('message', {data:'{"type":"STATE","state":{"phase":"rolling"}}'}));
+  vi.advanceTimersByTime(20000 + 12000 + 2025);
+  expect(sockets).toHaveLength(2);
+  old.close();
+  client.send({type:'ROLL_DICE'});
+  expect(sockets[1].send).toHaveBeenCalledWith('{"type":"ROLL_DICE"}');
+  client.close();
 });

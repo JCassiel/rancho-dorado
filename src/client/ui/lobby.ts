@@ -28,6 +28,7 @@ export interface LobbyCallbacks {
   onCreateRoom: () => void;
   onJoinRoom: () => void;
   onStartGame: () => void;
+  onRoundsChange: (rounds: number | null) => void;
   onAddBotOnline: () => void;
   onRemoveBotOnline: (botId: string) => void;
   onLeaveRoom: () => void;
@@ -113,6 +114,16 @@ export function renderLobby(
               </div>
             </div>
 
+            ${state.config.mode === 'online' ? `<div class="field-group">
+              ${me?.isHost ? `<label class="field-label" for="room-rounds">Duración de la partida</label>
+                <select class="parchment-select" id="room-rounds">
+                  ${Array.from(new Set([12, 20, 30, state.config.maxRounds, null])).map(n =>
+                    `<option value="${n ?? 0}" ${n === state.config.maxRounds ? 'selected' : ''}>${n ? n + ' rondas' : 'Sin límite de rondas'}</option>`).join('')}
+                </select>` : ''}
+              <span class="deal-note">${state.config.maxRounds
+                ? 'Al cerrar la ronda ' + state.config.maxRounds + ' gana el mayor patrimonio.'
+                : 'Gana el último vecino en pie.'}</span>
+            </div>` : ''}
             <div class="section-heading">
               ${pxIcon('users', 18)} <span>Vecinos en la plaza</span>
             </div>
@@ -159,7 +170,7 @@ export function renderLobby(
               me?.isHost
                 ? `<button type="button" class="btn btn-primary btn-hero" id="btn-start-game" ${canStart ? '' : 'disabled'}>
                     ${pxIcon('wheat', 22)}
-                    <span>${canStart ? 'Iniciar Partida en el Valle' : `Esperando al menos ${MIN_PLAYERS} vecinos...`}</span>
+                    <span>${canStart ? (state.config.map === 'mexico' ? 'Iniciar en el Barrio' : 'Iniciar en el Valle') : `Esperando al menos ${MIN_PLAYERS} vecinos...`}</span>
                   </button>`
                 : `<div class="parchment-notice">${pxIcon('clock', 18)} <span>Esperando a que el anfitrión inicie la partida...</span></div>`
             }
@@ -179,6 +190,8 @@ export function renderLobby(
 
     root.querySelector('#btn-copy-link')?.addEventListener('click', cb.onCopyInvite);
     root.querySelector('#btn-share-link')?.addEventListener('click', cb.onShareInvite);
+    root.querySelector('#room-rounds')?.addEventListener('change', e =>
+      cb.onRoundsChange(Number((e.target as HTMLSelectElement).value) || null));
     root.querySelector('#btn-start-game')?.addEventListener('click', cb.onStartGame);
     root.querySelector('#btn-add-bot-online')?.addEventListener('click', cb.onAddBotOnline);
     root.querySelectorAll<HTMLButtonElement>('[data-remove-bot]').forEach((btn) => {

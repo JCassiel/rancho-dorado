@@ -30,7 +30,7 @@ export function mountRoute(container: HTMLElement, map: GameState['config']['map
     for (const {button, details, tile} of stops) {
       const prop = state.properties[tile.id];
       const owner = state.players.find(p=>p.id===prop?.ownerId);
-      const info = owner ? (prop.mortgaged ? 'Hip.' : 'N'+prop.level) + ' · ' + owner.name
+      const info = owner ? '$' + tile.price + ' · ' + (prop.mortgaged ? 'Hip. ' : prop.level ? 'N'+prop.level+' ' : '') + owner.name
         : tile.price ? '$'+tile.price+' libre' : tile.zone;
       if (details.textContent !== info) {
         details.textContent = info;

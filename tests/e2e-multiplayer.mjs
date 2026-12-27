@@ -87,7 +87,7 @@ async function run() {
   console.log(`   Room created: ${created.code}`);
 
   console.log('3) Connecting Client 1 (host) and Client 2...');
-  const c1 = createClient(created.code);
+  let c1 = createClient(created.code);
   const c2 = createClient(created.code);
   await Promise.all([c1.waitOpen(), c2.waitOpen()]);
 
@@ -106,6 +106,32 @@ async function run() {
   for (const client of [c1, c2]) {
     assert.equal(client.state.config.map, city ? 'mexico' : 'valle');
     assert.equal(client.state.players[0].avatar, city ? 'doctor' : 'fox');
+  }
+
+  console.log('Negotiating and reconnecting with a pending counteroffer...');
+  const terms = { toId: c2.session.playerId, offerMoney: 15, requestMoney: 0,
+    offerTiles: [], requestTiles: [], offerJailCards: 0, requestJailCards: 0 };
+  c1.send({ type: 'PROPOSE_TRADE', offer: terms });
+  await c2.waitFor(x => x.state?.pendingTrade, 'offer');
+  const first = c2.state.pendingTrade.id;
+  c2.send({ type: 'COUNTER_TRADE', tradeId: first,
+    offer: { ...terms, toId: c1.session.playerId, offerMoney: 0, requestMoney: 20 } });
+  await c1.waitFor(x => x.state?.pendingTrade?.fromId === c2.session.playerId, 'counter');
+  const counter = c1.state.pendingTrade.id;
+  assert.notEqual(first, counter);
+  const host = c1.session;
+  c1.close();
+  await c2.waitFor(x => !x.state.players[0].connected, 'host offline');
+  c1 = createClient(created.code);
+  await c1.waitOpen();
+  c1.send({ type: 'RECONNECT', playerId: host.playerId, sessionToken: host.sessionToken });
+  await c1.waitFor(x => x.state?.pendingTrade?.id === counter, 'restored terms');
+  c1.send({ type: 'ACCEPT_TRADE', tradeId: counter });
+  for (const client of [c1, c2]) {
+    await client.waitFor(x => x.state?.players[0].stats.tradesCompleted === 1, 'deal');
+    assert.deepEqual(client.state.players.map(p => p.money), [1480, 1520]);
+    assert.deepEqual(client.state.chanceDeck, []);
+    assert.equal(client.state.pendingTrade, null);
   }
 
   console.log('5) Client 1 rolling dice...');

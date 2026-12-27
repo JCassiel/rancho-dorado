@@ -15,7 +15,7 @@ try {
   page.on('console', e => { if(e.type()==='error') errors.push(e.text()); });
   await page.addInitScript(() => {
     const get = crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues = a => a instanceof Uint32Array ? a.fill(78847) : get(a);
+    crypto.getRandomValues = a => a instanceof Uint32Array ? a.fill(21393250) : get(a);
   });
   const shot = async name => {
     await page.waitForTimeout(2500);
@@ -23,7 +23,7 @@ try {
     console.log(name);
   };
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
-  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.0.0');
+  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.2.0');
   await page.click('[data-map=mexico]');
   await page.click('[data-avatar=chile]');
   await page.fill('#input-name','Pico');
@@ -45,7 +45,7 @@ try {
   await page.waitForSelector('#btn-buy');
   assert.match(await page.innerText('.ap-title'),/Tacos/);
   assert.match(await page.innerText('#route [aria-current]'),/Tacos/);
-  assert.match(await page.innerText('.ap-sub'),/1080 soles/);
+  assert.match(await page.innerText('.ap-sub'),/Saldo \$1155/);
   await shot('compra');
   await page.click('#btn-buy');
   await page.waitForSelector('#btn-end-turn');

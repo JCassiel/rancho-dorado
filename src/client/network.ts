@@ -55,6 +55,7 @@ export class GameSocket {
   private closedByUser = false;
   private reconnectTimer: number | null = null;
   private pingTimer: number | null = null;
+  private watchdog: number | null = null;
   private failures = 0;
   private idlePings = 0;
   private activeGame = false;
@@ -92,7 +93,10 @@ export class GameSocket {
     }
     if (!this.available()) return;
     if (!this.ws) this.connect();
-    else if (this.ws.readyState === WebSocket.OPEN) this.startPing();
+    else if (this.ws.readyState === WebSocket.OPEN) {
+      this.startPing();
+      this.probe();
+    } else this.watch(this.ws);
   };
 
   private connect(): void {
@@ -101,18 +105,21 @@ export class GameSocket {
     const url = `${proto}//${location.host}/ws/${this.roomCode}`;
     const ws = new WebSocket(url);
     this.ws = ws;
+    this.watch(ws);
 
     ws.addEventListener('open', () => {
-      if (this.closedByUser) return;
+      if (this.closedByUser || ws !== this.ws) return;
       this.onStatus(true);
       this.startPing();
+      this.watch(ws);
       this.onOpenCallback();
     });
 
     ws.addEventListener('message', (ev) => {
       try {
         const msg = JSON.parse(String(ev.data)) as ServerMessage;
-        if (this.closedByUser) return;
+        if (this.closedByUser || ws !== this.ws) return;
+        if (msg.type === 'PONG' || msg.type === 'STATE' || msg.type === 'ERROR') this.clearWatch();
         if (msg.type === 'STATE') {
           this.failures = 0;
           this.activeGame = msg.state.phase !== 'lobby' && msg.state.phase !== 'finished';
@@ -124,20 +131,36 @@ export class GameSocket {
       }
     });
 
-    ws.addEventListener('close', () => {
-      this.stopPing();
-      if (!this.closedByUser) {
-        this.ws = null;
-        this.onStatus(false);
-        if (!this.available()) return;
-        const delay = Math.min(30000, 1800 * 2 ** this.failures++);
-        this.reconnectTimer = window.setTimeout(this.syncConnection, delay * (1 + Math.random() * 0.25));
-      }
-    });
+    ws.addEventListener('close', () => this.disconnected(ws));
+    ws.addEventListener('error', () => this.disconnected(ws));
+  }
 
-    ws.addEventListener('error', () => {
-      ws.close();
-    });
+  private disconnected(ws: WebSocket): void {
+    if (ws !== this.ws) return;
+    this.stopPing();
+    this.ws = null;
+    ws.close();
+    if (this.closedByUser) return;
+    this.onStatus(false);
+    if (!this.available()) return;
+    const delay = Math.min(30000, 1800 * 2 ** this.failures++);
+    this.reconnectTimer = window.setTimeout(this.syncConnection, delay * (1 + Math.random() * 0.25));
+  }
+
+  private clearWatch(): void {
+    if (this.watchdog !== null) clearTimeout(this.watchdog);
+    this.watchdog = null;
+  }
+
+  private watch(ws: WebSocket): void {
+    this.clearWatch();
+    if (this.available()) this.watchdog = window.setTimeout(() => this.disconnected(ws), 12000);
+  }
+
+  private probe(): void {
+    if (!this.ws) return;
+    this.watch(this.ws);
+    this.send({ type: 'PING' });
   }
 
   private startPing(): void {
@@ -153,13 +176,14 @@ export class GameSocket {
     this.pingTimer = window.setTimeout(() => {
       this.pingTimer = null;
       if (!this.available()) return;
-      this.send({ type: 'PING' });
+      this.probe();
       this.idlePings++;
       this.schedulePing();
     }, delay);
   }
 
   private stopPing(): void {
+    this.clearWatch();
     if (this.pingTimer !== null) {
       clearTimeout(this.pingTimer);
       this.pingTimer = null;

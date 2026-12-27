@@ -799,6 +799,7 @@ export function getAchievementIconName(id: string): PixelIconName {
     finca_completa: 'crown',
     rent_collector: 'coin',
     rent_tycoon: 'gem',
+    handshake: 'trade',
     first_trade: 'trade',
     auction_winner: 'hammer',
     lucky_doubles: 'dice',

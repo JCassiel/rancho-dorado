@@ -2,7 +2,7 @@ import './style.css';
 import { mountRoute } from './ui/route';
 let updateRoute: ReturnType<typeof mountRoute> | undefined;
 import { receipts, showRoll, ReceiptQueue } from './ui/feedback';
-import { tilesFor, roster } from '../shared/board';
+import { AVATARS, tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions } from '../shared/achievements';
 import { MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
@@ -94,6 +94,7 @@ let state: GameState | null = null;
 let activeModal: ModalType = null;
 let achFilter: 'all' | 'unlocked' | 'locked' = 'all';
 let inspectedTileId: number | null = null;
+let counterId: string | undefined;
 let tradePartnerId: string | undefined;
 let tutorialStep = 0;
 let lastAnimatedMoveSeq = 0;
@@ -542,7 +543,8 @@ function syncAuctionTimer(): void {
           }
           return;
         }
-        if(!activeModal) renderHudAndModal();
+        const timer = hudLayerEl?.querySelector('[data-auction-clock]');
+        if (timer && state.auction) timer.textContent = Math.max(0, Math.ceil((state.auction.endsAt - Date.now()) / 1000)) + 's';
       }, 1000);
     }
   } else if (auctionTickTimer !== null) {
@@ -647,7 +649,9 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
 
   socket = new GameSocket(roomCode, {
     onStatus: (isConn) => {
-      connected = isConn;
+      // OPEN only confirms transport. Wait for an authenticated snapshot.
+      if (isConn) return;
+      connected = false;
       if (state && state.phase !== 'lobby') renderHudAndModal();
       else renderLobbyView();
     },
@@ -674,7 +678,7 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
         });
         history.replaceState(null, '', `${location.pathname}?codigo=${msg.roomCode}`);
         busy = false;
-        renderLobbyView();
+        // Keep the live canvas and its HUD mounted when reclaiming a seat.
         return;
       }
       if (msg.type === 'ERROR') {
@@ -686,6 +690,9 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
           sessionToken = null;
           roomCode = null;
           state = null;
+          activeModal = null;
+          moving = false;
+          unmountGameShell();
           socket?.close();
           socket = null;
         }
@@ -694,6 +701,13 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect'): void {
         return;
       }
       if (msg.type === 'STATE') {
+        connected = true;
+        const seat = msg.state.players.find(p => p.id === myPlayerId);
+        if (seat && sessionToken && seat.avatar !== avatar) {
+          avatar = seat.avatar;
+          saveSession({roomCode: msg.state.roomCode, playerId: seat.id, sessionToken, name: seat.name, avatar});
+          showToast('Tu ficha en esta sala es ' + (AVATARS.find(a => a.id === avatar)?.name ?? seat.name));
+        }
         handleIncomingState(msg.state);
       }
     },
@@ -709,7 +723,7 @@ async function handleCreateRoom(): Promise<void> {
   busy = true;
   renderLobbyView();
   try {
-    const data = await createRoom({ mode: 'online',map:selectedMap });
+    const data = await createRoom({ mode: 'online', map: selectedMap, maxRounds: 20 });
     joinCode = data.code;
     connectToRoom(data.code, 'join');
   } catch (err) {
@@ -831,7 +845,7 @@ function renderModalHtml(): string {
   } else if (activeModal === 'trade' && state && myPlayerId) {
     titleIcon = 'trade';
     title = 'Trueque entre Vecinos';
-    body = renderTradeModalHtml(state, myPlayerId, tradePartnerId);
+    body = renderTradeModalHtml(state, myPlayerId, tradePartnerId, counterId);
   } else if (activeModal === 'tile' && state && myPlayerId && inspectedTileId !== null) {
     titleIcon = 'house';
     title = tilesFor(state.config.map)[inspectedTileId].name;
@@ -926,6 +940,7 @@ function renderModalHtml(): string {
 }
 
 function closeModal(): void {
+  counterId = undefined;
   activeModal = null;
   world3d?.setSelectedTile(null);
   if (gameShellMounted) renderHudAndModal();
@@ -1133,7 +1148,10 @@ function bindModalEvents(container: HTMLElement): void {
   });
   container.querySelector('#btn-exit-from-set')?.addEventListener('click', handleLeaveRoom);
 
-  // Trade events
+  container.querySelector('#btn-counter')?.addEventListener('click', () => {
+    counterId = state?.pendingTrade?.id;
+    renderHudAndModal();
+  });
   container.querySelector('#trade-partner')?.addEventListener('change', (e) => {
     tradePartnerId = (e.target as HTMLSelectElement).value;
     renderHudAndModal();
@@ -1150,14 +1168,16 @@ function bindModalEvents(container: HTMLElement): void {
     const requestTiles = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="reqTiles"]:checked')).map((el) =>
       Number(el.value),
     );
-    if(!offerMoney && !requestMoney && !offerTiles.length && !requestTiles.length){
-      showToast('Elige una propiedad o añade dinero para negociar.', 'info', 'warning');
+    const offerJailCards = Number(form.querySelector<HTMLInputElement>('#offer-passes')?.value || 0);
+    const requestJailCards = Number(form.querySelector<HTMLInputElement>('#request-passes')?.value || 0);
+    if (offerMoney === requestMoney && offerJailCards === requestJailCards && !offerTiles.length && !requestTiles.length) {
+      showToast('Incluye dinero, pases o propiedades para negociar.', 'info', 'warning');
       return;
     }
-    sendAction({
-      type: 'PROPOSE_TRADE',
-      offer: { toId, offerMoney, requestMoney, offerTiles, requestTiles, offerJailCards: 0, requestJailCards: 0 },
-    });
+    const offer = { toId, offerMoney, requestMoney, offerTiles, requestTiles, offerJailCards, requestJailCards };
+    const tradeId = form.dataset.counter;
+    sendAction(tradeId ? { type: 'COUNTER_TRADE', tradeId, offer } : { type: 'PROPOSE_TRADE', offer });
+    counterId = undefined;
     activeModal = null;
     renderHudAndModal();
   });
@@ -1295,6 +1315,7 @@ function renderLobbyView(): void {
       onJoinCodeChange: (c) => (joinCode = c),
       onCreateRoom: handleCreateRoom,
       onJoinRoom: handleJoinRoom,
+      onRoundsChange: maxRounds => sendAction({ type: 'UPDATE_CONFIG', config: { maxRounds } }),
       onStartGame: () => sendAction({ type: 'START_GAME' }),
       onAddBotOnline: () => sendAction({ type: 'ADD_BOT', difficulty: botDifficulty }),
       onRemoveBotOnline: (botId) => sendAction({ type: 'REMOVE_BOT', botId }),
@@ -1381,7 +1402,7 @@ function renderHudAndModal(): void {
         <button type="button" class="hud-turn-btn ${isMyTurn ? 'is-my-turn' : ''}" id="btn-hud-players" title="Ver vecinos en partida">
           <span class="htb-portrait">${currentPlayer ? pxPortrait(currentPlayer.avatar, 32) : pxIcon('users', 22)}</span>
           <span class="htb-meta" aria-live="polite">
-            <span class="htb-label">${isMyTurn ? 'Tu turno' : 'Turno'}</span>
+            <span class="htb-label">${isMyTurn ? 'Tu turno' : 'Turno'}${!localCtrl && state.config.maxRounds ? ' · ' + state.roundNumber + '/' + state.config.maxRounds : ''}</span>
             <strong class="htb-name">${esc(currentPlayer?.name ?? '...')}</strong>
           </span>
         </button>
@@ -1521,7 +1542,7 @@ function renderHudAndModal(): void {
     }
     requestAnimationFrame(count);
   }
-  if (world3d) world3d.paused = !!localCtrl && activeModal === 'settings';
+  if (world3d) world3d.paused = !!localCtrl && !moving && (handoff || (!!activeModal && activeModal !== 'tile'));
   localCtrl?.pause(moving || !!activeModal || handoff);
   const hasModal = Boolean(activeModal && !(moving && activeModal === 'card')) || state.phase === 'finished';
   const previousModalFocus = modalLayerEl.contains(document.activeElement) ? document.activeElement?.id : '';
@@ -1530,7 +1551,23 @@ function renderHudAndModal(): void {
   const previousScroll=modalLayerEl.querySelector<HTMLElement>('.modal-body')?.scrollTop ?? 0;
   const expanded=Array.from(modalLayerEl.querySelectorAll('details[open]'), item=>item.getAttribute('data-owner'));
   modalLayerEl.classList.toggle('open', hasModal);
+  // Keep an unfinished negotiation intact across chat, presence and HUD updates.
+  const draft = modalLayerEl.querySelector<HTMLFormElement>('#trade-form');
+  const draftValues = draft && Array.from(draft.querySelectorAll('input'), el =>
+    ({ id: el.id, name: el.name, value: el.value, checked: el.checked }));
   modalLayerEl.innerHTML = hasModal ? renderModalHtml() : '';
+  const form = modalLayerEl.querySelector<HTMLFormElement>('#trade-form');
+  if (draft && form && draftValues && draft.dataset.counter === form.dataset.counter &&
+      draft.querySelector('select')?.value === form.querySelector('select')?.value &&
+      draft.dataset.partner === form.dataset.partner) {
+    for (const input of form.querySelectorAll('input')) {
+      const old = draftValues.find(x => input.id ? x.id === input.id : x.name === input.name && x.value === input.value);
+      if (!old) continue;
+      if (input.type === 'checkbox') input.checked = old.checked;
+      else input.value = old.value;
+    }
+    modalLayerEl.querySelector('.modal-body')?.scrollTo(0, previousScroll);
+  }
   if(activeModal==='players' && expanded.length){
     modalLayerEl.querySelectorAll<HTMLDetailsElement>('details[data-owner]').forEach(item=>{
       item.open=expanded.includes(item.dataset.owner ?? '');
