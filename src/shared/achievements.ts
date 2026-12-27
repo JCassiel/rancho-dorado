@@ -49,6 +49,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'debt_survivor', title: 'Contra las Cuerdas', description: 'Liquida una deuda pendiente sin quebrar.', icon: 'warning', xp: 120, condition: 'Sobrevive a una deuda' },
   { id: 'win_streak_3', title: 'Imparable', description: 'Alcanza una racha de 3 victorias seguidas.', icon: 'crown', xp: 200, condition: 'Racha de 3 victorias' },
   { id: 'monopoly_emperor', title: 'Imperio del Valle', description: 'Domina 2 grupos de color completos a la vez.', icon: 'crown', xp: 240, condition: '2 grupos completos' },
+  { id: 'rain_harvester', title: 'Cosecha de Lluvia', description: 'Cobra $100+ con clima de lluvia o evento agrícola activo.', icon: 'drop', xp: 90, condition: 'Lluvia/evento y $100 en rentas' },
+  { id: 'turista_vueltas', title: 'Turista del Camino', description: 'Completa 6 vueltas pasando por Salida.', icon: 'sun', xp: 115, condition: '6 vueltas completas' },
+  { id: 'unmortgage_comeback', title: 'Escritura Rescatada', description: 'Levanta 2 hipotecas para recuperar tus fincas.', icon: 'key', xp: 95, condition: '2 hipotecas levantadas' },
+  { id: 'monopoly_architect', title: 'Magnate Constructor', description: 'Alcanza 8 mejoras construidas en una partida.', icon: 'townhall', xp: 120, condition: '8 mejoras construidas' },
 ];
 
 export interface PlayerTitleDef {
@@ -111,7 +115,7 @@ export interface DailyMissionDef {
   description: string;
   icon: string;
   target: number;
-  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes';
+  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes' | 'timesPassedStart';
   rewardXp: number;
   rewardSeeds?: number;
 }
@@ -122,7 +126,7 @@ export interface WeeklyMissionDef {
   description: string;
   icon: string;
   target: number;
-  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes' | 'wins';
+  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes' | 'timesPassedStart' | 'wins';
   rewardXp: number;
   rewardSeeds: number;
 }
@@ -131,11 +135,13 @@ const MISSION_POOL: DailyMissionDef[] = [
   { id: 'm_buy_2', title: 'Comprador Madrugador', description: 'Compra 2 propiedades hoy.', icon: 'house', target: 2, metric: 'propertiesBought', rewardXp: 80, rewardSeeds: 8 },
   { id: 'm_buy_4', title: 'Terrateniente del Día', description: 'Compra 4 propiedades hoy.', icon: 'crown', target: 4, metric: 'propertiesBought', rewardXp: 130, rewardSeeds: 12 },
   { id: 'm_build_2', title: 'Obra en el Rancho', description: 'Construye 2 mejoras hoy.', icon: 'barn', target: 2, metric: 'buildsDone', rewardXp: 90, rewardSeeds: 8 },
+  { id: 'm_build_4', title: 'Capataz Activo', description: 'Construye 4 mejoras hoy.', icon: 'hammer', target: 4, metric: 'buildsDone', rewardXp: 125, rewardSeeds: 12 },
   { id: 'm_rent_300', title: 'Cosecha Activa', description: 'Cobra $300 en rentas hoy.', icon: 'coin', target: 300, metric: 'rentCollected', rewardXp: 100, rewardSeeds: 10 },
   { id: 'm_rent_600', title: 'Recaudador Dorado', description: 'Cobra $600 en rentas hoy.', icon: 'gem', target: 600, metric: 'rentCollected', rewardXp: 140, rewardSeeds: 14 },
   { id: 'm_turns_8', title: 'Vuelta Completa', description: 'Juega 8 turnos en el valle.', icon: 'dice', target: 8, metric: 'turnsTaken', rewardXp: 60, rewardSeeds: 6 },
   { id: 'm_turns_12', title: 'Jornada Completa', description: 'Juega 12 turnos en el valle.', icon: 'clock', target: 12, metric: 'turnsTaken', rewardXp: 95, rewardSeeds: 9 },
   { id: 'm_trade_1', title: 'Vecino Amigable', description: 'Completa 1 trueque hoy.', icon: 'trade', target: 1, metric: 'tradesCompleted', rewardXp: 95, rewardSeeds: 10 },
+  { id: 'm_laps_3', title: 'Ruta del Valle', description: 'Pasa por Salida 3 veces hoy.', icon: 'sun', target: 3, metric: 'timesPassedStart', rewardXp: 100, rewardSeeds: 11 },
 ];
 
 const WEEKLY_POOL: WeeklyMissionDef[] = [
@@ -144,6 +150,7 @@ const WEEKLY_POOL: WeeklyMissionDef[] = [
   { id: 'w_rent_1800', title: 'Temporada Dorada', description: 'Cobra $1,800 en rentas esta semana.', icon: 'gem', target: 1800, metric: 'rentCollected', rewardXp: 300, rewardSeeds: 35 },
   { id: 'w_wins_2', title: 'Doble Corona', description: 'Gana 2 partidas esta semana.', icon: 'trophy', target: 2, metric: 'wins', rewardXp: 320, rewardSeeds: 40 },
   { id: 'w_jail_2', title: 'Espíritu Libre', description: 'Escapa de la Cárcel 2 veces esta semana.', icon: 'key', target: 2, metric: 'jailEscapes', rewardXp: 220, rewardSeeds: 24 },
+  { id: 'w_laps_10', title: 'Viajero Constante', description: 'Completa 10 vueltas por Salida esta semana.', icon: 'sun', target: 10, metric: 'timesPassedStart', rewardXp: 250, rewardSeeds: 30 },
 ];
 
 export function getDailyMissions(dateStr: string): DailyMissionDef[] {
@@ -210,6 +217,8 @@ export function getAchievementProgress(
     case 'trade_broker': return { current: Math.min(2, s.tradesCompleted), target: 2 };
     case 'auction_winner': return { current: Math.min(1, s.auctionsWon), target: 1 };
     case 'plaza_regular': return { current: Math.min(4, s.timesPassedStart), target: 4 };
+    case 'turista_vueltas': return { current: Math.min(6, s.timesPassedStart), target: 6 };
+    case 'monopoly_architect': return { current: Math.min(8, s.buildsDone), target: 8 };
     case 'first_win': return { current: Math.min(1, profile.wins), target: 1 };
     case 'win_streak_3': return { current: Math.min(3, profile.bestStreak ?? 0), target: 3 };
     default: return null;
@@ -279,6 +288,10 @@ export function evaluateAchievements(
     debt_survivor: (stats.debtsSurvived ?? 0) >= 1,
     win_streak_3: profileBestStreak >= 3,
     monopoly_emperor: fullGroupsCount >= 2,
+    rain_harvester: (gameState.weather === 'lluvia' || Boolean(gameState.activeEvent)) && stats.rentCollected >= 100,
+    turista_vueltas: stats.timesPassedStart >= 6,
+    unmortgage_comeback: (stats.unmortgagesDone ?? 0) >= 2,
+    monopoly_architect: stats.buildsDone >= 8,
   };
 
   let xpEarned = 0;

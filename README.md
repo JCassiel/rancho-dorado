@@ -2,6 +2,12 @@
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Correo de la Feria y el Pregón del Rancho. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
+## Versión 3.4.0 · Banca, Turista y 3D vivo
+
+Edición con estética inspirada en el Turista mexicano y Monopoly clásico sin marcas registradas: **La Banca** visible con desglose de billetes ($1 a $500) y patrimonio siempre a la vista (`Pat. $X`), **selección de personaje con vista 3D giratoria**, código de sala grande con copiar/compartir, **panel de propiedades agrupado por región** con renta actual, hipoteca clara y botón directo **Negociar**, **animaciones rápidas ×2**, **eventos del valle opcionales**, **Temporada de Lluvias** (7 temas visuales de tablero) y **tabla final de estadísticas por jugador** con revancha.
+
+En 3D: bordes con veta de madera, relieve y medallón de icono por casilla, 4 esquinas protagonistas (Salida, Cárcel con `SOLO VISITA` legible, Kiosco/Feria y Ve a la Cárcel), banderita del dueño que baja a media asta al hipotecar, dados 3D con 3 rebotes físicos, billetes volando entre jugadores y banco, estela de pasos, zoom suave de foco, nuevos sonidos de evento y **4 nuevos logros + 3 misiones**.
+
 ## Versión 3.2.1 · Propiedades con nombre propio
 
 Los dos mapas muestran nombres completos en el tablero, los letreros 3D del Barrio y las fichas de compra, trueque y subasta.

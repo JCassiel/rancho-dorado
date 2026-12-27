@@ -14,6 +14,7 @@ function validHouseRules(value: unknown): boolean {
       case 'doubleOnStart':
       case 'noRentInJail':
       case 'buildingScarcity':
+      case 'valleyEvents':
         return typeof v === 'boolean';
       case 'jailFine':
         return typeof v === 'number' && Number.isSafeInteger(v) && v >= 10 && v <= 500;

@@ -244,6 +244,20 @@ export class OrbitCameraController {
     if(immediate) this.applyImmediate();
   }
 
+  public triggerFocusZoom(pos: THREE.Vector3, factor = 0.86): void {
+    if (this.mode === 'overview' || this.mode === 'top') return;
+    if (this.mode === 'trail') {
+      this.trailDistance = Math.max(9.5, Math.min(this.trailDistance, 11.4));
+      return;
+    }
+    this.desiredTarget.set(
+      THREE.MathUtils.clamp(pos.x * 0.96, -CAMERA_BOUNDS.panLimit, CAMERA_BOUNDS.panLimit),
+      0,
+      THREE.MathUtils.clamp(pos.z * 0.96 + 1.8, -CAMERA_BOUNDS.panLimit, CAMERA_BOUNDS.panLimit),
+    );
+    this.targetRadius = THREE.MathUtils.clamp(this.preferredFollowRadius * factor, CAMERA_BOUNDS.minRadius, 32);
+  }
+
   public zoomIn(): void {
     if(this.mode==="trail"){ this.trailDistance=Math.max(9,this.trailDistance-.6); return; }
     this.targetRadius = THREE.MathUtils.clamp(

@@ -93,6 +93,7 @@ export interface HouseRules {
   doubleOnStart?: boolean;
   noRentInJail?: boolean;
   buildingScarcity?: boolean;
+  valleyEvents?: boolean;
   jailFine?: number;
 }
 

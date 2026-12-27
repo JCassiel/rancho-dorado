@@ -47,7 +47,9 @@ describe('Progreso persistente', () => {
     expect(profile.boardTheme).toBe(0);
     expect(DICE).toHaveLength(10);
     expect(FRAMES).toHaveLength(7);
-    expect(BOARD_THEMES).toHaveLength(6);
+    expect(BOARD_THEMES).toHaveLength(7);
+    expect(BOARD_THEMES.some((t) => t.id === 'rainy_season')).toBe(true);
+    expect(profile.settings.fastAnimations).toBe(false);
     expect(EFFECTS).toHaveLength(5);
 
     profile.discoveredSecrets.push('arroyo_cantor');

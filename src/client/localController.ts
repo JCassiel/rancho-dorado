@@ -39,7 +39,12 @@ export class LocalController {
     return value;
   };
   private pausedAt = 0;
+  private fastMode = false;
   readonly shared: boolean;
+
+  setFastMode(fast: boolean): void {
+    this.fastMode = fast;
+  }
 
   constructor(opts: {
     shared?: boolean;
@@ -177,10 +182,11 @@ export class LocalController {
 
     const botId = findPendingBotId(this.state);
     if (botId) {
+      const delay = this.fastMode ? (auction ? 320 : 380) : (auction ? 700 : 850);
       this.botTimer = window.setTimeout(() => {
         const action = decideBotAction(this.state, botId, this.rng);
         if (action) this.dispatch(action, botId);
-      }, auction ? 700 : 850);
+      }, delay);
     }
   }
 

@@ -13,39 +13,39 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     icon: 'sunflower',
     title: '1 · Tablero 3D y cámara',
-    body: 'Arrastra para girar el tablero y pellizca o usa + / − para acercar. Pulsa «Paseo» para seguir a tu personaje en tercera persona. Toca cualquier casilla para ver rentas y dueño.',
-    tip: 'Por defecto ves las 40 casillas cuadradas completas para leer todo el tablero de un vistazo.',
-    timeHint: '10 s',
+    body: 'Arrastra para explorar el tablero y pellizca o usa + / − para acercar. Pulsa «Paseo» para seguir a tu personaje en tercera persona. Toca cualquier casilla para consultar precios, rentas y dueño.',
+    tip: 'Pulsa «Centrar» para ver las 40 casillas cuadradas completas de un vistazo.',
+    timeHint: 'Paso 1/5 · 10 s',
   },
   {
-    icon: 'dice',
-    title: '2 · Turno, Salida y compra',
-    body: 'Tira 2 dados. Al pasar por Salida cobras $200. Al caer en una propiedad libre puedes comprarla o abrir una subasta rápida de 15 segundos.',
-    tip: 'Si sacas dobles, vuelves a tirar. Tres dobles seguidos te mandan directo a la Cárcel.',
-    timeHint: '12 s',
+    icon: 'coin',
+    title: '2 · La Banca, billetes y Salida',
+    body: 'Empiezas con billetes de soles ($1500 clásico) administrados por La Banca. Al pasar por Salida cobras $200. Al caer en una propiedad libre puedes comprarla o abrir una subasta de 15 segundos.',
+    tip: 'Toca tu saldo arriba en cualquier momento para ver tus billetes, tu Patrimonio y las piezas de La Banca.',
+    timeHint: 'Paso 2/5 · 12 s',
   },
   {
     icon: 'jail',
     title: '3 · Cárcel: visita vs preso',
-    body: 'Al caer de paso en la casilla 10 estás solo de visita (sin castigo). Si te envían por «Ve a la Cárcel», carta o 3 dobles, elige cómo salir:',
-    tip: 'En la Cárcel ves barrotes alrededor de tu ficha para distinguirla de una visita normal.',
-    timeHint: '15 s',
+    body: 'Al caer de paso en la casilla 10 estás solo de visita (sin castigo). Si te envían por «Ve a la Cárcel», carta o 3 dobles seguidos, ves barrotes 3D y eliges cómo salir (máximo 3 intentos):',
+    tip: 'Al 3er intento fallido pagas la fianza y avanzas esa tirada automáticamente.',
+    timeHint: 'Paso 3/5 · 15 s',
     interactive: 'jail',
   },
   {
     icon: 'barn',
-    title: '4 · Grupos, mejoras e hipotecas',
-    body: 'Reúne un grupo de color completo para duplicar rentas y construir de forma pareja hasta Hacienda. Si te falta efectivo, vende mejoras o hipoteca antes de quebrar.',
-    tip: 'Las piezas del banco son finitas (32 casas y 12 haciendas) si activas la regla clásica.',
-    timeHint: '13 s',
+    title: '4 · Regiones, mejoras e Hipoteca',
+    body: 'Completa una región de color para duplicar la renta base y construir parejo hasta Hacienda/Plaza. Hipotecar entrega 50% en efectivo ($0 de renta mientras dure); levantarla cuesta +10% de interés.',
+    tip: 'Antes de hipotecar debes vender las mejoras de esa región. En Valle cada nivel suma cosecha; en Barrio cada 3 compras dan +$75.',
+    timeHint: 'Paso 4/5 · 13 s',
     interactive: 'upgrade',
   },
   {
     icon: 'trophy',
-    title: '5 · Trueques, progreso y recompensas',
-    body: 'Negocia escrituras o Cartas de Libertad con contraofertas. Cada compra, obra, fuga de Cárcel y victoria suma XP, semillas y misiones para desbloquear dados, marcos, efectos, temas y personajes.',
-    tip: 'Guarda o transfiere tu progreso de invitado desde «Vitrina y dados → Respaldo».',
-    timeHint: '10 s',
+    title: '5 · Trueques, eventos y temas',
+    body: 'Negocia escrituras o Cartas de Libertad con contraofertas. Activa Eventos del Valle (feria, lluvia, cosecha) y reloj por turno opcional. Gana semillas para desbloquear dados, personajes y temas 3D.',
+    tip: 'Guarda o mueve tu progreso desde «Vitrina y dados → Respaldo» (código RB1-…).',
+    timeHint: 'Paso 5/5 · 10 s',
   },
 ];
 
@@ -77,7 +77,7 @@ export function renderTutorialHtml(stepIndex: number, jailDemo = 'doubles', upgr
             <div class="tut-demo-tabs">
               ${[0, 1, 2, 3, 4, 5].map((lv) => `<button type="button" class="btn btn-compact ${upgradeLvl === lv ? 'btn-primary' : 'btn-parchment'}" data-tut-lvl="${lv}">N${lv}</button>`).join('')}
             </div>
-            <p class="tut-demo-out tabular">Ejemplo (Arroyo del Martín Pescador) · Nivel ${upgradeLvl}: <strong>$${rentSample} de renta</strong>${upgradeLvl === 0 ? ' (×2 con grupo completo)' : upgradeLvl === 5 ? ' (¡Finca Completa!)' : ''}</p>
+            <p class="tut-demo-out tabular">Ejemplo (Arroyo del Martín Pescador) · Nivel ${upgradeLvl}: <strong>$${rentSample} de renta</strong>${upgradeLvl === 0 ? ' (×2 con región completa · Hipoteca $50)' : upgradeLvl === 5 ? ' (¡Finca Completa!)' : ''}</p>
           </div>`
         : '';
 

@@ -58,6 +58,7 @@ export interface ProfileSettings {
   colorblind: boolean;
   cameraMode: CameraMode;
   textScale?: TextScale;
+  fastAnimations?: boolean;
 }
 
 export interface PlayerProfile {
@@ -156,6 +157,7 @@ export function createDefaultProfile(): PlayerProfile {
       colorblind: false,
       cameraMode: 'overview',
       textScale: 'normal',
+      fastAnimations: false,
     },
   };
 }
@@ -211,6 +213,7 @@ function mergeProfile(parsed: Partial<PlayerProfile>): PlayerProfile {
       ...fallback.settings,
       ...(parsed.settings ?? {}),
       textScale,
+      fastAnimations: Boolean(parsed.settings?.fastAnimations),
     },
   };
   return resetWeeklyMissionsIfNeeded(resetDailyMissionsIfNeeded(merged, todayDateString()), getWeekKey());
@@ -514,13 +517,168 @@ export const FRAMES = [
   { id: 'legend', name: 'Leyenda', seeds: 160, accent: '#D49B2A' },
 ];
 
-export const BOARD_THEMES = [
-  { id: 'dawn', name: 'Amanecer Dorado', seeds: 0, bg: '#EFE0C4', sun: '#FFF2D6', swatch: '#e8a328' },
-  { id: 'sunset', name: 'Atardecer Agave', seeds: 15, bg: '#F0CFA8', sun: '#FFD59E', swatch: '#d9642b' },
-  { id: 'twilight', name: 'Noche de Feria', seeds: 35, bg: '#C7D2E6', sun: '#DCE8FF', swatch: '#455499' },
-  { id: 'sierra', name: 'Mañana de Sierra', seeds: 55, bg: '#D9E8D6', sun: '#F2FFE8', swatch: '#3f8b4f' },
-  { id: 'fiesta_night', name: 'Noche Mexicana', seeds: 85, bg: '#C5CBE3', sun: '#FFE1B5', swatch: '#8E3B7B' },
-  { id: 'golden_estate', name: 'Hacienda Dorada', seeds: 140, bg: '#F4DFB8', sun: '#FFF5D6', swatch: '#C85A2B' },
+export interface BoardThemeDef {
+  id: string;
+  name: string;
+  seeds: number;
+  bg: string;
+  sun: string;
+  swatch: string;
+  desc: string;
+  skyTop: string;
+  skyMid: string;
+  skyHorizon: string;
+  fogColor: string;
+  fogDensity: number;
+  hemiSky: string;
+  hemiGround: string;
+  hemiIntensity: number;
+  sunIntensity: number;
+  nightGlow: boolean;
+  ambientMode: 'clear' | 'rain' | 'fireflies';
+}
+
+export const BOARD_THEMES: BoardThemeDef[] = [
+  {
+    id: 'dawn',
+    name: 'Amanecer Dorado',
+    seeds: 0,
+    bg: '#EFE0C4',
+    sun: '#FFF2D6',
+    swatch: '#e8a328',
+    desc: 'Luz tibia de mañana sobre el valle.',
+    skyTop: '#6BA7D6',
+    skyMid: '#B8DCF2',
+    skyHorizon: '#F9E7BE',
+    fogColor: '#EBDDBB',
+    fogDensity: 0.0038,
+    hemiSky: '#FFFBF0',
+    hemiGround: '#7FA860',
+    hemiIntensity: 1.55,
+    sunIntensity: 1.55,
+    nightGlow: false,
+    ambientMode: 'clear',
+  },
+  {
+    id: 'sunset',
+    name: 'Atardecer Agave',
+    seeds: 15,
+    bg: '#F0CFA8',
+    sun: '#FFD59E',
+    swatch: '#d9642b',
+    desc: 'Cielo ámbar y horizonte cobrizo.',
+    skyTop: '#6A5B9A',
+    skyMid: '#DC8C6C',
+    skyHorizon: '#FAD09C',
+    fogColor: '#E8BC96',
+    fogDensity: 0.0046,
+    hemiSky: '#FFE5C7',
+    hemiGround: '#8B6D4E',
+    hemiIntensity: 1.38,
+    sunIntensity: 1.48,
+    nightGlow: false,
+    ambientMode: 'clear',
+  },
+  {
+    id: 'twilight',
+    name: 'Noche de Feria',
+    seeds: 35,
+    bg: '#2A3966',
+    sun: '#B9D0FF',
+    swatch: '#455499',
+    desc: 'Luna azulada, faroles cálidos y luciérnagas.',
+    skyTop: '#162042',
+    skyMid: '#2D4173',
+    skyHorizon: '#5D6C99',
+    fogColor: '#36446F',
+    fogDensity: 0.0052,
+    hemiSky: '#98B2E6',
+    hemiGround: '#3E4B5A',
+    hemiIntensity: 1.12,
+    sunIntensity: 1.05,
+    nightGlow: true,
+    ambientMode: 'fireflies',
+  },
+  {
+    id: 'sierra',
+    name: 'Mañana de Sierra',
+    seeds: 55,
+    bg: '#D9E8D6',
+    sun: '#F2FFE8',
+    swatch: '#3f8b4f',
+    desc: 'Aire fresco de pinos y bruma clara.',
+    skyTop: '#5E9AC2',
+    skyMid: '#B9DFD8',
+    skyHorizon: '#E7F2E3',
+    fogColor: '#D6E7D7',
+    fogDensity: 0.0048,
+    hemiSky: '#F0FFF4',
+    hemiGround: '#5F9465',
+    hemiIntensity: 1.52,
+    sunIntensity: 1.45,
+    nightGlow: false,
+    ambientMode: 'clear',
+  },
+  {
+    id: 'fiesta_night',
+    name: 'Noche Mexicana',
+    seeds: 85,
+    bg: '#3B2552',
+    sun: '#FFDDA8',
+    swatch: '#8E3B7B',
+    desc: 'Velada morada de fiesta con luces doradas.',
+    skyTop: '#1E1438',
+    skyMid: '#4A2B66',
+    skyHorizon: '#8E4E76',
+    fogColor: '#4B3263',
+    fogDensity: 0.0052,
+    hemiSky: '#C7A9DF',
+    hemiGround: '#4A3852',
+    hemiIntensity: 1.14,
+    sunIntensity: 1.08,
+    nightGlow: true,
+    ambientMode: 'fireflies',
+  },
+  {
+    id: 'golden_estate',
+    name: 'Hacienda Dorada',
+    seeds: 140,
+    bg: '#F4DFB8',
+    sun: '#FFF5D6',
+    swatch: '#C85A2B',
+    desc: 'Resplandor miel de vendimia real.',
+    skyTop: '#7FA5C9',
+    skyMid: '#E3CFA0',
+    skyHorizon: '#FFF0C2',
+    fogColor: '#F0DCAD',
+    fogDensity: 0.0036,
+    hemiSky: '#FFF6D6',
+    hemiGround: '#9B7D44',
+    hemiIntensity: 1.6,
+    sunIntensity: 1.62,
+    nightGlow: false,
+    ambientMode: 'clear',
+  },
+  {
+    id: 'rainy_season',
+    name: 'Temporada de Lluvias',
+    seeds: 25,
+    bg: '#617C8C',
+    sun: '#D4E9F7',
+    swatch: '#3E738F',
+    desc: 'Llovizna serena, cielo pizarra y tierra húmeda.',
+    skyTop: '#4A6375',
+    skyMid: '#7793A6',
+    skyHorizon: '#B2C6D2',
+    fogColor: '#7C94A3',
+    fogDensity: 0.0064,
+    hemiSky: '#DCEAF2',
+    hemiGround: '#546E64',
+    hemiIntensity: 1.24,
+    sunIntensity: 1.08,
+    nightGlow: false,
+    ambientMode: 'rain',
+  },
 ];
 
 export const EFFECTS = [

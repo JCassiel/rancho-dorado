@@ -71,11 +71,20 @@ export class VillageCenter {
         border.box(c,x+n*.48-1,1.27+.04*(n-2)**2,side*8.48,.4,.33,.03);
       }
     }
-    // Crossed cobbled walks, twin reflecting pools and striped market stalls.
+    // Crossed cobbled walks (quarry stone in Barrio del Comal), twin reflecting pools and striped market stalls.
     for (const k of [-1,1]) {
-      border.box('#f1d094',0,.045,k*5,3.8,.06,7);
-      border.box('#f1d094',k*5,.047,0,7,.06,3.8);
-      for (const [r,y,c] of [[2.45,.14,'#b47953'],[2.22,.25,'#ffdfab'],[1.92,.32,'#42cbd4'],[.68,.5,'#fff2ca']] as const)
+      border.box(city?'#cfc3b3':'#f1d094',0,.045,k*5,3.8,.06,7);
+      border.box(city?'#cfc3b3':'#f1d094',k*5,.047,0,7,.06,3.8);
+      if (city) {
+        // Talavera blue-white planters along plaza walks
+        for (const p of [-1, 1]) {
+          border.box('#285D96', p * 2.2, 0.24, k * 6.8, 0.62, 0.42, 0.62);
+          border.box('#FFF5DE', p * 2.2, 0.42, k * 6.8, 0.68, 0.08, 0.68);
+          border.ball('#3C9454', p * 2.2, 0.68, k * 6.8, 0.3);
+          border.ball(k > 0 ? '#E94E77' : '#F6B93B', p * 2.2 + 0.12, 0.86, k * 6.8, 0.12);
+        }
+      }
+      for (const [r,y,c] of [[2.45,.14,city?'#336699':'#b47953'],[2.22,.25,city?'#e8eef2':'#ffdfab'],[1.92,.32,'#42cbd4'],[.68,.5,'#fff2ca']] as const)
         border.add(new THREE.CylinderGeometry(r,r,.24,12),c,0,y,k*5.1);
       border.ball('#83f7fa',0,.94,k*5.1,.52);
       for (const j of [-1,1]) {
@@ -88,13 +97,18 @@ export class VillageCenter {
           }
           continue;
         }
-        border.box('#88472f',x,.54,z,3.7,1.1,2.7);
+        border.box(city?'#b8583c':'#88472f',x,.54,z,3.7,1.1,2.7);
         for(let i=-3;i<=3;i++){
-          const color=i%2?'#fff0c8':j*k>0?'#de5641':'#149f94';
+          const color=i%2?'#fff0c8':j*k>0?(city?'#e8436d':'#de5641'):(city?'#209e94':'#149f94');
           border.box(color,x+i*.57,1.86,z,.58,.32,3.4);
           border.ball(color,x+i*.57,1.66,z+1.6,.32);
         }
         for(let i=0;i<4;i++) border.ball(i%2?'#f49027':'#ce3022',x-1+i*.64,1.12,z+1.46,.32);
+        if (city && j > 0) {
+          // Tianguis café umbrella beside Barrio del Comal stalls
+          border.box('#5C341B', x - 1.8 * k, 1.0, z - 1.2, 0.08, 2.0, 0.08);
+          border.add(new THREE.ConeGeometry(0.95, 0.42, 8), k > 0 ? '#F29F05' : '#D93D7A', x - 1.8 * k, 2.08, z - 1.2);
+        }
       }
     }
     this.group.add(border.bake());

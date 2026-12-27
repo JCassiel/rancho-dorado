@@ -392,59 +392,76 @@ export function renderSettingsModalHtml(
   const s = profile.settings;
   return `
     <div class="settings-shell">
-      <strong class="setting-section">Sonido · M para silenciar</strong>
-      <label class="kv-row">
-        <span class="setting-lbl">Volumen general</span>
-        <input class="wood-range" type="range" id="rng-master" min="0" max="1" step="0.05" value="${audioSettings.masterVolume}" />
-      </label>
-      <div class="kv-row">
-        <span class="setting-lbl">${pxIcon('soundOn', 18)} Música del pueblo</span>
-        <input class="wood-range" type="range" aria-label="Volumen de música" id="rng-music" min="0" max="1" step="0.05" value="${audioSettings.musicVolume}" />
-      </div>
-      <div class="kv-row">
-        <span class="setting-lbl">${pxIcon('bell', 18)} Efectos (SFX)</span>
-        <input class="wood-range" type="range" aria-label="Volumen de efectos" id="rng-sfx" min="0" max="1" step="0.05" value="${audioSettings.sfxVolume}" />
-      </div>
-      <button type="button" class="btn ${audioSettings.muted ? 'btn-gold' : 'btn-parchment'}" id="btn-set-mute" aria-pressed="${audioSettings.muted}">
-        ${pxIcon(audioSettings.muted ? 'soundOff' : 'soundOn', 18)}
-        <span>${audioSettings.muted ? 'Activar sonido' : 'Silenciar todo'}</span>
-      </button>
+      <section class="settings-card">
+        <strong class="setting-section">Audio · tecla M para silenciar</strong>
+        <label class="kv-row">
+          <span class="setting-lbl">Volumen general</span>
+          <input class="wood-range" type="range" id="rng-master" min="0" max="1" step="0.05" value="${audioSettings.masterVolume}" />
+        </label>
+        <div class="kv-row">
+          <span class="setting-lbl">${pxIcon('soundOn', 18)} Música del pueblo</span>
+          <input class="wood-range" type="range" aria-label="Volumen de música" id="rng-music" min="0" max="1" step="0.05" value="${audioSettings.musicVolume}" />
+        </div>
+        <div class="kv-row">
+          <span class="setting-lbl">${pxIcon('bell', 18)} Efectos (SFX)</span>
+          <input class="wood-range" type="range" aria-label="Volumen de efectos" id="rng-sfx" min="0" max="1" step="0.05" value="${audioSettings.sfxVolume}" />
+        </div>
+        <button type="button" class="btn ${audioSettings.muted ? 'btn-gold' : 'btn-parchment'}" id="btn-set-mute" aria-pressed="${audioSettings.muted}">
+          ${pxIcon(audioSettings.muted ? 'soundOff' : 'soundOn', 18)}
+          <span>${audioSettings.muted ? 'Activar sonido' : 'Silenciar todo'}</span>
+        </button>
+      </section>
 
-      ${
-        inGame
-          ? `<div class="field-group">
-              <div class="field-label">Cámara · Paseo sigue a tu ficha desde atrás</div>
-              <div class="two-col-actions">
-                <button type="button" class="btn ${s.cameraMode === 'trail' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="trail">${pxIcon('camera',16)} Paseo</button>
-                <button type="button" class="btn ${s.cameraMode === 'overview' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="overview">${pxIcon('cameraOverview', 16)} Completa</button>
-                <button type="button" class="btn ${s.cameraMode === 'follow' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="follow">${pxIcon('camera', 16)} Seguir</button>
-                <button type="button" class="btn ${s.cameraMode === 'top' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="top">${pxIcon('cameraTop', 16)} Cenital</button>
-              </div>
-            </div>`
-          : ''
-      }
+      <section class="settings-card">
+        <strong class="setting-section">Ritmo, vibración y cámara</strong>
+        <label class="setting-toggle"><input type="checkbox" id="chk-fast-anim" ${s.fastAnimations ? 'checked' : ''} /> <span>Animaciones rápidas (×2) · partidas más ágiles</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="chk-vibrate" ${s.vibrate ? 'checked' : ''} /> <span>Vibración al tirar</span></label>
+        ${
+          inGame
+            ? `<div class="field-group">
+                <div class="field-label">Modo de cámara</div>
+                <div class="two-col-actions">
+                  <button type="button" class="btn ${s.cameraMode === 'overview' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="overview">${pxIcon('cameraOverview', 16)} Centrar</button>
+                  <button type="button" class="btn ${s.cameraMode === 'follow' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="follow">${pxIcon('camera', 16)} Seguir</button>
+                  <button type="button" class="btn ${s.cameraMode === 'trail' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="trail">${pxIcon('camera',16)} Paseo</button>
+                  <button type="button" class="btn ${s.cameraMode === 'top' ? 'btn-primary' : 'btn-parchment'}" data-cam-pick="top">${pxIcon('cameraTop', 16)} Cenital</button>
+                </div>
+              </div>`
+            : ''
+        }
+      </section>
 
-      <div class="field-group">
-        <label class="setting-toggle"><input type="checkbox" id="chk-vibrate" ${s.vibrate ? 'checked' : ''} /> Vibración al tirar</label>
+      <section class="settings-card">
+        <strong class="setting-section">Gráficos y tema visual 3D</strong>
         <label class="field-label" for="sel-quality">Calidad 3D</label>
         <select id="sel-quality" class="parchment-select">
-          <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>Automática (Recomendado)</option>
+          <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>Automática (Recomendado · 60 FPS)</option>
           <option value="high" ${s.quality === 'high' ? 'selected' : ''}>Alta</option>
           <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>Media</option>
-          <option value="low" ${s.quality === 'low' ? 'selected' : ''}>Baja (Más FPS)</option>
+          <option value="low" ${s.quality === 'low' ? 'selected' : ''}>Baja (Más FPS en móvil)</option>
         </select>
-      </div>
+        <label class="setting-toggle"><input type="checkbox" id="chk-shadows" ${s.shadows ? 'checked' : ''} /> <span>Sombras suaves 3D</span></label>
+        <label class="field-label" for="sel-board-theme">Ambiente del tablero 3D</label>
+        <select id="sel-board-theme" class="parchment-select">
+          ${BOARD_THEMES.map((t, i) => {
+            const locked = profile.seeds < t.seeds;
+            return `<option value="${i}" ${profile.boardTheme === i ? 'selected' : ''} ${locked ? 'disabled' : ''}>${esc(t.name)}${locked ? ` (${t.seeds} sem.)` : ''}</option>`;
+          }).join('')}
+        </select>
+      </section>
 
-      <label class="setting-toggle"><input type="checkbox" id="chk-shadows" ${s.shadows ? 'checked' : ''} /> <span>Sombras suaves 3D</span></label>
-      <label class="setting-toggle"><input type="checkbox" id="chk-reduced" ${s.reducedMotion ? 'checked' : ''} /> <span>Reducir movimiento</span></label>
-      <label class="setting-toggle"><input type="checkbox" id="chk-contrast" ${s.highContrast ? 'checked' : ''} /> <span>Alto contraste</span></label>
-      <label class="setting-toggle"><input type="checkbox" id="chk-colorblind" ${s.colorblind ? 'checked' : ''} /> <span>Símbolos de daltonismo</span></label>
-      <label class="field-label" for="sel-text-scale">Tamaño de texto</label>
-      <select id="sel-text-scale" class="parchment-select">
-        <option value="normal" ${(s.textScale ?? 'normal') === 'normal' ? 'selected' : ''}>Normal</option>
-        <option value="large" ${s.textScale === 'large' ? 'selected' : ''}>Grande (+12%)</option>
-        <option value="xlarge" ${s.textScale === 'xlarge' ? 'selected' : ''}>Extra grande (+22%)</option>
-      </select>
+      <section class="settings-card">
+        <strong class="setting-section">Accesibilidad</strong>
+        <label class="setting-toggle"><input type="checkbox" id="chk-reduced" ${s.reducedMotion ? 'checked' : ''} /> <span>Reducir movimiento</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="chk-contrast" ${s.highContrast ? 'checked' : ''} /> <span>Alto contraste</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="chk-colorblind" ${s.colorblind ? 'checked' : ''} /> <span>Símbolos de daltonismo</span></label>
+        <label class="field-label" for="sel-text-scale">Tamaño de texto</label>
+        <select id="sel-text-scale" class="parchment-select">
+          <option value="normal" ${(s.textScale ?? 'normal') === 'normal' ? 'selected' : ''}>Normal</option>
+          <option value="large" ${s.textScale === 'large' ? 'selected' : ''}>Grande (+12%)</option>
+          <option value="xlarge" ${s.textScale === 'xlarge' ? 'selected' : ''}>Extra grande (+22%)</option>
+        </select>
+      </section>
 
       <div class="two-col-actions">
         <button type="button" class="btn btn-parchment" id="btn-open-tut-from-set">${pxIcon('lamp', 18)} Guía</button>
@@ -454,7 +471,7 @@ export function renderSettingsModalHtml(
       ${
         inGame
           ? `<div class="two-col-actions">
-              <button type="button" class="btn btn-parchment" id="btn-open-ach-from-set">${pxIcon('trophy', 18)} Logros</button>
+              <button type="button" class="btn btn-parchment" id="btn-open-ach-from-set">${pxIcon('trophy', 18)} Vitrina</button>
               <button type="button" class="btn btn-danger" id="btn-exit-from-set">${pxIcon('door', 18)} Salir</button>
             </div>`
           : ''

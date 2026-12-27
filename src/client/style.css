@@ -3015,7 +3015,7 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
   #route button {width:146px;font-size:13px;line-height:1.1;gap:0;padding:3px 4px}
   .game-shell:has(.long-name) #route {top:calc(121px + var(--safe-top))}
   .game-shell:has(.long-name):has(.hud-event-chip) #route {top:calc(154px + var(--safe-top))}
-  .game-shell:has(.receipt) #route {visibility:hidden}
+  .game-shell:has(.receipt) #route {opacity:0.45;pointer-events:none}
 }
 
 /* Rancho Bravío 3.1.0 · Cosméticos, logros, legibilidad y microinteracciones */
@@ -3767,4 +3767,376 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
   background: rgba(34, 48, 68, 0.78) !important;
   color: #edf3fb !important;
 }
+
+/* =====================================================================
+   Rancho Bravío 3.4.0 · Vista 3D en lobby, Banca/Billetes, Fincas por
+   región, Tabla final, Toasts translúcidos, Desktop anti-aplastamiento
+   y Accesibilidad real
+   ===================================================================== */
+
+/* Interactive 3D rotating character preview inside lobby banner */
+.svb-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.svb-stage-3d {
+  width: 108px;
+  height: 118px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 62%, #fff6da 0%, #ead1a2 62%, #c99d66 100%);
+  border: 3px solid #5c351b;
+  box-shadow: inset 0 -8px 18px rgba(92, 53, 27, 0.22), 0 3px 0 #4a2915;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.svb-stage-3d:active { cursor: grabbing; }
+.preview-3d-canvas { display: block; width: 108px; height: 118px; touch-action: pan-y; }
+.svb-drag-hint {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #6b4223;
+  letter-spacing: 0.02em;
+}
+
+/* Clean horizontal avatar carousel scrollbar */
+.avatar-picker-grid {
+  scrollbar-width: thin;
+  scrollbar-color: #b78550 #f5e6c8;
+  padding-bottom: 6px;
+}
+.avatar-picker-grid::-webkit-scrollbar { height: 6px; }
+.avatar-picker-grid::-webkit-scrollbar-track { background: #f5e6c8; border-radius: 999px; }
+.avatar-picker-grid::-webkit-scrollbar-thumb { background: #b78550; border-radius: 999px; }
+
+/* Clickable money pill with always-visible Patrimonio on mobile & desktop */
+button.hud-money-pill {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-align: left;
+  font-family: inherit;
+}
+button.hud-money-pill:hover { filter: brightness(1.06); }
+.hmp-stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.02;
+}
+.hud-worth {
+  font-size: 10px;
+  font-weight: 800;
+  opacity: 0.85;
+  color: #2f552f;
+  white-space: nowrap;
+}
+.notice-clock {
+  background: rgba(54, 34, 18, 0.86) !important;
+  color: #ffe9a8 !important;
+}
+.notice-clock .is-urgent { color: #ff8066; }
+.is-fast-on {
+  background: #f5c43e !important;
+  color: #361d0b !important;
+  box-shadow: 0 0 0 2px #fff5cf;
+}
+.visit-chip {
+  text-align: center;
+  font: 800 11.5px/1.2 var(--font-body);
+  background: rgba(56, 65, 78, 0.88);
+  color: #f6f9fc;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+/* Visible dice bar while pawn walks */
+.moving-dice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px !important;
+}
+.md-pip {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #fffdf5;
+  color: #3c200f;
+  border: 2px solid #5c351b;
+  box-shadow: 0 2px 0 #4a2915;
+  display: inline-grid;
+  place-items: center;
+  font: 700 16px/1 var(--font-display);
+}
+.md-plus { font-weight: 800; color: #5c351b; }
+
+/* Turista-style banknote chips */
+.turista-bills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.turista-bills.is-compact { gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.turista-bills.is-compact::-webkit-scrollbar { display: none; }
+.bill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(48, 28, 12, 0.45);
+  box-shadow: 0 2px 0 rgba(48, 28, 12, 0.22);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.bill-chip small { font: 800 10px var(--font-body); opacity: 0.85; }
+.turista-bills.is-compact .bill-chip { padding: 2px 5px; font-size: 11px; }
+.bill-500 { background: #e6d4f2; color: #3f1c58; border-color: #6a3a8a; }
+.bill-200 { background: #cbead8; color: #124a32; border-color: #1f7a52; }
+.bill-100 { background: #f7d2c2; color: #6b2413; border-color: #b6462b; }
+.bill-50  { background: #f9d3e6; color: #6b1942; border-color: #b33572; }
+.bill-20  { background: #cde3f5; color: #163f63; border-color: #2a6ea6; }
+.bill-10  { background: #fbe8b8; color: #633e08; border-color: #b87a18; }
+.bill-5   { background: #d6efe6; color: #154a3d; border-color: #2b856e; }
+.bill-1   { background: #e8ecd4; color: #3a4519; border-color: #6d7e3a; }
+.bill-empty { font-size: 12px; font-weight: 800; color: #8c4a2b; }
+
+/* Bank modal */
+.bank-shell { display: grid; gap: 10px; }
+.bank-card {
+  background: #fff9eb;
+  border: 2px solid #8a5a32;
+  border-radius: 14px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.bank-card.is-vault { background: #f3f7f2; border-color: #3d6b4c; }
+.bank-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 15px var(--font-display);
+  color: #3a2011;
+}
+.bank-total { font: 700 22px var(--font-display); color: #1f6b47; }
+.bank-breakdown { display: grid; gap: 4px; font-size: 13.5px; border-top: 1px dashed #c8aa7e; padding-top: 8px; }
+.bank-breakdown > div { display: flex; justify-content: space-between; }
+.bank-breakdown .is-neg b { color: #a63420; }
+.bank-breakdown .is-total { font-size: 15px; border-top: 1px solid #b38c5a; padding-top: 5px; margin-top: 2px; color: #184e35; }
+.bank-supply-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bsg-item {
+  background: #ffffff;
+  border: 1.5px solid #b7c8b4;
+  border-radius: 10px;
+  padding: 8px 4px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.bsg-item strong { font: 700 15px var(--font-display); color: #224432; }
+.bsg-item span { font-size: 11px; font-weight: 800; color: #546e5f; }
+.bank-hint { margin: 0; font-size: 12.5px; color: #47321d; line-height: 1.35; }
+.bank-event-box { display: flex; gap: 8px; align-items: center; background: #fff3cc; border: 1.5px solid #d49a2a; border-radius: 10px; padding: 8px; font-size: 12.5px; }
+.bank-event-box small { display: block; color: #634419; }
+
+/* Desktop Turista bills row & anti-squish sidebar */
+.dvr-bills-row { margin: 4px 0 6px; padding: 4px 6px; background: rgba(255, 248, 232, 0.14); border-radius: 9px; }
+@media (min-width: 1024px) and (min-height: 640px) {
+  .desktop-villagers-rail {
+    flex: 0 0 auto;
+    max-height: 245px;
+    overflow-y: auto;
+  }
+  .dvr-card { min-height: 58px; flex-shrink: 0; }
+  .latest-plays { flex: 1 1 64px; min-height: 54px; overflow-y: auto; }
+  .payment-slot .receipt { padding: 5px 8px 7px 11px; font-size: 13.5px; }
+  .payment-slot .receipt strong { font-size: 22px; }
+  /* Hide mobile drag handle on desktop dialogs */
+  .sheet-handle { display: none; }
+  /* Translucent centered toast over #viewport-3d instead of opaque off-center toast */
+  #toast-layer {
+    left: calc((100% - 408px) / 2);
+    width: min(380px, calc(100% - 440px));
+    top: 16px;
+  }
+  #toast-layer .toast {
+    background: rgba(34, 22, 13, 0.8);
+    backdrop-filter: blur(8px);
+    border-width: 2px;
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .modal-sheet.modal-wide { max-width: 680px; }
+}
+
+/* Grouped Mis Fincas cards */
+.prop-group-block { display: grid; gap: 6px; margin-bottom: 10px; }
+.prop-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--g-color) 16%, #fffaf0);
+  border-left: 6px solid var(--g-color);
+  font-size: 13px;
+  color: #362012;
+}
+.pill-mono { background: #f5c43e !important; color: #361c0a !important; }
+.prop-card.is-mortgaged-card {
+  background: repeating-linear-gradient(-45deg, #ebe6df, #ebe6df 8px, #e0d9cf 8px, #e0d9cf 14px) !important;
+  opacity: 0.92;
+}
+.prop-meta-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #4f3119;
+  margin-top: 2px;
+}
+.prop-ladder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 4px;
+}
+.pl-step {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #f2e4c7;
+  color: #5c3c22;
+}
+.pl-step.is-now {
+  background: #23654e;
+  color: #fffdf5;
+}
+.prop-hint { font-size: 11.5px; color: #7a5234; font-weight: 700; display: block; margin-top: 2px; }
+
+/* TileInspector active rent row & mortgage note */
+.rent-table tr.is-active-lvl td {
+  background: #ffefc2;
+  font-weight: 900;
+  color: #2b180b;
+}
+.ti-mortgage-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #6b4223;
+  background: #f7ebd2;
+  padding: 6px 9px;
+  border-radius: 9px;
+}
+.wealth-stat { color: #1d6443; font-weight: 900; }
+
+/* Organized Settings cards */
+.settings-card {
+  background: #fff9ec;
+  border: 2px solid #d7be92;
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+/* End-of-game comparison table */
+.winner-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 2px solid #c7a675;
+  border-radius: 12px;
+  background: #fffdf7;
+}
+.winner-stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  text-align: left;
+}
+.winner-stats-table th,
+.winner-stats-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid #ead8b8;
+  vertical-align: middle;
+}
+.winner-stats-table th {
+  background: #f4e4c4;
+  color: #4d2c16;
+  font-weight: 800;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.winner-stats-table tr.is-winner-row td { background: #fff4cc; }
+.winner-stats-table td small { display: block; font-size: 10.5px; color: #6c4a2b; }
+.wst-name { display: flex; align-items: center; gap: 6px; min-width: 120px; }
+.wst-in { color: #1b6b45; font-weight: 800; }
+.wst-out { color: #a63420 !important; font-weight: 700; }
+
+/* Fix invite code button reset */
+button.invite-code {
+  cursor: pointer;
+  width: 100%;
+  background: #fff8e6;
+}
+button.invite-code:hover { background: #ffefbe; }
+
+/* Tutorial meta spacing */
+.tut-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Better desktop lobby framing & higher-contrast title */
+@media (min-width: 900px) {
+  .lobby-shell { width: min(100%, 660px); }
+}
+.brand-copy h1 { color: #fff6dc; text-shadow: 0 3px 0 #592812, 0 5px 12px rgba(32, 14, 6, 0.4); }
+
+/* Stronger real text-scale & high-contrast coverage */
+html[data-text-scale='large'] .hud-ribbon,
+html[data-text-scale='large'] .prop-card,
+html[data-text-scale='large'] .action-parchment,
+html[data-text-scale='large'] .bank-card,
+html[data-text-scale='large'] .receipt,
+html[data-text-scale='large'] .winner-stats-table { font-size: 112%; }
+html[data-text-scale='xlarge'] .hud-ribbon,
+html[data-text-scale='xlarge'] .prop-card,
+html[data-text-scale='xlarge'] .action-parchment,
+html[data-text-scale='xlarge'] .bank-card,
+html[data-text-scale='xlarge'] .receipt,
+html[data-text-scale='xlarge'] .winner-stats-table { font-size: 122%; }
+
+html[data-contrast='high'] {
+  --paper: #ffffff;
+  --cream: #ffffff;
+  --parchment: #fff9e6;
+  --ink: #140b04;
+}
+html[data-contrast='high'] .toast,
+html[data-contrast='high'] .receipt,
+html[data-contrast='high'] .hud-event-chip {
+  border-width: 3px !important;
+  opacity: 1 !important;
+}
+
 

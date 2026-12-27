@@ -178,7 +178,11 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
         </div>
       `;
     }
+    const visitNote = me.position === 10
+      ? `<div class="visit-chip">Casilla 10 · Solo de visita (sin castigo)</div>`
+      : '';
     return `
+      ${visitNote}
       <button type="button" class="btn btn-roll-hero" id="btn-roll">
         <span class="roll-icon-wrap">${pxIcon('dice', 26)}</span>
         <span class="roll-text">Tirar Dados</span>
@@ -197,6 +201,13 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     const rentLabel = tile.type === 'utility' ? `$${rent(2)}–$${rent(12)}` : '$' + rent(7);
     const completes = tile.group && ownsFullGroup(after, me.id, tile.group);
     const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
+    const groupOwnedNow = tile.group
+      ? GROUP_META[tile.group].tiles.filter((id) => state.properties[id]?.ownerId === me.id).length
+      : 0;
+    const groupTotal = tile.group ? GROUP_META[tile.group].tiles.length : 0;
+    const regionLabel = tile.group
+      ? `${tile.zone} · ${groupOwnedNow}/${groupTotal}`
+      : tile.type === 'station' ? 'Camino' : 'Servicio';
     return `
       <div class="action-parchment accent-meadow" style="border-top:8px solid ${groupColor}">
         <div class="ap-header">
@@ -211,6 +222,8 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
           <strong>${canBuy ? 'Saldo $' + (me.money - price + bonus) : 'Te faltan $' + (price - me.money)}</strong>
           ${canBuy && bonus ? `<span>Incluye +$${bonus}</span>` : ''}
           <span>Renta ${rentLabel}</span>
+          <span>${esc(regionLabel)}</span>
+          <span>Hip. $${getMortgageValue(tile)}</span>
           ${completes ? '<strong>¡Completas la zona!</strong>' : ''}
         </div>
         <div class="ap-buttons">
@@ -247,8 +260,10 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
         .map((p) => {
           const av = AVATARS.find((a) => a.id === p.avatar) ?? AVATARS[0];
           const propsCount = countPlayerProperties(state, p.id);
+          const netWorth = calculateNetWorth(state, p.id);
           const isTurn = p.id === currentId;
           const tile = tilesFor(state.config.map)[p.position];
+          const monopolies = Object.values(GROUP_META).filter((g) => g.tiles.every((tid) => state.properties[tid]?.ownerId === p.id)).length;
           return `
           <div class="villager-card ${isTurn ? 'is-turn' : ''} ${p.id === myPlayerId ? 'is-me' : ''} ${p.bankrupt ? 'is-bankrupt' : ''}" style="--p-color:${p.color};" data-focus-player="${p.id}">
             <div class="vc-portrait-frame">
@@ -261,10 +276,12 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
                 ${p.id === myPlayerId ? '<span class="pill-tag pill-me">Tú</span>' : ''}
                 ${p.isBot ? `<span class="pill-tag pill-bot">${pxIcon('bot', 12)} IA</span>` : ''}
                 ${p.inJail ? `<span class="pill-tag pill-warn">${pxIcon('jail', 12)} Cárcel</span>` : ''}
+                ${monopolies > 0 ? `<span class="pill-tag pill-mono">★ ${monopolies}</span>` : ''}
               </div>
               <div class="vc-sub">${esc(av.title)} · En ${esc(tile?.name ?? 'Plaza')}</div>
               <div class="vc-stats">
                 <span class="vc-stat money tabular">${pxIcon('coin', 15)} $${p.money}</span>
+                <span class="vc-stat wealth-stat tabular">Pat. $${netWorth}</span>
                 <span class="vc-stat tabular">${pxIcon('barn', 15)} ${propsCount} prop.</span>
                 ${p.team ? `<span class="vc-stat">${pxIcon(p.team === 'sol' ? 'sun' : 'water', 14)} Equipo ${p.team === 'sol' ? 'Sol' : 'Río'}</span>` : ''}
               </div>
@@ -466,13 +483,14 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       ${
         tile.rents
           ? `<table class="rent-table">
-              <tr><td>Base (×2 con grupo)</td><td class="tabular">$${tile.rents[0]}</td></tr>
-              <tr><td>${pxIcon('seed', 15)} 1 · ${stagesFor(state.config.map)[1]}</td><td class="tabular">$${tile.rents[1]}</td></tr>
-              <tr><td>${pxIcon('barn', 15)} 2 · ${stagesFor(state.config.map)[2]}</td><td class="tabular">$${tile.rents[2]}</td></tr>
-              <tr><td>${pxIcon('silo', 15)} 3 · ${stagesFor(state.config.map)[3]}</td><td class="tabular">$${tile.rents[3]}</td></tr>
-              <tr><td>${pxIcon('house', 15)} 4 · ${stagesFor(state.config.map)[4]}</td><td class="tabular">$${tile.rents[4]}</td></tr>
-              <tr><td>${pxIcon('estate', 15)} 5 · ${stagesFor(state.config.map)[5]}</td><td class="tabular">$${tile.rents[5]}</td></tr>
-            </table>`
+              <tr class="${owner && !prop?.mortgaged && (prop?.level ?? 0) === 0 ? 'is-active-lvl' : ''}"><td>Base (×2 con región completa)</td><td class="tabular">$${tile.rents[0]}</td></tr>
+              <tr class="${owner && !prop?.mortgaged && prop?.level === 1 ? 'is-active-lvl' : ''}"><td>${pxIcon('seed', 15)} 1 · ${stagesFor(state.config.map)[1]}</td><td class="tabular">$${tile.rents[1]}</td></tr>
+              <tr class="${owner && !prop?.mortgaged && prop?.level === 2 ? 'is-active-lvl' : ''}"><td>${pxIcon('barn', 15)} 2 · ${stagesFor(state.config.map)[2]}</td><td class="tabular">$${tile.rents[2]}</td></tr>
+              <tr class="${owner && !prop?.mortgaged && prop?.level === 3 ? 'is-active-lvl' : ''}"><td>${pxIcon('silo', 15)} 3 · ${stagesFor(state.config.map)[3]}</td><td class="tabular">$${tile.rents[3]}</td></tr>
+              <tr class="${owner && !prop?.mortgaged && prop?.level === 4 ? 'is-active-lvl' : ''}"><td>${pxIcon('house', 15)} 4 · ${stagesFor(state.config.map)[4]}</td><td class="tabular">$${tile.rents[4]}</td></tr>
+              <tr class="${owner && !prop?.mortgaged && prop?.level === 5 ? 'is-active-lvl' : ''}"><td>${pxIcon('estate', 15)} 5 · ${stagesFor(state.config.map)[5]}</td><td class="tabular">$${tile.rents[5]}</td></tr>
+            </table>
+            <p class="ti-mortgage-note tabular">Hipoteca: recibes <strong>$${getMortgageValue(tile)}</strong> ($0 renta) · Levantar cuesta <strong>$${getUnmortgageCost(tile)}</strong> (+10%).</p>`
           : ''
       }
       ${actions}
@@ -483,8 +501,110 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
   `;
 }
 
+export const TURISTA_DENOMS = [500, 200, 100, 50, 20, 10, 5, 1] as const;
+
+export function breakIntoBills(amount: number): Array<{ denom: number; count: number }> {
+  let rem = Math.max(0, Math.floor(amount));
+  const out: Array<{ denom: number; count: number }> = [];
+  for (const d of TURISTA_DENOMS) {
+    const count = Math.floor(rem / d);
+    if (count > 0) {
+      out.push({ denom: d, count });
+      rem -= count * d;
+    }
+  }
+  return out;
+}
+
+export function renderTuristaBillsHtml(amount: number, compact = false): string {
+  const bills = breakIntoBills(amount);
+  if (!bills.length) {
+    return `<span class="bill-empty">$0 en efectivo</span>`;
+  }
+  return `<div class="turista-bills ${compact ? 'is-compact' : ''}">
+    ${bills
+      .slice(0, compact ? 5 : 8)
+      .map(
+        ({ denom, count }) =>
+          `<span class="bill-chip bill-${denom} tabular" title="${count} billete${count === 1 ? '' : 's'} de $${denom}">
+            <small>×${count}</small>
+            <strong>$${denom}</strong>
+          </span>`,
+      )
+      .join('')}
+  </div>`;
+}
+
+export function renderBankModalHtml(state: GameState, myPlayerId: string | null): string {
+  const supply = getBuildingSupply(state);
+  const me = myPlayerId ? state.players.find((p) => p.id === myPlayerId) : undefined;
+  const allTiles = tilesFor(state.config.map);
+
+  let propValue = 0;
+  let buildValue = 0;
+  let mortDebt = 0;
+  if (me) {
+    for (const [idStr, prop] of Object.entries(state.properties)) {
+      if (prop.ownerId !== me.id) continue;
+      const t = allTiles[Number(idStr)];
+      if (!t?.price) continue;
+      propValue += t.price;
+      buildValue += prop.level * Math.floor((t.upgradeCost ?? 0) / 2);
+      if (prop.mortgaged) mortDebt += getMortgageValue(t);
+    }
+  }
+  const netWorth = me ? calculateNetWorth(state, me.id) : 0;
+
+  return `
+    <div class="bank-shell">
+      ${
+        me
+          ? `<section class="bank-card">
+              <div class="bank-card-head">
+                <strong>Tu cartera (${esc(me.name)})</strong>
+                <span class="bank-total tabular">$${me.money}</span>
+              </div>
+              ${renderTuristaBillsHtml(me.money)}
+              <div class="bank-breakdown tabular">
+                <div><span>Efectivo</span><b>$${me.money}</b></div>
+                <div><span>Valor de fincas</span><b>$${propValue}</b></div>
+                <div><span>Valor de obras (50%)</span><b>$${buildValue}</b></div>
+                ${mortDebt > 0 ? `<div class="is-neg"><span>Hipotecas</span><b>−$${mortDebt}</b></div>` : ''}
+                <div class="is-total"><span>Patrimonio total</span><b>$${netWorth}</b></div>
+              </div>
+            </section>`
+          : ''
+      }
+      <section class="bank-card is-vault">
+        <div class="bank-card-head">
+          <strong>${pxIcon('townhall', 18)} La Banca del Pueblo</strong>
+          <span class="pill-tag">Soles ($)</span>
+        </div>
+        <div class="bank-supply-grid tabular">
+          <div class="bsg-item">${pxIcon('house', 20)}<strong>${supply.housesLeft}/${BANK_HOUSES}</strong><span>Casas</span></div>
+          <div class="bsg-item">${pxIcon('estate', 20)}<strong>${supply.hotelsLeft}/${BANK_HOTELS}</strong><span>Haciendas</span></div>
+          <div class="bsg-item">${pxIcon('gift', 20)}<strong>$${state.freeParkingPot ?? 0}</strong><span>Bote Feria</span></div>
+        </div>
+        <p class="bank-hint">Paso por Salida: <strong>$200</strong>${state.config.houseRules?.doubleOnStart ? ' ($400 exacta)' : ''} · Fianza Cárcel: <strong>$${getJailFine(state, me)}</strong> · Hipoteca: <strong>50% (+10% al levantar)</strong>.</p>
+        ${
+          state.activeEvent
+            ? `<div class="bank-event-box">${pxIcon('festival', 18)} <div><strong>${esc(state.activeEvent.title)}</strong><small>${esc(state.activeEvent.description)}</small></div></div>`
+            : ''
+        }
+      </section>
+      <section class="bank-card">
+        <div class="bank-card-head"><strong>Denominaciones oficiales</strong></div>
+        <div class="turista-bills">
+          ${TURISTA_DENOMS.map((d) => `<span class="bill-chip bill-${d} tabular"><strong>$${d}</strong></span>`).join('')}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, visiting=false): string {
   const me = state.players.find((p) => p.id === myPlayerId);
+  const allTiles = tilesFor(state.config.map);
   const ownedIds = Object.entries(state.properties)
     .filter(([, p]) => p.ownerId === myPlayerId)
     .map(([id]) => Number(id))
@@ -512,68 +632,134 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
     return `${debtBanner}${supplyBar}<div class="parchment-notice">${pxIcon('barn', 20)} <span>Aún no tienes propiedades. Compra cuando caigas en una casilla disponible.</span></div>`;
   }
 
+  // Group owned tiles by region/color group, keeping stations & utilities together
+  const buckets = new Map<string, { label: string; color: string; full: boolean; owned: number; total: number; ids: number[] }>();
+  for (const tid of ownedIds) {
+    const t = allTiles[tid];
+    const key = t.group ? `g:${t.group}` : t.type === 'station' ? 'stations' : 'utilities';
+    if (!buckets.has(key)) {
+      if (t.group) {
+        const meta = GROUP_META[t.group];
+        const total = meta.tiles.length;
+        const owned = meta.tiles.filter((id) => state.properties[id]?.ownerId === myPlayerId).length;
+        buckets.set(key, {
+          label: t.zone,
+          color: meta.color,
+          full: owned === total,
+          owned,
+          total,
+          ids: [],
+        });
+      } else if (t.type === 'station') {
+        const owned = allTiles.filter((x) => x.type === 'station' && state.properties[x.id]?.ownerId === myPlayerId).length;
+        buckets.set(key, { label: 'Caminos y Rutas', color: '#7A5234', full: owned === 4, owned, total: 4, ids: [] });
+      } else {
+        const owned = allTiles.filter((x) => x.type === 'utility' && state.properties[x.id]?.ownerId === myPlayerId).length;
+        buckets.set(key, { label: 'Servicios', color: '#2E7C99', full: owned === 2, owned, total: 2, ids: [] });
+      }
+    }
+    buckets.get(key)!.ids.push(tid);
+  }
+
+  const renderCard = (tid: number) => {
+    const tile = allTiles[tid];
+    const prop = state.properties[tid];
+    const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
+    const stageTxt = prop.mortgaged
+      ? 'HIPOTECADA'
+      : tile.type === 'property'
+        ? `${stagesFor(state.config.map)[Math.min(5, prop.level)]} (N${prop.level})`
+        : tile.type === 'station'
+          ? 'Camino'
+          : 'Servicio';
+    const liveRent = prop.mortgaged ? 0 : tile.type === 'utility' ? calculateRent(state, tid, 7) : calculateRent(state, tid, 7);
+    const hasMonopoly = Boolean(tile.group && ownsFullGroup(state, myPlayerId, tile.group));
+    const groupMort = Boolean(tile.group && groupHasMortgaged(state, tile.group));
+    const groupImpr = Boolean(tile.group && groupHasImprovements(state, tile.group));
+
+    const canBuild = Boolean(
+      !visiting &&
+      tile.type === 'property' &&
+      tile.group &&
+      tile.upgradeCost &&
+      hasMonopoly &&
+      !groupMort &&
+      prop.level < 5 &&
+      prop.level === Math.min(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level)) &&
+      (state.config.houseRules?.buildingScarcity === false || (prop.level < 4 ? supply.housesLeft > 0 : supply.hotelsLeft > 0)) &&
+      (me?.money ?? 0) >= tile.upgradeCost,
+    );
+    const canSell = Boolean(
+      !visiting &&
+      tile.type === 'property' &&
+      tile.group &&
+      prop.level > 0 &&
+      prop.level === Math.max(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level)),
+    );
+    const canMortgage = !visiting && !prop.mortgaged && (!tile.group || !groupImpr);
+    const canUnmortgage = !visiting && prop.mortgaged && (me?.money ?? 0) >= getUnmortgageCost(tile);
+    const canTrade = !visiting && !groupImpr;
+
+    let buildHint = '';
+    if (!visiting && tile.type === 'property' && !canBuild && prop.level < 5 && !prop.mortgaged) {
+      if (!hasMonopoly) buildHint = 'Completa la región para construir';
+      else if (groupMort) buildHint = 'Levanta la hipoteca del grupo';
+      else if (tile.upgradeCost && (me?.money ?? 0) < tile.upgradeCost) buildHint = `Faltan $${tile.upgradeCost - (me?.money ?? 0)} para mejorar`;
+      else buildHint = 'Construye parejo en la región';
+    }
+
+    const ladderHtml = tile.type === 'property' && tile.rents
+      ? `<div class="prop-ladder" aria-label="Niveles de renta">
+          ${tile.rents.map((r, lv) => `<span class="pl-step ${prop.level === lv && !prop.mortgaged ? 'is-now' : ''}">N${lv} $${r}</span>`).join('')}
+        </div>`
+      : '';
+
+    return `
+      <div class="prop-card ${prop.mortgaged ? 'is-mortgaged-card' : ''}" style="border-left:10px solid ${groupColor}">
+        <div class="prop-card-head">
+          <span class="prop-card-name">
+            ${groupSeal(tile)}
+            ${pxIcon(getTileIconName(tile.id, tile.type, state.config.map), 20)}
+            <strong>${esc(tile.name)}</strong>
+          </span>
+          <span class="prop-stage-badge ${prop.mortgaged ? 'is-mortgaged' : ''}">${stageTxt}</span>
+        </div>
+        <div class="prop-meta-line tabular">
+          <span>${prop.mortgaged ? `Sin cobro ($0) · Deship. $${getUnmortgageCost(tile)}` : `Renta actual: <strong>$${liveRent}</strong>${tile.type === 'utility' ? ' (×7)' : ''}`}</span>
+          ${tile.upgradeCost && !prop.mortgaged ? `<span>Obra: $${tile.upgradeCost}</span>` : ''}
+        </div>
+        ${ladderHtml}
+        ${buildHint ? `<small class="prop-hint">${buildHint}</small>` : ''}
+        <div class="prop-quick-actions">
+          <button type="button" class="btn btn-parchment btn-compact" data-inspect="${tile.id}">
+            ${pxIcon('hammer', 14)} <span>${visiting ? 'Ver detalles' : 'Detalles'}</span>
+          </button>
+          ${canBuild ? `<button type="button" class="btn btn-primary btn-compact" data-build="${tile.id}">+$${tile.upgradeCost} Mejorar</button>` : ''}
+          ${canSell ? `<button type="button" class="btn btn-parchment btn-compact" data-sell="${tile.id}">Vender (+$${Math.floor((tile.upgradeCost ?? 0) / 2)})</button>` : ''}
+          ${!visiting && prop.mortgaged ? `<button type="button" class="btn btn-gold btn-compact" data-unmortgage="${tile.id}" ${canUnmortgage ? '' : 'disabled'}>Deship. (-$${getUnmortgageCost(tile)})</button>` : ''}
+          ${canMortgage ? `<button type="button" class="btn btn-danger btn-compact" data-mortgage="${tile.id}">Hipotecar (+$${getMortgageValue(tile)})</button>` : ''}
+          ${canTrade ? `<button type="button" class="btn btn-parchment btn-compact" data-trade-tile="${tile.id}">${pxIcon('trade', 13)} Negociar</button>` : ''}
+        </div>
+      </div>
+    `;
+  };
+
   return `
     ${debtBanner}
     ${supplyBar}
     ${state.config.map!=='mexico' ? `<p class="harvest">Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
     <div class="prop-list">
-      ${ownedIds
-        .map((tid) => {
-          const tile = tilesFor(state.config.map)[tid];
-          const prop = state.properties[tid];
-          const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
-          const stageTxt = prop.mortgaged
-            ? 'Hipotecada'
-            : tile.type === 'property'
-              ? `${stagesFor(state.config.map)[Math.min(5, prop.level)]} (Niv. ${prop.level})`
-              : tile.type === 'station'
-                ? 'Camino'
-                : 'Servicio';
-
-          const canBuild = Boolean(
-            !visiting &&
-            tile.type === 'property' &&
-            tile.group &&
-            tile.upgradeCost &&
-            ownsFullGroup(state, myPlayerId, tile.group) &&
-            !groupHasMortgaged(state, tile.group) &&
-            prop.level < 5 &&
-            prop.level === Math.min(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level)) &&
-            (state.config.houseRules?.buildingScarcity === false || (prop.level < 4 ? supply.housesLeft > 0 : supply.hotelsLeft > 0)) &&
-            (me?.money ?? 0) >= tile.upgradeCost,
-          );
-          const canSell = Boolean(
-            !visiting &&
-            tile.type === 'property' &&
-            tile.group &&
-            prop.level > 0 &&
-            prop.level === Math.max(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level)),
-          );
-          const canMortgage = !visiting && !prop.mortgaged && (!tile.group || !groupHasImprovements(state, tile.group));
-          const canUnmortgage = !visiting && prop.mortgaged && (me?.money ?? 0) >= getUnmortgageCost(tile);
-
-          return `
-            <div class="prop-card" style="border-left:10px solid ${groupColor}">
-              <div class="prop-card-head">
-                <span class="prop-card-name">
-                  ${groupSeal(tile)}
-                  ${pxIcon(getTileIconName(tile.id, tile.type,state.config.map), 20)}
-                  <strong>${esc(tile.name)}</strong>
-                </span>
-                <span class="prop-stage-badge ${prop.mortgaged ? 'is-mortgaged' : ''}">${stageTxt}</span>
-              </div>
-              <div class="prop-quick-actions">
-                <button type="button" class="btn btn-parchment btn-compact" data-inspect="${tile.id}">
-                  ${pxIcon('hammer', 14)} <span>${visiting ? 'Ver detalles' : 'Detalles'}</span>
-                </button>
-                ${canBuild ? `<button type="button" class="btn btn-primary btn-compact" data-build="${tile.id}">+$${tile.upgradeCost} Mejorar</button>` : ''}
-                ${canSell ? `<button type="button" class="btn btn-parchment btn-compact" data-sell="${tile.id}">Vender (+$${Math.floor((tile.upgradeCost ?? 0) / 2)})</button>` : ''}
-                ${!visiting && prop.mortgaged ? `<button type="button" class="btn btn-gold btn-compact" data-unmortgage="${tile.id}" ${canUnmortgage ? '' : 'disabled'}>Deship. (-$${getUnmortgageCost(tile)})</button>` : ''}
-                ${canMortgage ? `<button type="button" class="btn btn-danger btn-compact" data-mortgage="${tile.id}">Hipotecar (+$${getMortgageValue(tile)})</button>` : ''}
-              </div>
+      ${Array.from(buckets.values())
+        .map(
+          (b) => `
+          <div class="prop-group-block">
+            <div class="prop-group-header" style="--g-color:${b.color}">
+              <span><strong>${esc(b.label)}</strong> · ${b.owned}/${b.total}</span>
+              ${b.full ? '<span class="pill-tag pill-mono">★ Región completa</span>' : ''}
             </div>
-          `;
-        })
+            ${b.ids.map(renderCard).join('')}
+          </div>`,
+        )
         .join('')}
     </div>
   `;
@@ -587,23 +773,33 @@ export function renderRulesHtml(map?:string): string {
       ${map!=='mexico' ? `<div class="rule-item"><p><strong>Cosecha.</strong> Cada nivel de mejora en tus fincas produce $${HARVEST_PER_LEVEL} extra al pasar por la Plaza. Los girasoles indican los niveles construidos.</p></div>` : ''}
       <div class="rule-item">${pxIcon('dice', 20)}<p><strong>Turnos y dados:</strong> Tira 2 dados. Si sacas <em>dobles</em>, vuelves a tirar. Tres dobles seguidos te mandan a la <strong>Cárcel</strong>.</p></div>
       <div class="rule-item">${pxIcon('jail',20)}<p><strong>Cárcel (visita vs preso):</strong> Al caer de paso en la casilla 10 estás <em>solo de visita</em> sin castigo. Si te envían por «Ve a la Cárcel», carta o 3 dobles, puedes salir de 3 formas: <strong>sacar dobles</strong>, <strong>pagar fianza</strong> ($${JAIL_FINE} o la regla de sala) o usar una <strong>Carta de Libertad</strong>. Al 3er intento fallido pagas fianza y avanzas.</p></div>
-      <div class="rule-item">${pxIcon('sun', 20)}<p><strong>Plaza del Gallo (SALIDA):</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong> (o $400 si activas «Doble en Salida»).</p></div>
+      <div class="rule-item">${pxIcon('sun', 20)}<p><strong>${map === 'mexico' ? 'Salida' : 'Plaza del Gallo'}:</strong> Cada vez que pases o caigas aquí cobras <strong>$200</strong> (o $400 si activas «Doble en Salida»).</p></div>
       <div class="rule-item">${pxIcon('hammer', 20)}<p><strong>Comprar o subastar:</strong> Al caer en una propiedad libre puedes comprarla o abrir una <strong>subasta rápida</strong> (15 s).</p></div>
       <div class="rule-item">${pxIcon('barn', 20)}<p><strong>Mejoras 3D y escasez:</strong> Al reunir todas las propiedades del mismo grupo mejoras de forma pareja: <em>${stagesFor(map).join(' → ')}</em>. Con escasez clásica hay ${BANK_HOUSES} casas y ${BANK_HOTELS} haciendas en el banco.</p></div>
-      <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas, hipotecas y bote:</strong> Paga al dueño al visitar su propiedad (un grupo completo duplica la renta base). Si te falta dinero vende mejoras o hipoteca antes de quebrar. Si activas el <em>Bote de Feria</em>, los impuestos y fianzas se acumulan en la casilla 20.</p></div>
+      <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas, hipotecas y bote:</strong> Paga al dueño al visitar su propiedad (un grupo completo duplica la renta base). Hipotecar da 50% en efectivo ($0 renta) y levantarla cuesta +10%. Si activas el <em>Bote de Feria</em>, impuestos y fianzas se acumulan en la casilla 20.</p></div>
       <div class="rule-item">${pxIcon('eye',20)}<p><strong>Espectadores y reglas de casa:</strong> Al crear sala puedes personalizar las reglas de casa y otros amigos pueden entrar con el código en modo <em>Observar</em>.</p></div>
       <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques:</strong> Antes de tirar o al terminar tu jugada, ofrece dinero, Cartas de Libertad o escrituras de zonas sin mejoras. Pulsa Negociar para contraofertar.</p></div>
     </div>
   `;
 }
 
-export function renderWinnerHtml(state: GameState): string {
+export interface WinnerOptions {
+  myPlayerId?: string | null;
+  isSpectator?: boolean;
+  isLocal?: boolean;
+}
+
+export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): string {
   const ranked = [...state.players].sort(
     (a, b) => calculateNetWorth(state, b.id) - calculateNetWorth(state, a.id),
   );
   const winner = state.players.find((p) => p.id === state.winnerId) ?? ranked[0];
   const isCoop = state.config.mode === 'coop';
   const isTeams = state.config.mode === 'teams';
+  const isHost = Boolean(
+    opts.myPlayerId && state.players.find((p) => p.id === opts.myPlayerId)?.isHost,
+  );
+  const canRematch = !opts.isSpectator && (opts.isLocal !== false || isHost);
 
   const heading = isCoop
     ? state.coopWon
@@ -616,6 +812,7 @@ export function renderWinnerHtml(state: GameState): string {
   const topRent = [...state.players].sort((a, b) => b.stats.rentCollected - a.stats.rentCollected)[0];
   const topProps = [...state.players].sort((a, b) => countPlayerProperties(state, b.id) - countPlayerProperties(state, a.id))[0];
   const topBuild = [...state.players].sort((a, b) => b.stats.buildsDone - a.stats.buildsDone)[0];
+  const topBuildCount = topBuild?.stats.buildsDone ?? 0;
 
   return `
     <div class="winner-showcase">
@@ -626,35 +823,60 @@ export function renderWinnerHtml(state: GameState): string {
       <p>Ronda ${state.roundNumber} · ${state.turnNumber} turnos</p>
       ${isCoop ? `<div class="winner-coop tabular">Fondo vecinal: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
       <div class="winner-highlights">
-        <div>${pxIcon('coin', 16)} <span>Rentas</span><strong>${esc(topRent?.name ?? '-')} · $${topRent?.stats.rentCollected ?? 0}</strong></div>
-        <div>${pxIcon('house', 16)} <span>Propiedades</span><strong>${esc(topProps?.name ?? '-')} · ${topProps ? countPlayerProperties(state, topProps.id) : 0}</strong></div>
-        <div>${pxIcon('barn', 16)} <span>Obras</span><strong>${esc(topBuild?.name ?? '-')} · ${topBuild?.stats.buildsDone ?? 0}</strong></div>
+        <div>${pxIcon('coin', 16)} <span>Rentas</span><strong>${topRent && topRent.stats.rentCollected > 0 ? `${esc(topRent.name)} · $${topRent.stats.rentCollected}` : 'Sin cobros'}</strong></div>
+        <div>${pxIcon('house', 16)} <span>Propiedades</span><strong>${topProps ? `${esc(topProps.name)} · ${countPlayerProperties(state, topProps.id)}` : '—'}</strong></div>
+        <div>${pxIcon('barn', 16)} <span>Obras</span><strong>${topBuild && topBuildCount > 0 ? `${esc(topBuild.name)} · ${topBuildCount}` : 'Sin obras'}</strong></div>
       </div>
-      <div class="villager-roster">
-        ${ranked
-          .map(
-            (p, i) => `
-          <div class="villager-card ${i === 0 ? 'is-turn' : ''}" style="--p-color:${p.color};">
-            <div class="rank-num tabular">#${i + 1}</div>
-            <div class="vc-portrait-frame">${pxPortrait(p.avatar, 38)}</div>
-            <div class="vc-body">
-              <div class="vc-name-row">
-                <strong>${esc(p.name)}</strong>
-                ${p.team ? `<span class="pill-tag">${p.team === 'sol' ? 'Sol' : 'Río'}</span>` : ''}
-              </div>
-              <div class="vc-sub">${countPlayerProperties(state, p.id)} prop. · ${p.stats.buildsDone} obras · $${p.stats.rentCollected} rentas · ${p.stats.tradesCompleted} trueques</div>
-            </div>
-            <strong class="winner-worth tabular">$${calculateNetWorth(state, p.id)}</strong>
-          </div>`,
-          )
-          .join('')}
+      <div class="winner-table-wrap">
+        <table class="winner-stats-table tabular">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Jugador</th>
+              <th>Patrimonio</th>
+              <th>Vueltas</th>
+              <th>Rentas</th>
+              <th>Fincas / Obras</th>
+              <th>Cárcel</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ranked
+              .map(
+                (p, i) => `
+              <tr class="${i === 0 ? 'is-winner-row' : ''} ${p.bankrupt ? 'is-bankrupt' : ''}">
+                <td><strong>#${i + 1}</strong></td>
+                <td class="wst-name">
+                  ${pxPortrait(p.avatar, 26)}
+                  <span>
+                    <strong>${esc(p.name)}</strong>
+                    ${p.team ? `<small class="pill-tag">${p.team === 'sol' ? 'Sol' : 'Río'}</small>` : ''}
+                    ${p.bankrupt ? `<small class="pill-tag pill-warn">Quiebra</small>` : ''}
+                  </span>
+                </td>
+                <td><strong>$${calculateNetWorth(state, p.id)}</strong><small>Efec. $${p.money}</small></td>
+                <td>${p.stats.timesPassedStart}</td>
+                <td><span class="wst-in">+$${p.stats.rentCollected}</span><small class="wst-out">−$${p.stats.rentPaid}</small></td>
+                <td>${countPlayerProperties(state, p.id)} · ${p.stats.buildsDone}</td>
+                <td>${p.stats.jailVisits ?? 0}</td>
+              </tr>`,
+              )
+              .join('')}
+          </tbody>
+        </table>
       </div>
       <div class="two-col-actions">
-        <button type="button" class="btn btn-primary btn-hero" id="btn-rematch">
-          ${pxIcon('refresh', 18)} <span>Revancha rápida</span>
-        </button>
+        ${
+          canRematch
+            ? `<button type="button" class="btn btn-primary btn-hero" id="btn-rematch">
+                ${pxIcon('refresh', 18)} <span>Revancha rápida</span>
+              </button>`
+            : `<button type="button" class="btn btn-parchment btn-hero" id="btn-rematch-wait" disabled>
+                ${pxIcon('clock', 18)} <span>${opts.isSpectator ? 'Observando cierre' : 'Esperando al anfitrión'}</span>
+              </button>`
+        }
         <button type="button" class="btn btn-parchment btn-hero" id="btn-reset-lobby">
-          ${pxIcon('door', 18)} <span>Volver a la sala</span>
+          ${pxIcon('door', 18)} <span>${opts.isLocal === false ? 'Volver a la sala' : 'Menú principal'}</span>
         </button>
       </div>
     </div>

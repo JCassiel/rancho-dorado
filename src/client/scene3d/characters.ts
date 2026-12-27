@@ -2,7 +2,7 @@ import { Diorama } from './propertyMeshes';
 import * as THREE from 'three';
 import type { AvatarId } from '../../shared/types';
 
-export type CharacterMood = 'idle' | 'walk' | 'celebrate' | 'sad' | 'wave';
+export type CharacterMood = 'idle' | 'walk' | 'celebrate' | 'sad' | 'wave' | 'nervous';
 
 const HAIR_COLORS = ['#4A3121', '#6E4726', '#2B2118', '#C89B54', '#A64B2A', '#5E4B66'];
 const SKIN_TONES = ['#F2C9A5', '#E5B48C', '#C68E65', '#F7D7BC'];
@@ -28,7 +28,7 @@ export class CharacterRig {
   private jailBars: THREE.Group;
   private stride = 0;
 
-  constructor(private readonly avatar: AvatarId, colorHex: string) {
+  constructor(private readonly avatar: AvatarId, colorHex: string, accentColor?: string) {
     this.seed = Math.random() * 10;
     const hash = avatar.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
@@ -58,7 +58,13 @@ export class CharacterRig {
     );
     ring.position.y = 0.072;
     ring.receiveShadow = true;
-    this.group.add(woodBase, ring);
+    const trim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.018, 6, 20),
+      new THREE.MeshStandardMaterial({ color: accentColor ?? '#F4C430', roughness: 0.32, metalness: 0.42 }),
+    );
+    trim.rotation.x = Math.PI / 2;
+    trim.position.y = 0.098;
+    this.group.add(woodBase, ring, trim);
 
     this.halo = new THREE.Mesh(
       new THREE.TorusGeometry(0.415, 0.03, 6, 28),
@@ -521,7 +527,7 @@ export class CharacterRig {
     this.halo.visible = this.active;
     this.turnPointer.visible = this.active;
     this.jailBars.visible = this.waiting;
-    const sad = this.mood === 'sad' || (this.waiting && this.mood === 'idle');
+    const sad = this.mood === 'sad' || this.mood === 'nervous' || (this.waiting && this.mood === 'idle');
     this.halo.scale.setScalar(reducedMotion ? 1 : 1 + 0.068 * Math.sin(elapsed * 5));
     if (this.active) {
       this.turnPointer.position.y = reducedMotion ? 1.66 : 1.64 + Math.sin(elapsed * 4.2) * 0.12;
@@ -529,7 +535,7 @@ export class CharacterRig {
     }
     this.mouth.rotation.z = sad ? 0 : Math.PI;
     for (const eye of this.eyes)
-      eye.scale.y = sad ? 0.45 : !reducedMotion && (elapsed + this.seed) % 3.7 < 0.102 ? 0.1 : 1;
+      eye.scale.y = this.mood === 'nervous' ? 1.25 : sad ? 0.45 : !reducedMotion && (elapsed + this.seed) % 3.7 < 0.102 ? 0.1 : 1;
     this.bodyPivot.rotation.set(0, 0, 0);
     this.bodyPivot.position.y = 0;
     this.leftLeg.rotation.x = this.rightLeg.rotation.x = 0;
@@ -544,9 +550,10 @@ export class CharacterRig {
     const t = elapsed + this.seed;
     if (this.waiting && this.mood === 'idle') {
       this.bodyPivot.rotation.x = 0.22;
-      this.bodyPivot.position.y = -0.048;
-      this.leftArm.rotation.x = this.rightArm.rotation.x = -1.25;
-      this.bodyPivot.rotation.y = 0.24 * Math.sin(t * 2);
+      this.bodyPivot.position.y = -0.048 + Math.sin(t * 2.6) * 0.012;
+      this.leftArm.rotation.x = this.rightArm.rotation.x = -1.28;
+      this.bodyPivot.rotation.y = 0.28 * Math.sin(t * 2.1);
+      this.rightLeg.rotation.x = Math.max(0, Math.sin(t * 6.5)) * 0.26;
     } else if (this.mood === 'idle') {
       this.bodyPivot.position.y = Math.sin(t * 2.4) * 0.03;
       this.bodyPivot.rotation.y = this.active ? .11*Math.sin(t*1.7) : .22*Math.sin(t*.87);
@@ -567,26 +574,36 @@ export class CharacterRig {
       }
     } else if (this.mood === 'walk') {
       this.stride += dt * 16.5;
-      this.bodyPivot.rotation.x=.1;
-      this.bodyPivot.rotation.y=.14*Math.cos(this.stride);
-      this.leftLeg.rotation.x = Math.sin(this.stride) * 0.65;
-      this.rightLeg.rotation.x = -Math.sin(this.stride) * 0.65;
-      this.leftArm.rotation.x = -Math.sin(this.stride) * 0.55;
-      this.rightArm.rotation.x = Math.sin(this.stride) * 0.55;
-      this.bodyPivot.rotation.z = Math.sin(this.stride) * 0.08;
+      this.bodyPivot.position.y = Math.abs(Math.sin(this.stride)) * 0.06;
+      this.bodyPivot.rotation.x = 0.11;
+      this.bodyPivot.rotation.y = 0.14 * Math.cos(this.stride);
+      this.leftLeg.rotation.x = Math.sin(this.stride) * 0.68;
+      this.rightLeg.rotation.x = -Math.sin(this.stride) * 0.68;
+      this.leftArm.rotation.x = -Math.sin(this.stride) * 0.58;
+      this.rightArm.rotation.x = Math.sin(this.stride) * 0.58;
+      this.bodyPivot.rotation.z = Math.sin(this.stride) * 0.09;
     } else if (this.mood === 'celebrate') {
-      const u = 1 - this.moodTimer/1.32;
+      const u = Math.max(0, Math.min(1, 1 - this.moodTimer/1.32));
       const lift = Math.sin(Math.PI*u);
-      this.bodyPivot.position.y = Math.abs(Math.sin(u*Math.PI*3))*.36*lift;
-      this.bodyPivot.rotation.y = Math.sin(u*12)*.64*lift;
-      this.leftArm.rotation.z = .3+2.25*lift;
-      this.rightArm.rotation.z = -.3-2.25*lift;
+      this.bodyPivot.position.y = Math.abs(Math.sin(u*Math.PI*3))*.38*lift;
+      this.bodyPivot.rotation.y = Math.sin(u*12)*.72*lift;
+      this.leftArm.rotation.z = .3+2.35*lift;
+      this.rightArm.rotation.z = -.3-2.35*lift;
     } else if (this.mood === 'sad') {
-      const bow = Math.sin(Math.PI*this.moodTimer/1.32);
-      this.bodyPivot.position.y = -.075*bow;
-      this.bodyPivot.rotation.x = .36*bow;
-      this.rightArm.rotation.x = -1.34*bow;
-      this.leftArm.rotation.z = .3+.42*bow;
+      const bow = Math.sin(Math.PI*Math.max(0, Math.min(1, this.moodTimer/1.32)));
+      this.bodyPivot.position.y = -.08*bow;
+      this.bodyPivot.rotation.x = .38*bow;
+      this.bodyPivot.rotation.y = Math.sin(elapsed * 9) * 0.16 * bow;
+      this.rightArm.rotation.x = -1.36*bow;
+      this.leftArm.rotation.z = .3+.44*bow;
+    } else if (this.mood === 'nervous') {
+      const u = Math.max(0, Math.min(1, this.moodTimer/1.32));
+      const jolt = Math.sin(Math.PI * u);
+      this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 14)) * 0.09 * jolt;
+      this.bodyPivot.rotation.y = Math.sin(elapsed * 18) * 0.24 * jolt;
+      this.leftArm.rotation.x = this.rightArm.rotation.x = -1.45 * jolt;
+      this.leftArm.rotation.z = 0.72 * jolt;
+      this.rightArm.rotation.z = -0.72 * jolt;
     } else if (this.mood === 'wave') {
       this.bodyPivot.position.y = Math.sin(t * 3) * 0.03;
       this.rightArm.rotation.z = -2.1 + Math.sin(elapsed * 10) * 0.4;

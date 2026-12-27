@@ -430,6 +430,57 @@ export class AudioEngine {
       this.sfxTone(hz, hz, 0.45, 'triangle', 0.17, i * 0.19),
     );
   }
+
+  playTurnStart(): void {
+    this.sfxTone(523.25, 659.25, 0.08, 'sine', 0.12, 0);
+    this.sfxTone(783.99, 783.99, 0.12, 'sine', 0.11, 0.07);
+  }
+
+  playDiceLand(): void {
+    this.sfxTone(165, 110, 0.055, 'triangle', 0.09);
+  }
+
+  playDoubles(): void {
+    this.sfxTone(587.33, 783.99, 0.09, 'triangle', 0.15, 0);
+    this.sfxTone(880, 1174.66, 0.16, 'sine', 0.16, 0.08);
+  }
+
+  playBid(): void {
+    this.sfxTone(466.16, 554.37, 0.07, 'triangle', 0.13);
+  }
+
+  playAuctionWin(): void {
+    this.sfxTone(260, 180, 0.06, 'triangle', 0.14, 0);
+    this.sfxTone(523.25, 659.25, 0.12, 'triangle', 0.16, 0.09);
+    this.sfxTone(783.99, 1046.5, 0.2, 'sine', 0.17, 0.17);
+  }
+
+  playMortgage(): void {
+    this.sfxTone(320, 240, 0.1, 'triangle', 0.13, 0);
+    this.sfxTone(220, 165, 0.12, 'triangle', 0.12, 0.08);
+  }
+
+  playUnmortgage(): void {
+    this.sfxTone(392, 523.25, 0.1, 'triangle', 0.14, 0);
+    this.sfxTone(659.25, 783.99, 0.14, 'sine', 0.15, 0.08);
+  }
+
+  playTradeAlert(): void {
+    this.sfxTone(659.25, 659.25, 0.08, 'sine', 0.12, 0);
+    this.sfxTone(880, 880, 0.14, 'sine', 0.14, 0.09);
+  }
+
+  playTradeComplete(): void {
+    this.sfxTone(523.25, 523.25, 0.08, 'triangle', 0.14, 0);
+    this.sfxTone(659.25, 659.25, 0.08, 'triangle', 0.14, 0.065);
+    this.sfxTone(1046.5, 1046.5, 0.19, 'sine', 0.16, 0.13);
+  }
+
+  playMonopoly(): void {
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+    notes.forEach((hz, i) => this.sfxTone(hz, hz, 0.18, 'triangle', 0.17, i * 0.06));
+  }
+
   dispose() {
     if (typeof window !== 'undefined') {
       window.clearInterval(this.timer);

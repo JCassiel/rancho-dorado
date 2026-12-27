@@ -205,7 +205,8 @@ export function drawFittedName(
     const inkHeight = (lines.length - 1) * lineHeight + ascent + descent;
     if (inkHeight > box.height || ascent + descent > lineHeight) continue;
 
-    const firstLine = box.y + (box.height - inkHeight) / 2 + ascent;
+    const blockHeight = (lines.length - 1) * lineHeight;
+    const firstLine = box.y + (box.height - blockHeight) / 2;
     lines.forEach((text, index) => ctx.fillText(text, box.x + box.width / 2, firstLine + index * lineHeight));
     return;
   }
@@ -254,6 +255,16 @@ export function createTileTexture(
   ctx.fillStyle = visual.mortgaged ? '#cfc8be' : tile.group ? GROUP_META[tile.group].bg : '#ffedbf';
   ctx.fillRect(0, 0, 256, 256);
 
+  // Subtle artisanal adobe / paper grain speckles (kept light so text contrast stays sharp)
+  if (!visual.mortgaged && canPath) {
+    ctx.fillStyle = 'rgba(110, 68, 34, 0.045)';
+    for (let i = 0; i < 18; i++) {
+      const gx = 16 + ((i * 53 + tile.id * 19) % 218);
+      const gy = 98 + ((i * 37 + tile.id * 11) % 136);
+      ctx.fillRect(gx, gy, 5, 3);
+    }
+  }
+
   if (visual.mortgaged && canPath) {
     ctx.save();
     ctx.strokeStyle = 'rgba(73, 41, 29, 0.16)';
@@ -268,29 +279,26 @@ export function createTileTexture(
   }
 
   // Subtle parchment inner sheen for tactile printed-card look
-  ctx.fillStyle = visual.mortgaged ? 'rgba(255,255,255,0.08)' : 'rgba(255,252,240,0.22)';
+  ctx.fillStyle = visual.mortgaged ? 'rgba(255,255,255,0.08)' : 'rgba(255,252,240,0.28)';
   ctx.fillRect(10, 96, 236, 150);
 
-  // Header band
+  // Header band with terracotta/wood bevel
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 256, 93);
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.fillRect(0, 0, 256, 18);
+  ctx.fillStyle = 'rgba(40,20,8,0.18)';
+  ctx.fillRect(0, 86, 256, 7);
 
   if (tile.type === 'jail' && canPath) {
-    // Crisp prison bars vignette + "VISITA" stamp so Jail is unmistakable on the board.
+    // Crisp prison bars vignette on right side away from the 3D cellhouse on the left
     ctx.save();
     ctx.fillStyle = '#272D36';
-    ctx.fillRect(172, 18, 66, 62);
+    ctx.fillRect(172, 18, 66, 60);
     ctx.fillStyle = '#CBD5E1';
-    for (let i = 0; i < 4; i++) ctx.fillRect(181 + i * 15, 22, 5, 54);
+    for (let i = 0; i < 4; i++) ctx.fillRect(181 + i * 15, 22, 5, 52);
     ctx.fillStyle = '#94A3B8';
-    ctx.fillRect(176, 46, 58, 5);
-    ctx.fillStyle = '#FFFDF7';
-    ctx.font = '800 18px "Nunito", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('VISITA', 112, 66);
+    ctx.fillRect(176, 45, 58, 5);
     ctx.restore();
   } else if (tile.type === 'go_to_jail' && canPath) {
     ctx.save();
@@ -307,25 +315,37 @@ export function createTileTexture(
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = getContrastTextColor(color);
   const badgeX = visual.orientation === 'horizontal-left' ? 214 : 42;
-  ctx.font = 'bold 40px sans-serif';
+  const markY = visual.ownerName ? 31 : 46;
+  if (canPath) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 252, 240, 0.22)';
+    ctx.beginPath();
+    ctx.arc(badgeX, markY, visual.ownerName ? 20 : 25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = getContrastTextColor(color);
+  ctx.font = 'bold 38px sans-serif';
   ctx.fillText(tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : tile.type === 'jail' ? '⊞' : tile.type === 'go_to_jail' ? '!' : '✦',
-    badgeX, visual.ownerName ? 32 : 47, 48);
+    badgeX, markY, 44);
   if (visual.ownerName) {
-    const ownerY = 68;
+    const ownerY = 67;
     ctx.fillStyle = visual.ownerColor ?? '#372114';
-    ctx.fillRect(badgeX - 25, ownerY - 15, 50, 30);
+    ctx.fillRect(badgeX - 28, ownerY - 15, 56, 30);
+    ctx.strokeStyle = '#FFFDF5';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(badgeX - 28, ownerY - 15, 56, 30);
     ctx.fillStyle = getContrastTextColor(visual.ownerColor ?? '#372114');
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(visual.ownerSymbol || visual.ownerName.slice(0, 1).toUpperCase(), badgeX - 13, ownerY, 19);
-    ctx.fillText(visual.mortgaged ? 'H' : 'N' + visual.level, badgeX + 9, ownerY, 25);
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText(visual.ownerSymbol || visual.ownerName.slice(0, 1).toUpperCase(), badgeX - 14, ownerY, 20);
+    ctx.fillText(visual.mortgaged ? 'HIP' : 'N' + visual.level, badgeX + 12, ownerY, 26);
     if (!visual.mortgaged && visual.level > 0 && !visual.colorblind && canPath) {
       for (let pip = 0; pip < Math.min(5, visual.level); pip++) {
         const px = visual.orientation === 'horizontal-left' ? 32 + pip * 22 : 224 - pip * 22;
-        ctx.fillStyle = '#FFE082';
+        ctx.fillStyle = pip === 4 ? '#FF7043' : '#FFE082';
         ctx.beginPath();
-        ctx.arc(px, 32, 8.5, 0, Math.PI * 2);
+        ctx.arc(px, 31, 8.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#372114';
         ctx.lineWidth = 2.5;
@@ -336,18 +356,35 @@ export function createTileTexture(
 
   ctx.fillStyle = '#372114';
   if (tile.price != null) {
-    // Keep the text below the pawn footprint while a player visits the lot.
+    // Keep the text cleanly above the price tag and below the pawn footprint while visited.
     const box = visual.occupied
-      ? { x: 20, y: 154, width: 216, height: 58 }
-      : { x: 20, y: 101, width: 216, height: 103 };
-    drawFittedName(ctx, tile.name, box, visual.occupied ? 33 : 43, 3);
-    ctx.font = '800 27px "Nunito", sans-serif';
+      ? { x: 18, y: 148, width: 220, height: 52 }
+      : { x: 18, y: 97, width: 220, height: 96 };
+    drawFittedName(ctx, tile.name, box, visual.occupied ? 31 : 40, 3);
+    ctx.fillStyle = visual.mortgaged ? '#8D2F22' : '#372114';
+    ctx.font = '800 26px "Nunito", sans-serif';
     ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 224);
+  } else if (tile.type === 'jail') {
+    const box = visual.occupied
+      ? { x: 18, y: 146, width: 220, height: 48 }
+      : { x: 18, y: 100, width: 220, height: 92 };
+    drawFittedName(ctx, tile.name, box, visual.occupied ? 38 : 48, 2);
+    if (canPath) {
+      ctx.save();
+      ctx.fillStyle = '#38414E';
+      roundRect(ctx, 48, 204, 160, 30, 12);
+      ctx.fill();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.font = '800 18px "Nunito", sans-serif';
+      ctx.fillText('SOLO VISITA', 128, 220);
+      ctx.restore();
+    }
+    ctx.fillStyle = '#372114';
   } else {
     const box = visual.occupied
-      ? { x: 20, y: 184, width: 216, height: 56 }
-      : { x: 20, y: 105, width: 216, height: 130 };
-    drawFittedName(ctx, tile.name, box, visual.occupied ? 40 : 54, 2);
+      ? { x: 18, y: 182, width: 220, height: 54 }
+      : { x: 18, y: 102, width: 220, height: 132 };
+    drawFittedName(ctx, tile.name, box, visual.occupied ? 38 : 50, 2);
   }
 
   if (visual.ownerColor || (visual.highlighted && visual.highlighted !== 'none')) {
@@ -366,7 +403,7 @@ export function createTileTexture(
     ctx.strokeRect(12, 12, 232, 232);
   }
 
-  // Crisp frame separator around every tile
+  // Crisp frame separator around every tile (required by e2e-grid.mjs!)
   ctx.strokeStyle = '#49291d';
   ctx.lineWidth = 16;
   ctx.strokeRect(0, 0, 256, 256);
@@ -535,7 +572,7 @@ export function createMortgageSignTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#432411';
   ctx.fillRect(0, 0, 256, 128);
 
-  ctx.fillStyle = '#CC593D';
+  ctx.fillStyle = '#B83C28';
   roundRect(ctx, 10, 10, 236, 108, 18);
   ctx.fill();
 
@@ -545,10 +582,80 @@ export function createMortgageSignTexture(): THREE.CanvasTexture {
   ctx.stroke();
 
   ctx.fillStyle = '#FFFDF5';
-  ctx.font = '900 34px Fredoka, system-ui, sans-serif';
+  ctx.font = '900 32px Fredoka, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('HIPOTECA', 128, 66);
+  ctx.fillText('HIPOTECADA', 128, 52);
+  ctx.fillStyle = '#FFE89E';
+  ctx.font = '800 22px Nunito, system-ui, sans-serif';
+  ctx.fillText('$0 RENTA', 128, 86);
 
   return finalizeTexture(canvas, 4);
+}
+
+export function createWoodGrainTexture(baseHex = '#7A4A28', grainHex = '#4E2D16'): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 128);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = grainHex;
+  ctx.globalAlpha = 0.28;
+  for (let i = 0; i < 16; i++) {
+    const y = (i / 16) * 128 + ((i * 7) % 5);
+    ctx.lineWidth = 2 + (i % 3);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(85, y + Math.sin(i) * 6, 170, y - Math.cos(i) * 6, 256, y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const banknoteTexCache = new Map<number, THREE.CanvasTexture>();
+const BANKNOTE_PALETTES: Record<number, { bg: string; edge: string; ink: string }> = {
+  500: { bg: '#E6D4F2', edge: '#6A3A8A', ink: '#3F1C58' },
+  200: { bg: '#CBEAD8', edge: '#1F7A52', ink: '#124A32' },
+  100: { bg: '#F7D2C2', edge: '#B6462B', ink: '#6B2413' },
+  50: { bg: '#F9D3E6', edge: '#B33572', ink: '#6B1942' },
+  20: { bg: '#CDE3F5', edge: '#2A6EA6', ink: '#163F63' },
+  10: { bg: '#FBE8B8', edge: '#B87A18', ink: '#633E08' },
+  5: { bg: '#D6EFE6', edge: '#2B856E', ink: '#154A3D' },
+  1: { bg: '#E8ECD4', edge: '#6D7E3A', ink: '#3A4519' },
+};
+
+export function createBanknoteTexture(denom: number): THREE.CanvasTexture {
+  const key = BANKNOTE_PALETTES[denom] ? denom : 100;
+  const cached = banknoteTexCache.get(key);
+  if (cached) return cached;
+  const pal = BANKNOTE_PALETTES[key];
+  const [canvas, ctx] = makeCanvas(128, 64);
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.strokeStyle = pal.edge;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 122, 58);
+  ctx.strokeStyle = '#FFFDF5';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(9, 9, 110, 46);
+  ctx.fillStyle = pal.edge;
+  ctx.beginPath();
+  ctx.arc(64, 32, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFDF5';
+  ctx.font = '900 18px Fredoka, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`$${key}`, 64, 33);
+  ctx.fillStyle = pal.ink;
+  ctx.font = '800 10px Nunito, sans-serif';
+  ctx.fillText(`${key}`, 20, 19);
+  ctx.fillText(`${key}`, 108, 46);
+  const tex = finalizeTexture(canvas, 2);
+  banknoteTexCache.set(key, tex);
+  return tex;
 }

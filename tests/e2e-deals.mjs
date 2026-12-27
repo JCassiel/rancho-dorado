@@ -43,7 +43,7 @@ try {
     await click('#btn-roll');
     await page.waitForSelector('#btn-buy');
     assert.deepEqual((await game()).lastDice, [4,1]);
-    assert.match(await page.innerText('#route [aria-current]'), /5 · Sur/);
+    assert.match(await page.innerText('#route [aria-current]'), /5 · Ruta Los Adobes/);
     assert.match(await page.innerText('.purchase-quote'), /1075/);
     assert.match(await page.innerText('.purchase-quote'), /35/);
     await page.screenshot({path: 'test-results/buy-'+width+'.png'});

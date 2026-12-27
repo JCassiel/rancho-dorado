@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createMortgageSignTexture, drawFittedName } from './textures';
+import { createFlagTexture, createMortgageSignTexture, drawFittedName } from './textures';
 
 // Bake each little diorama into one vertex-coloured mesh, including the trim.
 export class Diorama {
@@ -449,45 +449,93 @@ export function createSpecialTileProp(tileId: number, tileType: string, isCity =
   const cone = art.cone.bind(art);
 
   if (tileId === 0) {
-    // Plaza del Gallo / Salida: welcoming wooden ranch arch with golden sun finial
+    // Salida / Plaza del Gallo: adobe & terracotta welcome arch with golden sun rooster finial & garlands
+    box('#D8C096', 0, 0.03, 0, 2.2, 0.06, 0.72);
     for (const k of [-1, 1]) {
-      box('#7D4826', k * 0.78, 0.56, 0, 0.16, 1.12, 0.16);
-      box('#542F27', k * 0.78, 0.1, 0, 0.28, 0.2, 0.28);
+      box('#A69682', k * 0.84, 0.1, 0, 0.34, 0.2, 0.34);
+      box('#F5E1BE', k * 0.84, 0.62, 0, 0.22, 0.94, 0.22);
+      box('#C4512D', k * 0.84, 1.09, 0, 0.32, 0.1, 0.32);
+      ball('#FFD04E', k * 0.84, 1.24, 0, 0.09);
     }
-    box('#9E5B30', 0, 1.12, 0, 1.92, 0.18, 0.2);
-    box('#FFD04E', 0, 1.28, 0, 1.12, 0.12, 0.14);
-    ball('#FFE37A', 0, 1.48, 0, 0.2);
-    for (const k of [-1, 1]) ball('#E4432F', k * 0.88, 1.22, 0, 0.12);
-    g.position.set(0, 0, -1.25);
+    box('#8C4E27', 0, 1.15, 0, 2.02, 0.18, 0.24);
+    // Terracotta roof ridge tiles
+    for (let i = -3; i <= 3; i++) {
+      cyl(i % 2 ? '#C44A2C' : '#D9643A', i * 0.26, 1.28, 0, 0.08, 0.08, 0.28, 6);
+    }
+    // Golden solar medallion & rooster crest
+    cyl('#F5C43E', 0, 1.48, 0.02, 0.26, 0.26, 0.08, 12);
+    ball('#FFE68C', 0, 1.48, 0.06, 0.14);
+    box('#C9382B', 0, 1.76, 0.02, 0.08, 0.14, 0.14);
+    // Festive corner garlands
+    for (const k of [-1, 1]) {
+      for (let n = 0; n < 3; n++) {
+        ball(n % 2 ? '#29A39A' : '#E8533E', k * (0.28 + n * 0.16), 1.01 - Math.sin((n + 1) * 0.9) * 0.08, 0.11, 0.055);
+      }
+    }
+    g.position.set(0, 0, -1.24);
   } else if (tileId === 10) {
-    // Cárcel de pueblo: stone cellhouse with iron bars & warm lantern
-    box('#737B84', 0, 0.36, -0.08, 1.08, 0.72, 0.72);
-    box('#5A4636', 0, 0.76, -0.08, 1.18, 0.14, 0.84);
-    box('#2D333B', 0, 0.32, 0.29, 0.62, 0.52, 0.06);
-    for (let i = -1; i <= 1; i++) box('#D4DCE3', i * 0.18, 0.32, 0.32, 0.055, 0.5, 0.055);
-    box('#D4DCE3', 0, 0.32, 0.325, 0.6, 0.05, 0.05);
-    box('#3F4752', -0.66, 0.42, 0.18, 0.08, 0.84, 0.08);
-    ball('#FFE380', -0.66, 0.86, 0.18, 0.11);
+    // Cárcel: adobe/stone comisaría cellhouse tucked cleanly in inner corner with barred window, lantern & bench
+    box('#8E867B', 0, 0.03, 0.12, 1.46, 0.06, 1.24);
+    box('#777F88', -0.06, 0.42, -0.14, 1.16, 0.78, 0.76);
+    box('#5A4636', -0.06, 0.84, -0.14, 1.28, 0.1, 0.9);
+    // Terracotta overhang tiles
+    for (let i = -2; i <= 2; i++) {
+      box(i % 2 ? '#B84B32' : '#9E3E2A', -0.06 + i * 0.24, 0.9, -0.14, 0.22, 0.07, 0.94);
+    }
+    // Cell bars window
+    box('#222831', -0.06, 0.42, 0.25, 0.68, 0.54, 0.06);
+    for (let i = -2; i <= 2; i++) {
+      box('#D4DCE3', -0.06 + i * 0.13, 0.42, 0.29, 0.045, 0.52, 0.045);
+    }
+    box('#94A3B8', -0.06, 0.42, 0.295, 0.66, 0.045, 0.045);
+    // Iron lantern post & warm light
+    box('#38404B', 0.56, 0.45, 0.22, 0.07, 0.9, 0.07);
+    box('#38404B', 0.46, 0.88, 0.22, 0.24, 0.06, 0.06);
+    ball('#FFE380', 0.36, 0.82, 0.22, 0.11);
+    // Small visitor bench outside
+    box('#8C552B', -0.12, 0.18, 0.56, 0.56, 0.06, 0.18);
+    for (const lx of [-0.34, 0.1]) box('#5C341B', lx, 0.1, 0.56, 0.07, 0.18, 0.16);
     g.position.set(-0.92, 0, -1.16);
   } else if (tileId === 20) {
-    // Pradera de Feria / Kiosco: octagonal festive pavilion
-    cyl('#D8C099', 0, 0.1, 0, 0.82, 0.88, 0.2, 8);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      box(white, Math.cos(a) * 0.62, 0.52, Math.sin(a) * 0.62, 0.08, 0.74, 0.08);
+    // Descanso — Pradera de Feria / Kiosco: octagonal quarry-stone gazebo with balustrade, roof cupola & bench
+    cyl('#BFA988', 0, 0.08, 0, 0.94, 0.98, 0.16, 8);
+    cyl('#DFC9A4', 0, 0.19, 0, 0.84, 0.88, 0.08, 8);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const px = Math.cos(a) * 0.72;
+      const pz = Math.sin(a) * 0.72;
+      box('#FFF5DE', px, 0.58, pz, 0.075, 0.72, 0.075);
+      // Low balustrade segments on 6 sides
+      if (i !== 1 && i !== 2) {
+        const na = ((i + 1) / 8) * Math.PI * 2;
+        const mx = (px + Math.cos(na) * 0.72) * 0.5;
+        const mz = (pz + Math.sin(na) * 0.72) * 0.5;
+        box(isCity ? '#287D82' : '#9A5A32', mx, 0.34, mz, 0.52, 0.07, 0.06, 0, -a - Math.PI / 8);
+      }
     }
-    cone(isCity ? '#288E87' : '#D9533D', 0, 1.14, 0, 0.95, 0.55, 8);
-    ball('#FFD04E', 0, 1.48, 0, 0.14);
-    g.position.set(0, 0, -1.15);
+    cone(isCity ? '#1F8582' : '#C94E38', 0, 1.14, 0, 1.0, 0.44, 8);
+    cone(isCity ? '#F4C43E' : '#F4B840', 0, 1.4, 0, 0.56, 0.24, 8);
+    ball('#FFE37A', 0, 1.58, 0, 0.12);
+    // Warm kiosk hanging lantern
+    ball('#FFF1A8', 0, 0.9, 0, 0.09);
+    g.position.set(0, 0, -1.16);
   } else if (tileId === 30) {
-    // Ve a la Cárcel: red alert signpost & beacon directing toward tile 10
-    box('#4A2E1B', 0, 0.58, 0, 0.14, 1.16, 0.14);
-    box('#C8382C', 0.28, 0.92, 0, 0.68, 0.22, 0.09, -0.06);
-    box('#2D333B', -0.22, 0.68, 0, 0.52, 0.2, 0.09, 0.06);
-    box('#D4DCE3', -0.34, 0.68, 0.055, 0.04, 0.16, 0.02);
-    box('#D4DCE3', -0.22, 0.68, 0.055, 0.04, 0.16, 0.02);
-    ball('#FF5A4E', 0, 1.24, 0, 0.14);
-    g.position.set(0.95, 0, -1.15);
+    // Ve a la Cárcel: striped checkpoint gate, guard post & red warning beacon
+    box('#8E867B', -0.08, 0.03, 0, 1.24, 0.06, 0.78);
+    box('#4A2E1B', 0.28, 0.58, -0.08, 0.16, 1.16, 0.16);
+    box('#D8C7A8', 0.28, 0.1, -0.08, 0.34, 0.2, 0.34);
+    // Striped boom barrier arm
+    for (let i = 0; i < 4; i++) {
+      box(i % 2 === 0 ? '#D93B2B' : '#FFF8EA', 0.12 - i * 0.24, 0.58, 0.14, 0.24, 0.1, 0.08);
+    }
+    // Red warning sign plate with mini bars icon
+    box('#C8382C', 0.04, 0.94, -0.08, 0.74, 0.24, 0.1, -0.04);
+    box('#222831', -0.44, 0.94, -0.08, 0.28, 0.24, 0.1, 0.04);
+    for (let i = -1; i <= 1; i++) box('#D4DCE3', -0.44 + i * 0.075, 0.94, -0.02, 0.03, 0.18, 0.02);
+    // Beacon lamp
+    cyl('#38404B', 0.28, 1.18, -0.08, 0.1, 0.12, 0.08, 8);
+    ball('#FF5A4E', 0.28, 1.3, -0.08, 0.13);
+    g.position.set(0.84, 0, -1.16);
   } else if (tileType === 'chance') {
     // Tablón / Pregón wooden bulletin board
     for (const k of [-1, 1]) box('#6B3E22', k * 0.38, 0.42, 0, 0.09, 0.84, 0.09);
@@ -520,21 +568,30 @@ export function createSpecialTileProp(tileId: number, tileType: string, isCity =
   return g;
 }
 
+const flagTexCache = new Map<string, T.CanvasTexture>();
+
 export class PropertyVisualizer {
   readonly group = new T.Group();
   private house: T.Mesh;
   private crop?: T.Mesh;
+  private level1Extra?: T.Mesh;
   private flagGroup: T.Group;
+  private flagClothMesh: T.Mesh;
   private flagClothMat: T.MeshStandardMaterial;
+  private lastFlagKey = '';
   private mortgageSign: T.Mesh;
   private upgradeGroups: T.Mesh[] = [];
+  private stagePops: number[] = [];
   private level = -1;
+  private mortgaged = false;
   private pop = 0;
   private flagPop = 0;
+  private flagPhase = 0;
   private hadOwner = false;
   private baseScale = 1;
 
   constructor(id: number, label?: string) {
+    this.flagPhase = id * 0.7;
     this.house = label ? storefront(id, label) : landmark(id);
     this.house.rotation.y = label ? -0.045 : -0.08;
     this.house.userData.tileId = id;
@@ -555,40 +612,60 @@ export class PropertyVisualizer {
       this.crop = bed.bake();
       this.crop.userData.tileId = id;
       this.group.add(this.crop);
+    } else {
+      // Barrio del Comal Level 1 visible 3D upgrade: floral planters & market crates under awning
+      const u1 = new Diorama();
+      for (const sx of [-0.62, 0.62]) {
+        u1.box('#B86B43', sx, 0.11, 0.64, 0.28, 0.22, 0.24);
+        u1.ball('#3D8B4C', sx, 0.26, 0.64, 0.13);
+        u1.ball('#F4B83E', sx - 0.05, 0.34, 0.68, 0.065);
+        u1.ball('#E94E77', sx + 0.06, 0.33, 0.65, 0.06);
+      }
+      u1.box('#9C6539', 0, 0.09, 0.68, 0.38, 0.18, 0.22);
+      u1.ball('#E55934', -0.09, 0.21, 0.68, 0.065);
+      u1.ball('#F6C851', 0.02, 0.21, 0.68, 0.065);
+      u1.ball('#5BB36A', 0.11, 0.21, 0.68, 0.065);
+      this.level1Extra = u1.bake();
+      this.level1Extra.userData.tileId = id;
+      this.level1Extra.visible = false;
+      this.group.add(this.level1Extra);
     }
 
-    // Staged 3D upgrades (visible as level increases from 1 to 5)
+    // Staged 3D upgrades (visible as level increases from 2 to 5)
     // Level 2: cozy wooden porch / awning annex
     const u2 = new Diorama();
-    u2.box('#C88D56', -0.96, 0.24, -0.05, 0.42, 0.42, 0.62);
-    u2.box(red, -0.96, 0.5, -0.05, 0.52, 0.1, 0.72, 0.22);
-    u2.box(white, -0.96, 0.24, 0.27, 0.18, 0.22, 0.04);
+    u2.box('#C88D56', -0.94, 0.24, -0.05, 0.42, 0.42, 0.62);
+    u2.box(red, -0.94, 0.5, -0.05, 0.52, 0.1, 0.72, 0.22);
+    u2.box(white, -0.94, 0.24, 0.27, 0.18, 0.22, 0.04);
     const m2 = u2.bake();
     m2.userData.tileId = id;
     m2.visible = false;
     this.upgradeGroups.push(m2);
+    this.stagePops.push(0);
     this.group.add(m2);
 
     // Level 3: secondary barn wing on the right side
     const u3 = new Diorama();
-    u3.box('#B84B36', 0.96, 0.38, -0.08, 0.48, 0.66, 0.68);
-    u3.cone('#5C3426', 0.96, 0.88, -0.08, 0.46, 0.42, 4, Math.PI / 4);
-    u3.box(white, 0.96, 0.26, 0.27, 0.24, 0.36, 0.04);
+    u3.box('#B84B36', 0.94, 0.38, -0.08, 0.48, 0.66, 0.68);
+    u3.cone('#5C3426', 0.94, 0.88, -0.08, 0.46, 0.42, 4, Math.PI / 4);
+    u3.box(white, 0.94, 0.26, 0.27, 0.24, 0.36, 0.04);
     const m3 = u3.bake();
     m3.userData.tileId = id;
     m3.visible = false;
     this.upgradeGroups.push(m3);
+    this.stagePops.push(0);
     this.group.add(m3);
 
     // Level 4: tall agricultural silo / lookout tower
     const u4 = new Diorama();
-    u4.cyl('#C9D2CE', 0.82, 0.74, -0.52, 0.24, 0.26, 1.38, 10);
-    u4.cone(teal, 0.82, 1.62, -0.52, 0.29, 0.38, 10);
-    u4.ball(honey, 0.82, 1.85, -0.52, 0.07);
+    u4.cyl('#C9D2CE', 0.8, 0.74, -0.5, 0.24, 0.26, 1.38, 10);
+    u4.cone(teal, 0.8, 1.62, -0.5, 0.29, 0.38, 10);
+    u4.ball(honey, 0.8, 1.85, -0.5, 0.07);
     const m4 = u4.bake();
     m4.userData.tileId = id;
     m4.visible = false;
     this.upgradeGroups.push(m4);
+    this.stagePops.push(0);
     this.group.add(m4);
 
     // Level 5: golden estate cupola & celebratory pennant trim
@@ -601,31 +678,32 @@ export class PropertyVisualizer {
     m5.userData.tileId = id;
     m5.visible = false;
     this.upgradeGroups.push(m5);
+    this.stagePops.push(0);
     this.group.add(m5);
 
-    // Owner flagpole standing clearly beside the lot
+    // Owner flagpole standing clearly beside the lot with emblem texture
     this.flagGroup = new T.Group();
-    this.flagGroup.position.set(-0.98, 0, 0.58);
+    this.flagGroup.position.set(-0.98, 0, 0.56);
     const pole = new T.Mesh(
-      new T.CylinderGeometry(0.035, 0.045, 1.55, 6),
+      new T.CylinderGeometry(0.04, 0.052, 1.88, 6),
       new T.MeshStandardMaterial({ color: '#5C341B', roughness: 0.78 }),
     );
-    pole.position.y = 0.77;
+    pole.position.y = 0.94;
     pole.castShadow = true;
     const finial = new T.Mesh(
-      new T.SphereGeometry(0.085, 8, 6),
-      new T.MeshStandardMaterial({ color: '#F4C430', roughness: 0.3, metalness: 0.55 }),
+      new T.SphereGeometry(0.1, 8, 6),
+      new T.MeshStandardMaterial({ color: '#F4C430', roughness: 0.28, metalness: 0.6 }),
     );
-    finial.position.y = 1.58;
+    finial.position.y = 1.9;
     this.flagClothMat = new T.MeshStandardMaterial({
-      color: '#D9642B',
-      roughness: 0.65,
+      color: '#ffffff',
+      roughness: 0.62,
       side: T.DoubleSide,
     });
-    const cloth = new T.Mesh(new T.BoxGeometry(0.56, 0.32, 0.04), this.flagClothMat);
-    cloth.position.set(0.28, 1.34, 0);
-    cloth.castShadow = true;
-    this.flagGroup.add(pole, finial, cloth);
+    this.flagClothMesh = new T.Mesh(new T.BoxGeometry(0.72, 0.44, 0.04), this.flagClothMat);
+    this.flagClothMesh.position.set(0.37, 1.62, 0);
+    this.flagClothMesh.castShadow = true;
+    this.flagGroup.add(pole, finial, this.flagClothMesh);
     this.flagGroup.visible = false;
     this.flagGroup.traverse((o) => {
       o.userData.tileId = id;
@@ -635,39 +713,75 @@ export class PropertyVisualizer {
     // Tilted HIPOTECA sign visible when mortgaged
     const mortTex = createMortgageSignTexture();
     this.mortgageSign = new T.Mesh(
-      new T.PlaneGeometry(1.36, 0.68),
+      new T.PlaneGeometry(1.48, 0.74),
       new T.MeshBasicMaterial({ map: mortTex, side: T.DoubleSide }),
     );
-    this.mortgageSign.position.set(0, 0.92, 0.68);
+    this.mortgageSign.position.set(0, 0.96, 0.68);
     this.mortgageSign.rotation.x = -0.38;
     this.mortgageSign.visible = false;
     this.mortgageSign.userData.tileId = id;
     this.group.add(this.mortgageSign);
   }
 
-  updateState(level: number, mortgaged: boolean, ownerColor?: string | null) {
-    if (this.level >= 0 && level > this.level) {
+  updateState(
+    level: number,
+    mortgaged: boolean,
+    ownerColor?: string | null,
+    ownerInitial?: string | null,
+    ownerSymbol?: string | null,
+    colorblind = false,
+  ) {
+    const prevLevel = this.level;
+    if (prevLevel >= 0 && level > prevLevel) {
       this.baseScale = this.group.scale.x || 1;
-      this.pop = 0.55;
+      this.pop = 0.58;
+      for (let i = 0; i < this.upgradeGroups.length; i++) {
+        const stageLevel = i + 2;
+        if (level >= stageLevel && prevLevel < stageLevel) {
+          this.stagePops[i] = 0.62;
+        }
+      }
     }
     this.level = level;
+    this.mortgaged = mortgaged;
     if (this.crop) {
       const geometry = this.crop.geometry;
       geometry.setDrawRange(0, (geometry.attributes.position.count * Math.min(5, Math.max(0, level))) / 5);
       this.crop.visible = level > 0 && !mortgaged;
+    }
+    if (this.level1Extra) {
+      this.level1Extra.visible = level >= 1 && !mortgaged;
     }
     this.upgradeGroups.forEach((mesh, idx) => {
       mesh.visible = !mortgaged && level >= idx + 2;
     });
     this.house.scale.y = mortgaged ? 0.72 : 1 + Math.min(level, 5) * 0.07;
     this.house.scale.x = this.house.scale.z = mortgaged ? 0.84 : 1;
-    (this.house.material as T.MeshStandardMaterial).color.set(mortgaged ? '#8E8E9E' : '#ffffff');
+    (this.house.material as T.MeshStandardMaterial).color.set(mortgaged ? '#8A8A9A' : '#ffffff');
 
     if (ownerColor) {
-      if (!this.hadOwner && this.level >= 0) this.flagPop = 0.42;
+      if (!this.hadOwner && prevLevel >= 0) this.flagPop = 0.48;
       this.hadOwner = true;
       this.flagGroup.visible = true;
-      this.flagClothMat.color.set(ownerColor);
+      const initial = (ownerInitial || 'R').slice(0, 1).toUpperCase();
+      const sym = ownerSymbol || '●';
+      const flagKey = `${ownerColor}|${initial}|${sym}|${colorblind ? 1 : 0}`;
+      if (flagKey !== this.lastFlagKey) {
+        this.lastFlagKey = flagKey;
+        let tex = flagTexCache.get(flagKey);
+        if (!tex) {
+          tex = createFlagTexture(ownerColor, initial, sym, colorblind);
+          flagTexCache.set(flagKey, tex);
+        }
+        this.flagClothMat.map = tex;
+        this.flagClothMat.color.set(mortgaged ? '#A5A0A0' : '#FFFFFF');
+        this.flagClothMat.needsUpdate = true;
+      } else {
+        this.flagClothMat.color.set(mortgaged ? '#A5A0A0' : '#FFFFFF');
+      }
+      // Half-mast & drooped when mortgaged
+      this.flagClothMesh.position.y = mortgaged ? 1.04 : 1.62;
+      this.flagClothMesh.rotation.z = mortgaged ? -0.22 : 0;
     } else {
       this.hadOwner = false;
       this.flagGroup.visible = false;
@@ -679,20 +793,37 @@ export class PropertyVisualizer {
   update(dt: number, reduced: boolean) {
     if (this.flagPop > 0) {
       this.flagPop = reduced ? 0 : Math.max(0, this.flagPop - dt);
-      const t = 1 - this.flagPop / 0.42;
-      const bounce = reduced ? 1 : 1 + Math.sin(t * Math.PI) * 0.35;
+      const t = 1 - this.flagPop / 0.48;
+      const bounce = reduced ? 1 : 1 + Math.sin(t * Math.PI) * 0.38;
       this.flagGroup.scale.setScalar(bounce);
+    }
+    if (this.flagGroup.visible && !reduced && !this.mortgaged) {
+      this.flagPhase += dt * 3.4;
+      this.flagClothMesh.rotation.y = Math.sin(this.flagPhase) * 0.14;
+    }
+    for (let i = 0; i < this.stagePops.length; i++) {
+      if (this.stagePops[i] > 0) {
+        this.stagePops[i] = reduced ? 0 : Math.max(0, this.stagePops[i] - dt);
+        const t = 1 - this.stagePops[i] / 0.62;
+        const overshoot = reduced ? 1 : t < 1 ? Math.sin(t * Math.PI * 0.85) * 1.15 : 1;
+        const s = Math.max(0.05, overshoot);
+        this.upgradeGroups[i].scale.set(1, s, 1);
+      } else if (this.upgradeGroups[i].scale.y !== 1) {
+        this.upgradeGroups[i].scale.set(1, 1, 1);
+      }
     }
     if (!this.pop) return;
     this.pop = reduced ? 0 : Math.max(0, this.pop - dt);
     const s = this.baseScale || this.group.scale.x;
-    this.group.scale.y = s * (1 + Math.sin(this.pop * 11) * this.pop * 0.42);
+    this.group.scale.y = s * (1 + Math.sin(this.pop * 11) * this.pop * 0.38);
   }
 
   dispose() {
     for (const sign of this.house.children) if (sign instanceof T.Mesh) sign.material.map?.dispose();
     this.crop?.geometry.dispose();
     if (this.crop) (this.crop.material as T.Material).dispose();
+    this.level1Extra?.geometry.dispose();
+    if (this.level1Extra) (this.level1Extra.material as T.Material).dispose();
     for (const ug of this.upgradeGroups) {
       ug.geometry.dispose();
       (ug.material as T.Material).dispose();
@@ -700,9 +831,12 @@ export class PropertyVisualizer {
     this.flagGroup.traverse((o) => {
       if (o instanceof T.Mesh) {
         o.geometry.dispose();
-        (o.material as T.Material).dispose();
+        // Keep shared cached flag textures alive across instances
+        const mat = o.material as T.MeshStandardMaterial;
+        if (mat !== this.flagClothMat) mat.dispose();
       }
     });
+    this.flagClothMat.dispose();
     this.mortgageSign.geometry.dispose();
     const mm = this.mortgageSign.material as T.MeshBasicMaterial;
     mm.map?.dispose();

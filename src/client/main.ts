@@ -37,14 +37,17 @@ import {
   type PlayerProfile,
   type TextScale,
 } from './progression';
+import { CharacterPreview3D } from './scene3d/characterPreview';
 import { RanchoWorld3D } from './scene3d/world';
 import {
   renderActionDock,
+  renderBankModalHtml,
   renderCardDrawnModalHtml,
   renderMyPropertiesHtml,
   renderPlayersModalHtml,
   renderRulesHtml,
   renderTileInspectorHtml,
+  renderTuristaBillsHtml,
   renderWinnerHtml,
 } from './ui/controls';
 import { renderLobby } from './ui/lobby';
@@ -62,6 +65,7 @@ type ModalType =
   | 'chat'
   | 'tile'
   | 'card'
+  | 'bank'
   | 'achievements'
   | 'settings'
   | 'tutorial';
@@ -72,6 +76,7 @@ const DEFAULT_HOUSE_RULES: HouseRules = {
   doubleOnStart: false,
   noRentInJail: false,
   buildingScarcity: true,
+  valleyEvents: false,
   jailFine: 50,
 };
 
@@ -108,6 +113,13 @@ let moving = false;
 let handoff = false;
 let botDifficulty: BotDifficulty = 'medium';
 let houseRules: HouseRules = { ...DEFAULT_HOUSE_RULES };
+let turnTimerSec: number | null = null;
+let lobbyPreview3d: CharacterPreview3D | null = null;
+let botCardTimer: number | null = null;
+let preMoveMoney: number | null = null;
+let lastTurnOwnerId = '';
+let lastTradeAlertId = '';
+let pendingCardOpen = false;
 let joinCode = urlCode || saved?.roomCode || '';
 let busy = false;
 let connected = false;
@@ -320,8 +332,17 @@ function processMoneyEvents(nextState: GameState): void {
     if(ev.kind==='coop') continue;
     showFloatingMoney(ev);
     world3d?.spawnMoneyEvent(ev, nextState);
-    if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta<0) world3d?.celebratePlayer(ev.playerId);
-    else if (ev.kind!=='festival') world3d?.setPlayerMood(ev.playerId, ev.delta < 0 ? 'sad' : 'wave');
+    if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta < 0) {
+      world3d?.celebratePlayer(ev.playerId);
+      if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.85);
+    } else if (ev.kind === 'rent' && ev.delta < 0) {
+      world3d?.setPlayerMood(ev.playerId, 'nervous');
+      if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.86);
+    } else if (ev.kind === 'rent' && ev.delta > 0) {
+      world3d?.celebratePlayer(ev.playerId);
+    } else if (ev.kind !== 'festival') {
+      world3d?.setPlayerMood(ev.playerId, ev.delta < 0 ? 'sad' : 'celebrate');
+    }
 
     if (ev.kind === 'festival' && ev.reason.includes('Bote')) {
       audio.playJackpot();
@@ -329,8 +350,16 @@ function processMoneyEvents(nextState: GameState): void {
       audio.playStartCelebration();
     } else if (ev.kind === 'buy' && ev.delta < 0) {
       audio.playBuy();
+    } else if (ev.kind === 'auction' && ev.delta < 0) {
+      audio.playAuctionWin();
     } else if (ev.kind === 'build') {
       audio.playBuild();
+    } else if (ev.kind === 'mortgage' && ev.delta > 0) {
+      audio.playMortgage();
+    } else if (ev.kind === 'mortgage' && ev.delta < 0) {
+      audio.playUnmortgage();
+    } else if (ev.kind === 'trade') {
+      audio.playTradeComplete();
     } else if (ev.kind === 'rent' && ev.delta < 0) {
       audio.playRent();
     } else if (ev.delta > 0) {
@@ -353,9 +382,13 @@ function handleIncomingState(nextState: GameState): void {
   }
 
   if (state.phase !== 'lobby') {
-    if (prev?.phase === 'lobby' && !localCtrl && !isSpectator) {
+    if ((prev?.phase === 'lobby' || prev?.phase === 'finished') && state.phase === 'rolling' && !localCtrl && !isSpectator) {
       profile = recordGameStart(profile);
       saveProfile(profile);
+      if (prev.phase === 'finished') {
+        lastMyMoney = null;
+        activeModal = null;
+      }
     }
     if (!prev && !localCtrl) {
       lastProcessedMoneySeq=state.recentMoneyEvents.at(-1)?.seq ?? 0;
@@ -364,6 +397,28 @@ function handleIncomingState(nextState: GameState): void {
       lastEmoteChatId=state.chat.at(-1)?.id ?? '';
     }
     if (!gameShellMounted) mountGameShell();
+
+    // Detect turn start chime for my turn
+    const turnOwnerId = state.turnOrder[state.currentTurnIndex] ?? '';
+    if (prev && turnOwnerId !== lastTurnOwnerId) {
+      lastTurnOwnerId = turnOwnerId;
+      if (myPlayerId && !isSpectator && turnOwnerId === myPlayerId && state.phase === 'rolling') {
+        audio.playTurnStart();
+      }
+    }
+
+    // Detect incoming trade alert chime
+    if (prev && state.pendingTrade && state.pendingTrade.id !== lastTradeAlertId) {
+      lastTradeAlertId = state.pendingTrade.id;
+      if (myPlayerId && !isSpectator && state.pendingTrade.toId === myPlayerId) {
+        audio.playTradeAlert();
+      }
+    }
+
+    // Detect auction bid sound
+    if (prev?.auction && state.auction && state.auction.highestBid > prev.auction.highestBid) {
+      audio.playBid();
+    }
 
     // Detect jail escape sound
     if (prev) {
@@ -378,7 +433,10 @@ function handleIncomingState(nextState: GameState): void {
 
     if(prev && state.lastDice && fxLayerEl && state.players.some(p=>
       p.stats.turnsTaken > (prev.players.find(old=>old.id===p.id)?.stats.turnsTaken ?? p.stats.turnsTaken)
-    )) showRoll(fxLayerEl,state.lastDice);
+    )) {
+      showRoll(fxLayerEl,state.lastDice);
+      if (state.lastDice[0] === state.lastDice[1]) audio.playDoubles();
+    }
     const move = state.lastMove;
     const animate = !!(move && move.seq > lastAnimatedMoveSeq && prev);
     world3d?.syncState(
@@ -392,13 +450,16 @@ function handleIncomingState(nextState: GameState): void {
     if (myPlayerId && !isSpectator) {
       const me = state.players.find((p) => p.id === myPlayerId);
       if (me) {
-        if (lastMyMoney !== null && me.money !== lastMyMoney) {
+        if (animate && preMoveMoney === null) {
+          preMoveMoney = lastMyMoney ?? me.money;
+        }
+        if (!animate && !moving && lastMyMoney !== null && me.money !== lastMyMoney) {
           myMoneyFlash = me.money > lastMyMoney ? 'up' : 'down';
           window.setTimeout(() => {
             myMoneyFlash = '';
           }, 650);
         }
-        lastMyMoney = me.money;
+        if (!animate && !moving) lastMyMoney = me.money;
       }
     }
 
@@ -420,13 +481,27 @@ function handleIncomingState(nextState: GameState): void {
       unreadChatCount = state.chat.length - lastSeenChatCount;
     }
 
-    // Detect newly drawn Chance / Community card and open Card Showcase Modal
+    // Detect newly drawn Chance / Community card — defer until pawn finishes walking
     if (state.lastCard && state.lastCard.seq > lastSeenCardSeq) {
       lastSeenCardSeq = state.lastCard.seq;
       if (prev) {
-        audio.playCard();
-        if (activeModal === null || activeModal === 'card') {
-          activeModal = 'card';
+        if (animate || moving) {
+          pendingCardOpen = true;
+        } else {
+          audio.playCard();
+          if (activeModal === null || activeModal === 'card') {
+            activeModal = 'card';
+            const drawer = state.players.find((p) => p.id === state!.lastCard?.playerId);
+            if (drawer?.isBot && !isSpectator) {
+              if (botCardTimer) clearTimeout(botCardTimer);
+              botCardTimer = window.setTimeout(() => {
+                if (activeModal === 'card') {
+                  activeModal = null;
+                  renderHudAndModal();
+                }
+              }, profile.settings.fastAnimations ? 1100 : 2000);
+            }
+          }
         }
       }
     }
@@ -445,7 +520,33 @@ function handleIncomingState(nextState: GameState): void {
         move.passedStart,
         () => {
           moving = false;
-          if (state) processMoneyEvents(state);
+          preMoveMoney = null;
+          if (state) {
+            const meNow = myPlayerId ? state.players.find((p) => p.id === myPlayerId) : undefined;
+            if (meNow && lastMyMoney !== null && meNow.money !== lastMyMoney) {
+              myMoneyFlash = meNow.money > lastMyMoney ? 'up' : 'down';
+              window.setTimeout(() => { myMoneyFlash = ''; }, 650);
+            }
+            if (meNow) lastMyMoney = meNow.money;
+            processMoneyEvents(state);
+            if (pendingCardOpen && state.lastCard) {
+              pendingCardOpen = false;
+              audio.playCard();
+              if (activeModal === null || activeModal === 'card') {
+                activeModal = 'card';
+                const drawer = state.players.find((p) => p.id === state!.lastCard?.playerId);
+                if (drawer?.isBot && !isSpectator) {
+                  if (botCardTimer) clearTimeout(botCardTimer);
+                  botCardTimer = window.setTimeout(() => {
+                    if (activeModal === 'card') {
+                      activeModal = null;
+                      renderHudAndModal();
+                    }
+                  }, profile.settings.fastAnimations ? 1100 : 2000);
+                }
+              }
+            }
+          }
           renderHudAndModal();
         },
       );
@@ -557,6 +658,8 @@ function handleIncomingState(nextState: GameState): void {
 }
 
 function mountGameShell(): void {
+  lobbyPreview3d?.dispose();
+  lobbyPreview3d = null;
   root.innerHTML = `
     <div class="game-shell">
       <div id="viewport-3d"></div>
@@ -585,9 +688,11 @@ function mountGameShell(): void {
   world3d = new RanchoWorld3D(vp, {
     map:state?.config.map,
     onStep:()=>audio.playStep(),
+    onDiceBounce:()=>audio.playDiceLand(),
     quality: profile.settings.quality,
     shadows: profile.settings.shadows,
     reducedMotion: profile.settings.reducedMotion,
+    fastAnimations: Boolean(profile.settings.fastAnimations),
     colorblind: profile.settings.colorblind,
     onAutoFollowChange: (following) => {
       isAutoFollowing = following;
@@ -599,7 +704,7 @@ function mountGameShell(): void {
   const activeEffect = EFFECTS[profile.equippedEffect ?? 0] ?? EFFECTS[0];
   world3d.setEffectPalette(activeEffect.colors);
   const activeTheme = BOARD_THEMES[profile.boardTheme] ?? BOARD_THEMES[0];
-  world3d.setBoardTheme(activeTheme.bg, activeTheme.sun);
+  world3d.setBoardThemeDef(activeTheme);
   isAutoFollowing = true;
   if (profile.settings.cameraMode === 'trail') {
     world3d.setCameraMode('trail');
@@ -650,10 +755,11 @@ function unmountGameShell(): void {
 }
 
 function syncAuctionTimer(): void {
-  if (state?.phase === 'auction') {
+  const needsTick = Boolean(state?.phase === 'auction' || (state?.turnDeadlineAt && state.phase !== 'finished' && state.phase !== 'lobby'));
+  if (needsTick) {
     if (auctionTickTimer === null) {
       auctionTickTimer = window.setInterval(() => {
-        if (state?.phase !== 'auction') {
+        if (!state || (state.phase !== 'auction' && !state.turnDeadlineAt) || state.phase === 'finished' || state.phase === 'lobby') {
           if (auctionTickTimer !== null) {
             clearInterval(auctionTickTimer);
             auctionTickTimer = null;
@@ -662,6 +768,12 @@ function syncAuctionTimer(): void {
         }
         const timer = hudLayerEl?.querySelector('[data-auction-clock]');
         if (timer && state.auction) timer.textContent = Math.max(0, Math.ceil((state.auction.endsAt - Date.now()) / 1000)) + 's';
+        const turnClock = hudLayerEl?.querySelector('[data-turn-clock]');
+        if (turnClock && state.turnDeadlineAt) {
+          const left = Math.max(0, Math.ceil((state.turnDeadlineAt - Date.now()) / 1000));
+          turnClock.textContent = left + 's';
+          turnClock.classList.toggle('is-urgent', left <= 10);
+        }
       }, 1000);
     }
   } else if (auctionTickTimer !== null) {
@@ -735,7 +847,7 @@ function startLocalGame(resume?: LocalSave): void {
     shared, resume,
     name: name.trim() || 'Granjero',
     avatar,
-    config: { ...preset, mode: selectedMode, map: selectedMap, houseRules: { ...houseRules } },
+    config: { ...preset, mode: selectedMode, map: selectedMap, turnTimerSec, houseRules: { ...houseRules } },
     botCount,
     botDifficulty,
     onState: (s) => {
@@ -751,6 +863,7 @@ function startLocalGame(resume?: LocalSave): void {
     },
     onError: (msg) => showToast(msg, 'info', 'warning'),
   });
+  localCtrl.setFastMode(Boolean(profile.settings.fastAnimations));
   myPlayerId = localCtrl.getPlayerId();
   handleIncomingState(localCtrl.getState());
 }
@@ -852,14 +965,17 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect' | 'spectate'): v
 
 async function handleCreateRoom(): Promise<void> {
   audio.unlock();
-  if (!name.trim()) {
-    showToast('Escribe tu nombre primero.', 'info', 'warning');
-    return;
-  }
+  if (!name.trim()) name = 'Granjero';
   busy = true;
   renderLobbyView();
   try {
-    const data = await createRoom({ mode: 'online', map: selectedMap, maxRounds: 20, houseRules: { ...houseRules } });
+    const data = await createRoom({
+      mode: 'online',
+      map: selectedMap,
+      maxRounds: 20,
+      turnTimerSec,
+      houseRules: { ...houseRules },
+    });
     joinCode = data.code;
     connectToRoom(data.code, 'join');
   } catch (err) {
@@ -871,10 +987,7 @@ async function handleCreateRoom(): Promise<void> {
 
 async function handleJoinRoom(): Promise<void> {
   audio.unlock();
-  if (!name.trim()) {
-    showToast('Escribe tu nombre primero.', 'info', 'warning');
-    return;
-  }
+  if (!name.trim()) name = 'Granjero';
   const code = joinCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 4) {
     showToast('Ingresa un código válido.', 'info', 'warning');
@@ -888,6 +1001,14 @@ async function handleJoinRoom(): Promise<void> {
       busy = false;
       showToast('No encontramos una sala con ese código.', 'info', 'warning');
       renderLobbyView();
+      return;
+    }
+    const info = await res.json().catch(() => null) as { phase?: string } | null;
+    const isReconnect = Boolean(saved && saved.roomCode === code && saved.playerId && saved.sessionToken);
+    if (info?.phase && info.phase !== 'lobby' && !isReconnect) {
+      busy = false;
+      showToast('La partida ya comenzó. Entrando en modo observador…', 'info', 'eye');
+      connectToRoom(code, 'spectate');
       return;
     }
     connectToRoom(code, 'join');
@@ -925,6 +1046,9 @@ async function handleSpectateRoom(): Promise<void> {
 
 function handleLeaveRoom(): void {
   moving=handoff=false;
+  pendingCardOpen = false;
+  preMoveMoney = null;
+  if (botCardTimer) { clearTimeout(botCardTimer); botCardTimer = null; }
   isSpectator = false;
   localCtrl?.dispose();
   localCtrl = null;
@@ -932,6 +1056,7 @@ function handleLeaveRoom(): void {
   socket = null;
   clearSession();
   roomCode = null;
+  joinCode = '';
   myPlayerId = null;
   sessionToken = null;
   state = null;
@@ -962,12 +1087,12 @@ function renderModalHtml(): string {
   if (state?.phase === 'finished') {
     return `
       <div class="modal-backdrop">
-        <div class="modal-sheet">
+        <div class="modal-sheet modal-wide">
           <div class="sheet-handle"></div>
           <div class="modal-header">
             <span class="modal-title">${pxIcon('trophy', 22)} <span>Fin de la Partida</span></span>
           </div>
-          <div class="modal-body">${renderWinnerHtml(state)}</div>
+          <div class="modal-body">${renderWinnerHtml(state, { myPlayerId, isSpectator, isLocal: !!localCtrl })}</div>
         </div>
       </div>
     `;
@@ -982,6 +1107,10 @@ function renderModalHtml(): string {
     titleIcon = 'book';
     title = 'Reglas de Rancho Bravío';
     body = renderRulesHtml(state?.config.map ?? selectedMap);
+  } else if (activeModal === 'bank' && state) {
+    titleIcon = 'townhall';
+    title = 'La Banca y Tu Cartera';
+    body = renderBankModalHtml(state, myPlayerId);
   } else if (activeModal === 'tutorial') {
     titleIcon = 'lamp';
     title = 'Guía del Valle · 60 s';
@@ -1163,7 +1292,7 @@ function bindModalEvents(container: HTMLElement): void {
         profile.boardTheme = i;
         saveProfile(profile);
         audio.playClick();
-        world3d?.setBoardTheme(BOARD_THEMES[i].bg, BOARD_THEMES[i].sun);
+        world3d?.setBoardThemeDef(BOARD_THEMES[i]);
         showToast(`Ambientación: ${BOARD_THEMES[i].name}`, 'good', 'sun');
         if (gameShellMounted) renderHudAndModal();
         else renderLobbyView();
@@ -1224,7 +1353,7 @@ function bindModalEvents(container: HTMLElement): void {
     world3d?.effectsColor(DICE[profile.dice]?.color ?? DICE[0].color);
     world3d?.setEffectPalette((EFFECTS[profile.equippedEffect ?? 0] ?? EFFECTS[0]).colors);
     const activeTheme = BOARD_THEMES[profile.boardTheme] ?? BOARD_THEMES[0];
-    world3d?.setBoardTheme(activeTheme.bg, activeTheme.sun);
+    world3d?.setBoardThemeDef(activeTheme);
     audio.playAchievement();
     showToast('Perfil restaurado con éxito', 'good', 'check');
     if (gameShellMounted) renderHudAndModal();
@@ -1310,6 +1439,22 @@ function bindModalEvents(container: HTMLElement): void {
     });
   });
 
+  // Direct trade button from Mis Fincas pre-selecting the offered deed
+  container.querySelectorAll<HTMLButtonElement>('[data-trade-tile]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tid = Number(btn.dataset.tradeTile);
+      const partner = state?.players.find((p) => p.id !== myPlayerId && !p.bankrupt);
+      if (partner) tradePartnerId = partner.id;
+      activeModal = 'trade';
+      renderHudAndModal();
+      if (Number.isInteger(tid)) {
+        const cb = modalLayerEl?.querySelector<HTMLInputElement>(`input[name="offerTiles"][value="${tid}"]`);
+        if (cb) cb.checked = true;
+      }
+    });
+  });
+
   // Player focus from Vecinos modal
   container.querySelectorAll<HTMLElement>('[data-focus-player]').forEach((card) => {
     card.addEventListener('click', () => {
@@ -1350,6 +1495,14 @@ function bindModalEvents(container: HTMLElement): void {
     if (gameShellMounted) renderHudAndModal();
     else renderLobbyView();
   });
+  container.querySelector<HTMLInputElement>('#chk-fast-anim')?.addEventListener('change', (e) => {
+    const fast = (e.target as HTMLInputElement).checked;
+    profile.settings.fastAnimations = fast;
+    saveProfile(profile);
+    world3d?.setFastAnimations(fast);
+    localCtrl?.setFastMode(fast);
+    if (gameShellMounted) renderHudAndModal();
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-cam-pick]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.camPick as PlayerProfile['settings']['cameraMode'];
@@ -1370,11 +1523,23 @@ function bindModalEvents(container: HTMLElement): void {
     saveProfile(profile);
     world3d?.setQuality(profile.settings.quality, profile.settings.shadows);
   });
+  container.querySelector('#sel-board-theme')?.addEventListener('change', (e) => {
+    const idx = Number((e.target as HTMLSelectElement).value);
+    const theme = BOARD_THEMES[idx];
+    if (theme && profile.seeds >= theme.seeds) {
+      profile.boardTheme = idx;
+      saveProfile(profile);
+      world3d?.setBoardThemeDef(theme);
+      audio.playClick();
+      showToast(`Ambiente 3D: ${theme.name}`, 'good', 'sun');
+    }
+  });
   container.querySelector<HTMLInputElement>('#chk-reduced')?.addEventListener('change', (e) => {
-    profile.settings.reducedMotion = (e.target as HTMLInputElement).checked || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    profile.settings.reducedMotion = (e.target as HTMLInputElement).checked;
     saveProfile(profile);
     applyAccessibilitySettings(profile.settings);
     world3d?.setReducedMotion(profile.settings.reducedMotion);
+    lobbyPreview3d?.setReducedMotion(profile.settings.reducedMotion);
   });
   container.querySelector<HTMLInputElement>('#chk-contrast')?.addEventListener('change', (e) => {
     profile.settings.highContrast = (e.target as HTMLInputElement).checked;
@@ -1557,6 +1722,7 @@ function renderLobbyView(): void {
   audio.setScene(menu(state?.config.mode ?? selectedMode, (state?.config.map ?? selectedMap) === 'mexico'));
   const offset = root.querySelector('.lobby-viewport')?.scrollTop ?? 0;
   const hrOpen = root.querySelector<HTMLDetailsElement>('.house-rules-box')?.open ?? false;
+  const wasWaitingRoom = Boolean(root.querySelector('#invite-code-display'));
   renderLobby(
     root,
     {
@@ -1569,10 +1735,12 @@ function renderLobbyView(): void {
       botCount,
       botDifficulty,
       houseRules: state?.config.houseRules ?? houseRules,
+      turnTimerSec: state?.config.turnTimerSec ?? turnTimerSec,
       joinCode,
       busy,
       state,
       myPlayerId,
+      isSpectator,
       connected,
       profile,
       muted: audio.getSettings().muted,
@@ -1626,6 +1794,14 @@ function renderLobbyView(): void {
           renderLobbyView();
         }
       },
+      onTurnTimerChange: (sec) => {
+        turnTimerSec = sec;
+        if (state && state.phase === 'lobby' && !localCtrl) {
+          sendAction({ type: 'UPDATE_CONFIG', config: { turnTimerSec: sec } });
+        } else {
+          renderLobbyView();
+        }
+      },
       onStartLocal: requestNewGame,
       onJoinCodeChange: (c) => (joinCode = c),
       onCreateRoom: handleCreateRoom,
@@ -1636,6 +1812,13 @@ function renderLobbyView(): void {
       onAddBotOnline: () => sendAction({ type: 'ADD_BOT', difficulty: botDifficulty }),
       onRemoveBotOnline: (botId) => sendAction({ type: 'REMOVE_BOT', botId }),
       onLeaveRoom: handleLeaveRoom,
+      onCopyCode: () => {
+        const code = state?.roomCode ?? roomCode ?? '';
+        navigator.clipboard?.writeText(code).then(
+          () => showToast(`Código ${code} copiado.`, 'good', 'copy'),
+          () => showToast(`Código: ${code}`, 'info', 'copy'),
+        );
+      },
       onCopyInvite: () => {
         navigator.clipboard?.writeText(getInviteUrl()).then(
           () => showToast('Enlace copiado. Compártelo con tus vecinos.', 'good', 'copy'),
@@ -1656,6 +1839,10 @@ function renderLobbyView(): void {
         activeModal = 'tutorial';
         renderLobbyView();
       },
+      onOpenSettings: () => {
+        activeModal = 'settings';
+        renderLobbyView();
+      },
       onToggleMute: () => {
         audio.unlock();
         audio.toggleMute();
@@ -1665,6 +1852,38 @@ function renderLobbyView(): void {
       },
     },
   );
+
+  // Mount/re-parent the single reusable 3D rotating character preview in the lobby banner
+  const previewSlot = root.querySelector<HTMLElement>('.svb-stage-3d');
+  if (previewSlot) {
+    if (!lobbyPreview3d) {
+      lobbyPreview3d = new CharacterPreview3D(108, 118);
+    }
+    lobbyPreview3d.setReducedMotion(profile.settings.reducedMotion);
+    if (lobbyPreview3d.supported) {
+      const def = AVATARS.find((a) => a.id === avatar) ?? AVATARS[0];
+      previewSlot.innerHTML = '';
+      previewSlot.appendChild(lobbyPreview3d.canvas);
+      lobbyPreview3d.setAvatar(avatar, def.color, def.accentColor);
+    }
+  }
+
+  // Immediately clear boot loader once the first view mounts
+  const boot = document.getElementById('boot-loader');
+  if (boot && !boot.classList.contains('hidden')) {
+    boot.classList.add('hidden');
+  }
+
+  const nowWaitingRoom = Boolean(root.querySelector('#invite-code-display'));
+  if (!wasWaitingRoom && nowWaitingRoom) {
+    root.querySelector('.lobby-viewport')?.scrollTo(0, 0);
+  } else if (offset) {
+    root.querySelector('.lobby-viewport')?.scrollTo(0, offset);
+  }
+  if (hrOpen) {
+    const details = root.querySelector<HTMLDetailsElement>('.house-rules-box');
+    if (details) details.open = true;
+  }
 
   if (hrOpen) {
     const details = root.querySelector<HTMLDetailsElement>('.house-rules-box');
@@ -1727,10 +1946,13 @@ function renderHudAndModal(): void {
           </span>
         </button>
 
-        <div class="hud-money-pill ${myMoneyFlash === 'up' ? 'flash-up' : myMoneyFlash === 'down' ? 'flash-down' : ''}" title="${isSpectator ? 'Modo espectador' : 'Saldo en soles'}">
+        <button type="button" class="hud-money-pill ${myMoneyFlash === 'up' ? 'flash-up' : myMoneyFlash === 'down' ? 'flash-down' : ''}" id="btn-hud-bank" title="${isSpectator ? 'Ver La Banca' : 'Ver La Banca, tus billetes y patrimonio'}">
           ${pxIcon(isSpectator ? 'eye' : 'coin', 18)}
-          <strong class="tabular">${isSpectator ? `${state.spectatorCount ?? 1}` : `$${me?.money ?? 0}`}</strong>
-        </div>
+          <span class="hmp-stack">
+            <strong class="tabular">${isSpectator ? `${state.spectatorCount ?? 1}` : `$${moving && preMoveMoney !== null ? preMoveMoney : (me?.money ?? 0)}`}</strong>
+            ${!isSpectator && me ? `<small class="hud-worth tabular">Pat. $${calculateNetWorth(state, me.id)}</small>` : ''}
+          </span>
+        </button>
 
         <button type="button" class="hud-code-btn" id="btn-hud-share" title="${localCtrl?'Reglas':'Compartir código de sala'}">
           ${localCtrl ? 'R'+state.roundNumber+(state.config.maxRounds?'/'+state.config.maxRounds:'') : pxIcon('share',14)+esc(state.roomCode)}
@@ -1761,16 +1983,18 @@ function renderHudAndModal(): void {
       ${state.config.mode==='sprint'? `<div class="hud-sub-ribbons"><div class="hud-event-chip">Hora pico · ${state.roundNumber>=5?'Rentas ×2':'Rentas ×2 desde R5'}</div></div>`:''}
       ${(state.freeParkingPot ?? 0) > 0 ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-pot">${pxIcon('gift', 14)} Bote: <strong class="tabular">$${state.freeParkingPot}</strong></div></div>` : ''}
       ${(state.spectatorCount ?? 0) > 0 ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-spec">${pxIcon('eye', 14)} ${state.spectatorCount} viendo</div></div>` : ''}
+      ${state.turnDeadlineAt && state.phase !== 'auction' && state.phase !== 'finished' ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-clock tabular">${pxIcon('clock', 13)} <span data-turn-clock>${Math.max(0, Math.ceil((state.turnDeadlineAt - Date.now()) / 1000))}s</span></div></div>` : ''}
       </div>
       <div class="payment-slot"></div>
     </header>
 
-    <aside class="desktop-villagers-rail"  aria-label="Vecinos">
+    <aside class="desktop-villagers-rail" aria-label="Vecinos">
       <div class="dvr-head">
         ${pxIcon(getSeasonIconName(state.season), 16)}
         <span>${esc(sMeta.label)} · R${state.roundNumber}</span>
         ${pxIcon(getWeatherIconName(state.weather), 16)}
       </div>
+      ${!isSpectator && me ? `<div class="dvr-bills-row">${renderTuristaBillsHtml(moving && preMoveMoney !== null ? preMoveMoney : me.money, true)}</div>` : ''}
       <div class="dvr-list">
         ${state.players
           .map((p) => {
@@ -1807,6 +2031,9 @@ function renderHudAndModal(): void {
 
         <button class="cam-follow-btn" id="trail" aria-pressed="${!!world3d?.onTrail}" title="Vista detrás del personaje">Paseo</button>
         <div class="cam-ctrl-group">
+          <button type="button" class="cam-ctrl-btn ${profile.settings.fastAnimations ? 'is-fast-on' : ''}" id="btn-fast-mode" aria-pressed="${Boolean(profile.settings.fastAnimations)}" aria-label="Animaciones rápidas" title="Animaciones rápidas ×2">
+            <span aria-hidden="true">⚡</span>
+          </button>
           <button type="button" class="cam-ctrl-btn" id="btn-cam-zoom-out" aria-label="Alejar cámara" title="Alejar">
             <span aria-hidden="true">−</span>
           </button>
@@ -1823,7 +2050,7 @@ function renderHudAndModal(): void {
       </div>
 
       <div class="dock-action-slot">
-        ${moving ? `<div class="action-parchment">En camino · ${state.lastDice?.join(' + ')} = ${state.lastDice?.reduce((a,b)=>a+b)}</div>` : renderActionDock(state, myPlayerId ?? '', isSpectator)}
+        ${moving ? `<div class="action-parchment moving-dice-bar"><span class="md-pip">${state.lastDice?.[0] ?? '?'}</span><span class="md-plus">+</span><span class="md-pip">${state.lastDice?.[1] ?? '?'}</span><strong>= ${state.lastDice?.reduce((a,b)=>a+b)}</strong><span>En camino…</span></div>` : renderActionDock(state, myPlayerId ?? '', isSpectator)}
       </div>
 
       <nav class="dock-nav-bar" aria-label="Paneles del pueblo">
@@ -1906,6 +2133,21 @@ function renderHudAndModal(): void {
   hudLayerEl.querySelector('#btn-hud-players')?.addEventListener('click', () => {
     audio.playClick();
     activeModal = 'players';
+    renderHudAndModal();
+  });
+  hudLayerEl.querySelector('#btn-hud-bank')?.addEventListener('click', () => {
+    audio.playClick();
+    activeModal = 'bank';
+    renderHudAndModal();
+  });
+  hudLayerEl.querySelector('#btn-fast-mode')?.addEventListener('click', () => {
+    audio.playClick();
+    const fast = !profile.settings.fastAnimations;
+    profile.settings.fastAnimations = fast;
+    saveProfile(profile);
+    world3d?.setFastAnimations(fast);
+    localCtrl?.setFastMode(fast);
+    showToast(fast ? 'Animaciones rápidas ×2 activadas' : 'Velocidad normal', 'info', 'clock');
     renderHudAndModal();
   });
   hudLayerEl.querySelector('#btn-hud-share')?.addEventListener('click', () => {

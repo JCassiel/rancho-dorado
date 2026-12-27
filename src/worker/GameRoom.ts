@@ -260,6 +260,24 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     if (meta.spectator) {
+      if (parsed.type === 'CHAT' || parsed.type === 'REACTION') {
+        const rawText = parsed.type === 'REACTION' ? parsed.emoji.slice(0, 8) : parsed.text.trim().slice(0, 80);
+        if (rawText) {
+          const entry = {
+            id: `sp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            ts: Date.now(),
+            playerId: 'spectator',
+            playerName: (meta.spectatorName?.trim() || 'Espectador').slice(0, 32),
+            emoji: '👁️',
+            text: rawText,
+          };
+          const chat = [...state.chat, entry].slice(-30);
+          const next = { ...state, chat };
+          await this.saveState(next);
+          this.broadcastState(next);
+        }
+        return;
+      }
       this.send(ws, { type: 'ERROR', message: 'Los espectadores solo pueden observar la partida.' });
       return;
     }

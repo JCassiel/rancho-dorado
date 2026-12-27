@@ -7,7 +7,8 @@ import { CharacterRig, type CharacterMood } from './characters';
 import { DiceAndEffects } from './diceAndEffects';
 import { RanchEnvironment } from './environment';
 import { PropertyVisualizer, createSpecialTileProp } from './propertyMeshes';
-import { createTileTexture, type TileCardOrientation, type TileHighlightKind, type TileCardVisualState } from './textures';
+import type { BoardThemeDef } from '../progression';
+import { createTileTexture, createWoodGrainTexture, type TileCardOrientation, type TileHighlightKind, type TileCardVisualState } from './textures';
 import { VillageCenter } from './villagers';
 
 export type QualityLevel = 'auto' | 'high' | 'medium' | 'low';
@@ -15,10 +16,12 @@ export type QualityLevel = 'auto' | 'high' | 'medium' | 'low';
 export interface RanchoWorldOptions {
   map?: GameState['config']['map'];
   onStep?: () => void;
+  onDiceBounce?: () => void;
   onTileClick?: (tileId: number) => void;
   onAutoFollowChange?: (following: boolean) => void;
   quality?: QualityLevel;
   reducedMotion?: boolean;
+  fastAnimations?: boolean;
   colorblind?: boolean;
   shadows?: boolean;
 }
@@ -160,9 +163,13 @@ export class RanchoWorld3D {
   private maxAnisotropy = 8;
 
   private reducedMotion: boolean;
+  private fastAnimations: boolean;
   private colorblind: boolean;
   private currentWeather: WeatherType = 'sol';
   private currentSeason: Season = 'primavera';
+  private activeTheme: BoardThemeDef | null = null;
+  private woodBaseTex: THREE.CanvasTexture | null = null;
+  private woodSideTex: THREE.CanvasTexture | null = null;
   private lastState: GameState | null = null;
 
   private onClickBound: (e: PointerEvent) => void;
@@ -171,6 +178,7 @@ export class RanchoWorld3D {
     this.container = container;
     this.opts = opts;
     this.reducedMotion = opts.reducedMotion ?? false;
+    this.fastAnimations = opts.fastAnimations ?? false;
     this.colorblind = opts.colorblind ?? false;
 
     this.scene = new THREE.Scene();
@@ -231,9 +239,11 @@ export class RanchoWorld3D {
     fillLight.position.set(-20, 18, -18);
     this.scene.add(fillLight);
 
-    // Artisanal beveled walnut board frame with brass corner studs
-    const frameBaseMat = new THREE.MeshStandardMaterial({ color: '#5C341B', roughness: 0.78 });
-    const frameTrimMat = new THREE.MeshStandardMaterial({ color: '#8C552B', roughness: 0.68 });
+    // Artisanal beveled walnut board frame with wood grain texture & brass corner studs
+    this.woodBaseTex = createWoodGrainTexture('#683B1E', '#3A1F0E');
+    this.woodSideTex = createWoodGrainTexture('#A16E40', '#633C1F');
+    const frameBaseMat = new THREE.MeshStandardMaterial({ map: this.woodBaseTex, color: '#ffffff', roughness: 0.78 });
+    const frameTrimMat = new THREE.MeshStandardMaterial({ map: this.woodSideTex, color: '#f0d8bd', roughness: 0.68 });
     const brassMat = new THREE.MeshStandardMaterial({ color: '#E8B84B', roughness: 0.32, metalness: 0.62 });
 
     const basePlinth = new THREE.Mesh(
@@ -308,7 +318,7 @@ export class RanchoWorld3D {
   }
 
   private buildBoardTiles(): void {
-    const sideMat = new THREE.MeshStandardMaterial({ color: '#9C6B3B', roughness: 0.86 });
+    const sideMat = new THREE.MeshStandardMaterial({ map: this.woodSideTex, color: '#f0d8be', roughness: 0.84 });
 
 
     for (const tile of tilesFor(this.opts.map)) {
@@ -405,7 +415,7 @@ export class RanchoWorld3D {
 
       const building = this.propertyVisuals.get(tile.id);
       if (building) {
-        building.updateState(level, mortgaged, ownerColor);
+        building.updateState(level, mortgaged, ownerColor, ownerName, ownerSymbol, this.colorblind);
       }
     }
 
@@ -470,23 +480,43 @@ export class RanchoWorld3D {
     this.village.setSeason(season);
     this.effects.setWeather(weather, season);
 
+    if (this.activeTheme) {
+      this.applyThemeLighting(this.activeTheme);
+      return;
+    }
+
     if (weather === 'atardecer') {
       this.scene.background = new THREE.Color('#EED1B0');
       this.sunLight.color.set('#FFD8B2');
-      this.sunLight.intensity = 1.02;
+      this.sunLight.intensity = 1.38;
+      this.hemiLight.intensity = 1.38;
     } else if (weather === 'lluvia') {
       this.scene.background = new THREE.Color('#C5D2DC');
       this.sunLight.color.set('#E2ECF4');
-      this.sunLight.intensity = 0.85;
+      this.sunLight.intensity = 1.1;
+      this.hemiLight.intensity = 1.28;
     } else if (weather === 'niebla') {
       this.scene.background = new THREE.Color('#E7E2D8');
       this.sunLight.color.set('#FFF9EE');
-      this.sunLight.intensity = 0.96;
+      this.sunLight.intensity = 1.25;
+      this.hemiLight.intensity = 1.42;
     } else {
       this.scene.background = new THREE.Color(season === 'invierno' ? '#DDE6ED' : '#EFE0C4');
-      this.sunLight.color.set('#FFEED0');
-      this.sunLight.intensity = 1.05;
+      this.sunLight.color.set('#FFF0D4');
+      this.sunLight.intensity = 1.55;
+      this.hemiLight.intensity = 1.55;
     }
+  }
+
+  private applyThemeLighting(theme: BoardThemeDef): void {
+    this.scene.background = new THREE.Color(theme.bg);
+    this.sunLight.color.set(theme.sun);
+    this.sunLight.intensity = theme.sunIntensity;
+    this.hemiLight.color.set(theme.hemiSky);
+    this.hemiLight.groundColor.set(theme.hemiGround);
+    this.hemiLight.intensity = theme.hemiIntensity;
+    this.environment.applyThemeOverride(theme);
+    this.effects.setThemeAmbient(theme.ambientMode === 'clear' ? 'auto' : theme.ambientMode);
   }
 
   public syncState(
@@ -522,7 +552,8 @@ export class RanchoWorld3D {
     for (const p of state.players) {
       if (p.bankrupt) continue;
       if (!this.playerRigs.has(p.id)) {
-        const rig = new CharacterRig(p.avatar, p.color);
+        const avDef = AVATARS.find((a) => a.id === p.avatar);
+        const rig = new CharacterRig(p.avatar, p.color, avDef?.accentColor);
         rig.group.scale.setScalar(1.32);
         this.scene.add(rig.group);
         this.playerRigs.set(p.id, rig);
@@ -601,7 +632,7 @@ export class RanchoWorld3D {
         origin: rig?.group.position.clone() ?? getPawnAnchorPos(startTileId),
         stepIndex: 0,
         stepT: 0,
-        stepDuration: this.reducedMotion ? 0.015 : 0.26,
+        stepDuration: this.reducedMotion ? 0.015 : this.fastAnimations ? 0.13 : 0.25,
         passedStart,
         destTileId,
         destPos,
@@ -616,7 +647,15 @@ export class RanchoWorld3D {
       this.diceRollFollowPos = startPos.clone();
       this.diceRollDestPos = diceOrigin;
       if (!this.reducedMotion) this.cameraCtrl.setFollowFraming(startPos, diceOrigin);
-      this.effects.rollDice(dice, this.reducedMotion, startMove, diceOrigin, Math.atan2(direction.x, direction.z));
+      this.effects.rollDice(
+        dice,
+        this.reducedMotion,
+        startMove,
+        diceOrigin,
+        Math.atan2(direction.x, direction.z),
+        this.fastAnimations,
+        this.opts.onDiceBounce,
+      );
     } else {
       startMove();
     }
@@ -629,10 +668,11 @@ export class RanchoWorld3D {
       ? (this.getPlayerWorldPos(ev.otherPlayerId) ?? new THREE.Vector3(0, 1, 0))
       : new THREE.Vector3(0, 1.5, 0);
     const count = Math.min(12, Math.max(3, Math.round(Math.abs(ev.delta) / 45)));
+    const amount = Math.abs(ev.delta);
     if (ev.delta >= 0) {
-      this.effects.spawnMoneyTransfer(otherPos, pPos, count, true);
+      this.effects.spawnMoneyTransfer(otherPos, pPos, count, true, amount);
     } else {
-      this.effects.spawnMoneyTransfer(pPos, otherPos, count, false);
+      this.effects.spawnMoneyTransfer(pPos, otherPos, count, false, amount);
     }
     if (ev.kind === 'start') {
       this.effects.spawnStartCelebration(getTileWorldPos(0));
@@ -652,6 +692,20 @@ export class RanchoWorld3D {
     this.scene.background = new THREE.Color(bgHex);
     this.sunLight.color.set(sunHex);
     this.environment.setThemeTint(bgHex);
+  }
+
+  public setBoardThemeDef(theme: BoardThemeDef): void {
+    this.activeTheme = theme;
+    this.applyThemeLighting(theme);
+  }
+
+  public setFastAnimations(val: boolean): void {
+    this.fastAnimations = val;
+  }
+
+  public triggerFocusZoom(tileId: number, factor = 0.86): void {
+    if (this.reducedMotion) return;
+    this.cameraCtrl.triggerFocusZoom(getTileWorldPos(tileId), factor);
   }
 
   public celebratePlayer(playerId: string): void {
@@ -809,7 +863,8 @@ export class RanchoWorld3D {
 
     m.stepT += dt;
     const distance = fromPos.distanceTo(toPos);
-    const duration = this.reducedMotion ? m.stepDuration : Math.max(m.stepDuration, distance / 17);
+    const walkSpeed = this.fastAnimations ? 28 : 17;
+    const duration = this.reducedMotion ? m.stepDuration : Math.max(m.stepDuration, distance / walkSpeed);
     const u = Math.min(m.stepT / duration, 1);
 
     // Ease only at departure and final landing, never stop between steps.
@@ -835,7 +890,11 @@ export class RanchoWorld3D {
       rig.group.position.copy(toPos);
       this.reportLanding(toId, rig);
       if (!this.reducedMotion || m.stepIndex === m.path.length - 1) this.opts.onStep?.();
-      if (!this.reducedMotion) this.effects.spawnDust(toPos);
+      if (!this.reducedMotion) {
+        this.effects.spawnDust(toPos);
+        const trailColor = this.lastState?.players.find((p) => p.id === m.playerId)?.color ?? '#F4C430';
+        this.effects.spawnStepTrail(toPos, trailColor);
+      }
       this.playerPositions.set(m.playerId, toId);
       if (!this.reducedMotion && toId === 0 && m.passedStart) {
         this.effects.spawnStartCelebration(getTileWorldPos(0), 24);

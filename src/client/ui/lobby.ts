@@ -1,7 +1,7 @@
 import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
 import { MODE_DESCRIPTIONS } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
-import { getDailyMissions, getLevelFromXp } from '../../shared/achievements';
+import { getDailyMissions, getLevelFromXp, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
 import { getDisplayTitle, isAvatarUnlocked, type PlayerProfile } from '../progression';
 import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
@@ -15,20 +15,22 @@ function esc(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function renderHouseRulesBox(rules: HouseRules | undefined, editable: boolean): string {
+function renderHouseRulesBox(rules: HouseRules | undefined, editable: boolean, turnTimerSec: number | null = null): string {
   const hr = {
     freeParkingPot: Boolean(rules?.freeParkingPot),
     doubleOnStart: Boolean(rules?.doubleOnStart),
     noRentInJail: Boolean(rules?.noRentInJail),
     buildingScarcity: rules?.buildingScarcity !== false,
+    valleyEvents: Boolean(rules?.valleyEvents),
     jailFine: rules?.jailFine ?? 50,
   };
   const dis = editable ? '' : 'disabled';
   const summary = [
     hr.freeParkingPot ? 'Bote Feria' : null,
     hr.doubleOnStart ? 'Salida ×2' : null,
+    hr.valleyEvents ? 'Eventos' : null,
     hr.noRentInJail ? 'Sin renta en Cárcel' : null,
-    hr.buildingScarcity ? 'Escasez 32/12' : 'Obras ilimitadas',
+    turnTimerSec ? `Reloj ${turnTimerSec}s` : null,
     `Fianza $${hr.jailFine}`,
   ].filter(Boolean).join(' · ');
 
@@ -40,11 +42,22 @@ function renderHouseRulesBox(rules: HouseRules | undefined, editable: boolean): 
         <label class="setting-toggle"><input type="checkbox" id="hr-double-start" ${hr.doubleOnStart ? 'checked' : ''} ${dis} /> <span>Doble al caer exacto en Salida ($400)</span></label>
         <label class="setting-toggle"><input type="checkbox" id="hr-no-rent-jail" ${hr.noRentInJail ? 'checked' : ''} ${dis} /> <span>Sin cobrar renta estando en la Cárcel</span></label>
         <label class="setting-toggle"><input type="checkbox" id="hr-scarcity" ${hr.buildingScarcity ? 'checked' : ''} ${dis} /> <span>Escasez clásica (32 casas / 12 haciendas)</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="hr-valley-events" ${hr.valleyEvents ? 'checked' : ''} ${dis} /> <span>Eventos del Valle (feria, lluvia, cosecha)</span></label>
         <label class="kv-row hr-fine-row">
           <span>Fianza de Cárcel</span>
           <select class="parchment-select" id="hr-jail-fine" ${dis}>
             <option value="50" ${hr.jailFine === 50 ? 'selected' : ''}>$50 (Clásica)</option>
             <option value="100" ${hr.jailFine === 100 ? 'selected' : ''}>$100 (Alta)</option>
+          </select>
+        </label>
+        <label class="kv-row hr-fine-row">
+          <span>Temporizador por turno</span>
+          <select class="parchment-select" id="sel-turn-timer" ${dis}>
+            <option value="0" ${!turnTimerSec ? 'selected' : ''}>Sin límite</option>
+            <option value="30" ${turnTimerSec === 30 ? 'selected' : ''}>30 s</option>
+            <option value="45" ${turnTimerSec === 45 ? 'selected' : ''}>45 s</option>
+            <option value="60" ${turnTimerSec === 60 ? 'selected' : ''}>60 s</option>
+            <option value="90" ${turnTimerSec === 90 ? 'selected' : ''}>90 s</option>
           </select>
         </label>
       </div>
@@ -61,6 +74,7 @@ export interface LobbyCallbacks {
   onBotCountChange: (count: number) => void;
   onBotDifficultyChange: (diff: BotDifficulty) => void;
   onHouseRulesChange: (patch: Partial<HouseRules>) => void;
+  onTurnTimerChange?: (sec: number | null) => void;
   onStartLocal: () => void;
   onJoinCodeChange: (code: string) => void;
   onCreateRoom: () => void;
@@ -71,11 +85,13 @@ export interface LobbyCallbacks {
   onAddBotOnline: () => void;
   onRemoveBotOnline: (botId: string) => void;
   onLeaveRoom: () => void;
+  onCopyCode?: () => void;
   onCopyInvite: () => void;
   onShareInvite: () => void;
   onOpenRules: () => void;
   onOpenAchievements: () => void;
   onOpenTutorial: () => void;
+  onOpenSettings?: () => void;
   onToggleMute: () => void;
 }
 
@@ -92,10 +108,12 @@ export function renderLobby(
     botCount: number;
     botDifficulty: BotDifficulty;
     houseRules?: HouseRules;
+    turnTimerSec?: number | null;
     joinCode: string;
     busy: boolean;
     state: GameState | null;
     myPlayerId: string | null;
+    isSpectator?: boolean;
     connected: boolean;
     profile: PlayerProfile;
     muted: boolean;
@@ -119,12 +137,19 @@ export function renderLobby(
       cb.onHouseRulesChange({ noRentInJail: (e.target as HTMLInputElement).checked }));
     root.querySelector<HTMLInputElement>('#hr-scarcity')?.addEventListener('change', (e) =>
       cb.onHouseRulesChange({ buildingScarcity: (e.target as HTMLInputElement).checked }));
+    root.querySelector<HTMLInputElement>('#hr-valley-events')?.addEventListener('change', (e) =>
+      cb.onHouseRulesChange({ valleyEvents: (e.target as HTMLInputElement).checked }));
     root.querySelector('#hr-jail-fine')?.addEventListener('change', (e) =>
       cb.onHouseRulesChange({ jailFine: Number((e.target as HTMLSelectElement).value) || 50 }));
+    root.querySelector('#sel-turn-timer')?.addEventListener('change', (e) => {
+      const val = Number((e.target as HTMLSelectElement).value);
+      cb.onTurnTimerChange?.(val > 0 ? val : null);
+    });
   };
 
-  if (state && state.phase === 'lobby' && myPlayerId) {
-    const me = state.players.find((p) => p.id === myPlayerId);
+  if (state && state.phase === 'lobby' && (myPlayerId || opts.isSpectator)) {
+    const me = myPlayerId ? state.players.find((p) => p.id === myPlayerId) : undefined;
+    const isSpec = Boolean(opts.isSpectator && !myPlayerId);
     const canStart = Boolean(me?.isHost && state.players.length >= MIN_PLAYERS);
 
     root.innerHTML = `
@@ -133,12 +158,15 @@ export function renderLobby(
         <main class="lobby-shell">
           <div class="wood-topbar">
             <div class="topbar-brand">
-              ${pxIcon('sunflower', 24)}
-              <span>Sala Privada</span>
+              ${pxIcon(isSpec ? 'eye' : 'sunflower', 24)}
+              <span>${isSpec ? 'Observando Sala' : 'Sala Privada'}</span>
             </div>
             <div class="topbar-actions">
               <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Silenciar sonido" aria-pressed="${opts.muted}" title="${opts.muted ? 'Activar sonido' : 'Silenciar'}">
                 ${pxIcon(opts.muted ? 'soundOff' : 'soundOn', 20)}
+              </button>
+              <button type="button" class="wood-icon-btn" id="btn-lobby-settings" aria-label="Ajustes" title="Ajustes">
+                ${pxIcon('gear', 20)}
               </button>
               <button type="button" class="wood-icon-btn" id="btn-lobby-rules" aria-label="Reglas" title="Reglas">
                 ${pxIcon('book', 20)}
@@ -146,26 +174,29 @@ export function renderLobby(
             </div>
           </div>
 
-          ${opts.savedRound ? `<button class="btn btn-primary btn-hero" id="continue-local">${pxIcon('sunflower',22)} Continuar · Ronda ${opts.savedRound}</button>` : ''}
+          ${!isSpec && opts.savedRound ? `<button class="btn btn-primary btn-hero" id="continue-local">${pxIcon('sunflower',22)} Continuar · Ronda ${opts.savedRound}</button>` : ''}
         <header class="brand-sign">
             <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
             <div class="brand-emblem">${pxIcon('barn', 34)}</div>
             <div class="brand-copy">
               <h1>Rancho Bravío</h1>
-              <p>${state.config.map==='mexico'?'Barrio del Comal':'Valle'} · ${state.players.length}/${MAX_PLAYERS} vecinos listos</p>
+              <p>${state.config.map==='mexico'?'Barrio del Comal':'Valle del Agave'} · ${state.players.length}/${MAX_PLAYERS} vecinos${state.spectatorCount ? ` · ${state.spectatorCount} viendo` : ''}</p>
             </div>
           </header>
 
           <section class="parchment-panel">
             <div class="invite-plaque">
-              <div class="invite-label">CÓDIGO DE LA SALA</div>
-              <div class="invite-code tabular" id="invite-code-display">${esc(state.roomCode)}</div>
+              <div class="invite-label">${isSpec ? 'OBSERVANDO LA SALA' : 'CÓDIGO DE LA SALA'}</div>
+              <button type="button" class="invite-code tabular" id="invite-code-display" title="Toca para copiar el código">${esc(state.roomCode)}</button>
               <div class="invite-actions">
+                <button type="button" class="btn btn-parchment" id="btn-copy-code">
+                  ${pxIcon('copy', 16)} <span>Copiar código</span>
+                </button>
                 <button type="button" class="btn btn-parchment" id="btn-copy-link">
-                  ${pxIcon('copy', 18)} <span>Copiar enlace</span>
+                  ${pxIcon('copy', 16)} <span>Enlace</span>
                 </button>
                 <button type="button" class="btn btn-gold" id="btn-share-link">
-                  ${pxIcon('share', 18)} <span>Compartir</span>
+                  ${pxIcon('share', 16)} <span>Compartir</span>
                 </button>
               </div>
             </div>
@@ -180,7 +211,7 @@ export function renderLobby(
                 ? 'Al cerrar la ronda ' + state.config.maxRounds + ' gana el mayor patrimonio.'
                 : 'Gana el último vecino en pie.'}</span>
             </div>` : ''}
-            ${renderHouseRulesBox(state.config.houseRules, Boolean(me?.isHost))}
+            ${renderHouseRulesBox(state.config.houseRules, Boolean(me?.isHost), state.config.turnTimerSec ?? null)}
             <div class="section-heading">
               ${pxIcon('users', 18)} <span>Vecinos en la plaza</span>
             </div>
@@ -224,27 +255,26 @@ export function renderLobby(
             }
 
             ${
-              me?.isHost
-                ? `<button type="button" class="btn btn-primary btn-hero" id="btn-start-game" ${canStart ? '' : 'disabled'}>
-                    ${pxIcon('wheat', 22)}
-                    <span>${canStart ? (state.config.map === 'mexico' ? 'Iniciar en el Barrio' : 'Iniciar en el Valle') : `Esperando al menos ${MIN_PLAYERS} vecinos...`}</span>
-                  </button>`
-                : `<div class="parchment-notice">${pxIcon('clock', 18)} <span>Esperando a que el anfitrión inicie la partida...</span></div>`
+              isSpec
+                ? `<div class="parchment-notice">${pxIcon('eye', 18)} <span>Observando la sala de espera. La partida aparecerá en cuanto el anfitrión inicie.</span></div>`
+                : me?.isHost
+                  ? `<button type="button" class="btn btn-primary btn-hero" id="btn-start-game" ${canStart ? '' : 'disabled'}>
+                      ${pxIcon('wheat', 22)}
+                      <span>${canStart ? (state.config.map === 'mexico' ? 'Iniciar en el Barrio' : 'Iniciar en el Valle') : `Esperando al menos ${MIN_PLAYERS} vecinos...`}</span>
+                    </button>`
+                  : `<div class="parchment-notice">${pxIcon('clock', 18)} <span>Esperando a que el anfitrión inicie la partida...</span></div>`
             }
 
-            <div class="two-col-actions">
-              <button type="button" class="btn btn-parchment" id="btn-lobby-rules-2">
-                ${pxIcon('book', 18)} <span>Reglas</span>
-              </button>
-              <button type="button" class="btn btn-danger" id="btn-leave-room">
-                ${pxIcon('door', 18)} <span>Salir</span>
-              </button>
-            </div>
+            <button type="button" class="btn btn-danger" id="btn-leave-room">
+              ${pxIcon('door', 18)} <span>${isSpec ? 'Dejar de observar' : 'Salir de la sala'}</span>
+            </button>
           </section>
         </main>
       </div>
     `;
 
+    root.querySelector('#invite-code-display')?.addEventListener('click', () => (cb.onCopyCode ?? cb.onCopyInvite)());
+    root.querySelector('#btn-copy-code')?.addEventListener('click', () => (cb.onCopyCode ?? cb.onCopyInvite)());
     root.querySelector('#btn-copy-link')?.addEventListener('click', cb.onCopyInvite);
     root.querySelector('#btn-share-link')?.addEventListener('click', cb.onShareInvite);
     root.querySelector('#room-rounds')?.addEventListener('change', e =>
@@ -256,7 +286,7 @@ export function renderLobby(
       btn.addEventListener('click', () => cb.onRemoveBotOnline(btn.dataset.removeBot || ''));
     });
     root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
-    root.querySelector('#btn-lobby-rules-2')?.addEventListener('click', cb.onOpenRules);
+    root.querySelector('#btn-lobby-settings')?.addEventListener('click', () => cb.onOpenSettings?.());
     root.querySelector('#btn-leave-room')?.addEventListener('click', cb.onLeaveRoom);
     root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);
     return;
@@ -264,9 +294,13 @@ export function renderLobby(
 
   const localModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
   const choice = localModes.find(m=>m.id===opts.selectedMode) ?? localModes[0];
-  const claimableCount = getDailyMissions(getDailySeedString()).filter(
+  const dailyClaimable = getDailyMissions(getDailySeedString()).filter(
     (m) => (opts.profile.dailyMissions.progress[m.id] ?? 0) >= m.target && !opts.profile.dailyMissions.claimed.includes(m.id),
   ).length;
+  const weeklyClaimable = getWeeklyMissions(getWeekKey()).filter(
+    (m) => ((opts.profile.weeklyMissions?.progress[m.id] ?? 0) >= m.target) && !(opts.profile.weeklyMissions?.claimed ?? []).includes(m.id),
+  ).length;
+  const claimableCount = dailyClaimable + weeklyClaimable;
 
   root.innerHTML = `
     <div class="lobby-viewport">
@@ -342,7 +376,10 @@ export function renderLobby(
             </div>
 
             <div class="selected-villager-banner" style="--p-color:${selectedAvatarDef.color};">
-              <div class="svb-portrait">${pxPortrait(selectedAvatarDef.id, 52)}</div>
+              <div class="svb-stage-wrap">
+                <div class="svb-stage-3d" data-preview-avatar="${selectedAvatarDef.id}">${pxPortrait(selectedAvatarDef.id, 64)}</div>
+                <span class="svb-drag-hint">Arrastra 3D</span>
+              </div>
               <div class="svb-text">
                 <div class="svb-title">
                   <strong>${esc(selectedAvatarDef.name)}</strong>
@@ -415,7 +452,7 @@ export function renderLobby(
               </div>
             </div>
 
-            ${renderHouseRulesBox(opts.houseRules, true)}
+            ${renderHouseRulesBox(opts.houseRules, true, opts.turnTimerSec ?? null)}
 
             <div class="mode-summary" aria-live="polite">
               ${pxIcon(getModeIconName(choice.id),32)}

@@ -118,6 +118,7 @@ export function normalizeHouseRules(rules?: HouseRules): Required<HouseRules> {
     doubleOnStart: Boolean(rules?.doubleOnStart),
     noRentInJail: Boolean(rules?.noRentInJail),
     buildingScarcity: rules?.buildingScarcity !== undefined ? Boolean(rules.buildingScarcity) : true,
+    valleyEvents: Boolean(rules?.valleyEvents),
     jailFine: fine,
   };
 }
@@ -424,13 +425,14 @@ function awardPlazaPass(state: GameState, player: Player, landedExactly = false)
   player.money += amount;
   player.stats.timesPassedStart += 1;
   collectHarvest(state, player);
+  const startName = tilesFor(state.config.map)[0]?.name ?? 'Plaza del Gallo';
   const reason = doubleBonus
     ? 'Caída exacta en Salida (×2)'
     : player.avatar === 'pico_picoso'
-      ? 'Paso por Plaza del Gallo · Pico Picoso'
-      : 'Paso por Plaza del Gallo';
+      ? `Paso por ${startName} · Pico Picoso`
+      : `Paso por ${startName}`;
   recordMoneyEvent(state, player.id, amount, reason, 'start', { tileId: 0 });
-  addLog(state, `${player.emoji} ${player.name} ${doubleBonus ? 'cayó exacto en' : 'pasó por'} Plaza del Gallo y cobró $${amount}.`, 'good');
+  addLog(state, `${player.emoji} ${player.name} ${doubleBonus ? 'cayó exacto en' : 'pasó por'} ${startName} y cobró $${amount}.`, 'good');
 }
 
 function collectHarvest(state: GameState, player: Player) {
@@ -644,7 +646,8 @@ export function addBotPlayer(
 
   state.players.push(bot);
   state.updatedAt = nowMs();
-  addLog(state, `🤖 ${bot.emoji} ${bot.name} (IA ${botDiff}) se unió a la sala.`, 'good');
+  const diffLabel = botDiff === 'easy' ? 'fácil' : botDiff === 'hard' ? 'difícil' : 'media';
+  addLog(state, `🤖 ${bot.emoji} ${bot.name} (IA ${diffLabel}) se unió a la sala.`, 'good');
   return { state };
 }
 
@@ -787,7 +790,7 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
     state.config.maxRounds = state.config.maxRounds ?? 20;
   }
 
-  if (state.config.mode === 'fiesta' && state.config.weatherEvents) {
+  if ((state.config.mode === 'fiesta' || state.config.houseRules?.valleyEvents) && state.config.weatherEvents) {
     const def = FESTIVAL_EVENTS[Math.floor(actualRng() * FESTIVAL_EVENTS.length)];
     state.activeEvent = createActiveEvent(def, 1);
     state.weather = def.weather;
@@ -1219,7 +1222,7 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
 
   addLog(
     state,
-    `${current.name} tiró ${d1} y ${d2} (${total})${isDoubles ? ' ¡DOBLES!' : ''}.`,
+    `${current.name} tiró ${d1} y ${d2} (${total})${isDoubles ? ' ¡DOBLES!' : '.'}`,
     'dice',
   );
 
@@ -2012,7 +2015,7 @@ function advanceTurn(state: GameState): void {
           finalizeByNetWorth(state);
           return;
         }
-        if (state.config.mode === 'fiesta' && state.config.weatherEvents && state.roundNumber % 3 === 0) {
+        if ((state.config.mode === 'fiesta' || state.config.houseRules?.valleyEvents) && state.config.weatherEvents && state.roundNumber % 3 === 0) {
           const seasonIdx = Math.floor(state.roundNumber / 3) % SEASON_ORDER.length;
           state.season = SEASON_ORDER[seasonIdx];
           // Continue from the seeded opening event, including after a saved game.

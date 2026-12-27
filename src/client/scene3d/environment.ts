@@ -428,7 +428,7 @@ export class RanchEnvironment {
     const hay = '#E5BE5E';
     const halfBoard = BOARD_LAYOUT.span / 2 + 1.6;
 
-    // Wooden ranch fences along the four entry roads
+    // Wooden ranch fences along the four entry roads (grounded per post & rail midpoint)
     for (const dir of [0, 1, 2, 3]) {
       for (const side of [-1, 1]) {
         for (let step = 0; step < 3; step++) {
@@ -438,13 +438,18 @@ export class RanchEnvironment {
           const z = dir === 0 ? along : dir === 1 ? -along : dir === 2 ? across : -across;
           const y = terrainHeight(x, z);
           const rotY = dir < 2 ? Math.PI / 2 : 0;
-          art.box(woodDark, x, y + 0.55, z, 0.24, 1.15, 0.24);
+          art.box(woodDark, x, y + 0.56, z, 0.24, 1.18, 0.24);
+          art.box('#B88456', x, y + 1.17, z, 0.28, 0.08, 0.28);
           if (step < 2) {
-            const nextAlong = along + 1.9;
-            const mx = dir === 0 ? across : dir === 1 ? -across : dir === 2 ? nextAlong : -nextAlong;
-            const mz = dir === 0 ? nextAlong : dir === 1 ? -nextAlong : dir === 2 ? across : -across;
-            art.box(wood, mx, y + 0.85, mz, 3.8, 0.14, 0.12, 0, rotY);
-            art.box(wood, mx, y + 0.45, mz, 3.8, 0.14, 0.12, 0, rotY);
+            const nextAlong = along + 3.8;
+            const nx = dir === 0 ? across : dir === 1 ? -across : dir === 2 ? nextAlong : -nextAlong;
+            const nz = dir === 0 ? nextAlong : dir === 1 ? -nextAlong : dir === 2 ? across : -across;
+            const ny = terrainHeight(nx, nz);
+            const mx = (x + nx) * 0.5;
+            const mz = (z + nz) * 0.5;
+            const my = (y + ny) * 0.5;
+            art.box(wood, mx, my + 0.86, mz, 3.84, 0.14, 0.12, 0, rotY);
+            art.box(wood, mx, my + 0.46, mz, 3.84, 0.14, 0.12, 0, rotY);
           }
         }
       }
@@ -561,6 +566,30 @@ export class RanchEnvironment {
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.set(bgHex);
     }
+  }
+
+  public applyThemeOverride(theme: {
+    skyTop: string;
+    skyMid: string;
+    skyHorizon: string;
+    fogColor: string;
+    fogDensity: number;
+    ambientMode: 'clear' | 'rain' | 'fireflies';
+  }): void {
+    const oldSkyTex = this.skyTex;
+    this.skyTex = createSkyTexture(theme.skyTop, theme.skyMid, theme.skyHorizon);
+    this.skyMat.map = this.skyTex;
+    this.skyMat.needsUpdate = true;
+    oldSkyTex.dispose();
+
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.set(theme.fogColor);
+      this.scene.fog.density = theme.fogDensity;
+    } else {
+      this.scene.fog = new THREE.FogExp2(theme.fogColor, theme.fogDensity);
+    }
+    this.terrainMat.roughness = theme.ambientMode === 'rain' ? 0.62 : 0.94;
+    this.waterMat.roughness = theme.ambientMode === 'rain' ? 0.14 : 0.25;
   }
 
   public update(_dt: number, elapsed: number, reducedMotion: boolean): void {

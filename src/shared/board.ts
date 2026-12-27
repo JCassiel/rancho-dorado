@@ -761,7 +761,7 @@ export const stagesFor = (map?: string) => map === 'mexico'
 
 const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   ch1:['¡Se acabó la salsa!','La fila dio la vuelta a la cuadra. Cobra $135.',{kind:'cash',amount:135}],
-  ch2:['Desfile de faroles','Avanza a Plaza del Gallo y cobra $200.',{kind:'move_to',tileId:0,collectStart:true}],
+  ch2:['Desfile de faroles','Avanza a Salida y cobra $200.',{kind:'move_to',tileId:0,collectStart:true}],
   ch4:['Última combi','Viaja a la siguiente ruta.',{kind:'nearest_station'}],
   ch5:['Aguacero','Cambia toldos por $15 cada mejora o $60 por plaza comercial.',{kind:'repairs',perGranero:15,perHacienda:60}],
   ch6:['¡El cambio!','Regresa tres casillas por tus monedas.',{kind:'move_relative',delta:-3}],
