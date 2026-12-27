@@ -336,7 +336,7 @@ export class RanchoWorld3D {
       this.tileMeshes[tile.id] = mesh;
 
       if (tile.price != null) {
-        const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.shortName : undefined);
+        const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.name : undefined);
         // Keep the centre lane free even while walking through unoccupied lots.
         pv.group.position.set(isHoriz ? (orientation === 'horizontal-left' ? -w * 0.28 : w * 0.28) : 0, h / 2, -d * 0.27);
         pv.group.scale.setScalar(isHoriz ? 0.72 : 0.86);

@@ -2756,6 +2756,21 @@ select:focus-visible {
 .htb-name,.dvr-info strong,.modal-title,.vc-name-row strong,.prop-card-name,.ap-title,.svb-title,.trade-chip,.btn,.winner-heading,.dock-status-pill {
   overflow-wrap:anywhere;white-space:normal;overflow:visible;text-overflow:clip;min-width:0
 }
+/* Keep the name column flexible and reserve space for badges and actions. */
+:is(.modal-title, .ap-title, .prop-card-name, .trade-chip, .owner-inline) > :is(svg, input),
+.modal-header > .wood-icon-btn, .ap-timer, .prop-stage-badge {
+  flex-shrink: 0;
+}
+:is(.modal-title, .ap-title, .trade-chip, .owner-inline) > span,
+.prop-card-name > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  line-height: 1.18;
+}
+.trade-chip {max-width: 100%}
+.owner-inline {min-width: 0}
+#route strong {overflow-wrap: anywhere}
 .htb-name {line-height:1.35}
 .dvr-list {max-height:65dvh;overflow:auto}
 .modal-body,.vc-body,.prop-card-head,.htb-meta,.dvr-info,.field-group {min-width:0;overflow-wrap:anywhere}
@@ -2997,6 +3012,7 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
   .hud-dock-wrap,.hud-top-wrap {flex-shrink:0}
 }
 @media(max-width:560px) {
+  #route button {width:146px;font-size:13px;line-height:1.1;gap:0;padding:3px 4px}
   .game-shell:has(.long-name) #route {top:calc(121px + var(--safe-top))}
   .game-shell:has(.long-name):has(.hud-event-chip) #route {top:calc(154px + var(--safe-top))}
   .game-shell:has(.receipt) #route {visibility:hidden}

@@ -90,8 +90,8 @@ try {
     );
     assert(data.steps.every((s) => s.error < 0.00001));
     assert(data.peaks.every((p) => p > 0.0001));
-    assert.match(await page.locator('body').innerText(), /Tacos/i);
-    assert.match(await page.innerText('.ap-title'), /Tacos/);
+    assert.match(await page.locator('body').innerText(), /Taquería El Comal Rojo/i);
+    assert.match(await page.innerText('.ap-title'), /Taquería El Comal Rojo/);
     assert.equal(await page.textContent('.ap-title .group-seal'),'◆');
     await page.click('#btn-buy');
     await page.waitForTimeout(450);

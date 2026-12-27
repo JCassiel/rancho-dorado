@@ -248,7 +248,7 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
                 ${p.isBot ? `<span class="pill-tag pill-bot">${pxIcon('bot', 12)} IA</span>` : ''}
                 ${p.inJail ? `<span class="pill-tag pill-warn">${pxIcon('bed', 12)} Posada</span>` : ''}
               </div>
-              <div class="vc-sub">${esc(av.title)} · En ${esc(tile?.shortName ?? 'Plaza')}</div>
+              <div class="vc-sub">${esc(av.title)} · En ${esc(tile?.name ?? 'Plaza')}</div>
               <div class="vc-stats">
                 <span class="vc-stat money tabular">${pxIcon('coin', 15)} $${p.money}</span>
                 <span class="vc-stat tabular">${pxIcon('barn', 15)} ${propsCount} prop.</span>
@@ -502,7 +502,7 @@ export function renderRulesHtml(map?:string): string {
       <div class="rule-item">${pxIcon('barn', 20)}<p><strong>Mejoras 3D:</strong> Al reunir todas las propiedades del mismo grupo mejoras de forma pareja: <em>${stagesFor(map).join(' → ')}</em>.</p></div>
       <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas.</strong> Paga al dueño al visitar su propiedad. Un grupo completo duplica la renta base. Las propiedades hipotecadas no cobran. Si te falta dinero vende mejoras o hipoteca desde tu lista de propiedades antes de declararte en bancarrota.</p></div>
       <div class="rule-item">${pxIcon('bed',20)}<p><strong>Posada.</strong> Usa un pase, paga $${JAIL_FINE} o intenta sacar dobles. Al tercer intento fallido pagas y avanzas.</p></div>
-      <div class="rule-item">${pxIcon('flag',20)}<p><strong>Equipos y cooperativo.</strong> Los aliados no se cobran renta y suman patrimonios. En cooperativo los impuestos y la mitad de las rentas financian la Casa del Pueblo. Reúne $2500 o completa ocho haciendas en 25 rondas.</p></div>
+      <div class="rule-item">${pxIcon('flag',20)}<p><strong>Equipos y cooperativo.</strong> Los aliados no se cobran renta y suman patrimonios. En cooperativo los impuestos y la mitad de las rentas financian la Casa del Cabildo. Reúne $2500 o completa ocho haciendas en 25 rondas.</p></div>
       <div class="rule-item">${pxIcon('users',20)}<p><strong>Pasar el móvil.</strong> Entrega el dispositivo al vecino indicado para su turno o trueque. El primer jugador conserva el progreso en este navegador.</p></div>
       <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques e hipotecas:</strong> Antes de tirar o al terminar tu jugada, ofrece dinero, pases o escrituras de zonas sin mejoras. Pulsa Negociar para ajustar la oferta recibida. Las hipotecas siguen con la escritura.</p></div>
     </div>
@@ -519,7 +519,7 @@ export function renderWinnerHtml(state: GameState): string {
 
   const heading = isCoop
     ? state.coopWon
-      ? 'La Casa del Pueblo está restaurada'
+      ? 'La Casa del Cabildo está restaurada'
       : 'Fin de la partida cooperativa'
     : isTeams && state.winnerTeam
       ? `Gana el Equipo ${state.winnerTeam === 'sol' ? 'Sol' : 'Río'}`

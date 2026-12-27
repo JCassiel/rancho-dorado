@@ -8,7 +8,7 @@ export function mountRoute(container: HTMLElement, map: GameState['config']['map
     const button = document.createElement('button');
     button.style.setProperty('--zone', tile.group ? GROUP_META[tile.group].color : '#ae7736');
     const title = document.createElement('strong');
-    title.textContent = tile.id + ' · ' + tile.shortName;
+    title.textContent = tile.id + ' · ' + tile.name;
     const details = document.createElement('span');
     button.appendChild(title); button.appendChild(details);
     button.tabIndex = -1;

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createMortgageSignTexture } from './textures';
+import { createMortgageSignTexture, drawFittedName } from './textures';
 
 // Bake each little diorama into one vertex-coloured mesh, including the trim.
 export class Diorama {
@@ -429,9 +429,7 @@ function storefront(id: number, label: string) {
   ctx.fillStyle = white;
   ctx.fillRect(5, 5, 374, 78);
   ctx.fillStyle = night;
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 56px sans-serif';
-  ctx.fillText(label.toUpperCase(), 192, 64, 348);
+  drawFittedName(ctx, label, { x: 16, y: 9, width: 352, height: 70 }, 42, 2, 'sans-serif');
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   const sign = new T.Mesh(new T.PlaneGeometry(1.74, 0.44), new T.MeshBasicMaterial({ map }));

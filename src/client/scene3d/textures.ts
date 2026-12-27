@@ -153,6 +153,64 @@ function drawWrappedText(
   });
 }
 
+/** Fit whole words to a bounded label at a uniform size, without stretching glyphs. */
+export function drawFittedName(
+  ctx: CanvasRenderingContext2D,
+  name: string,
+  box: { x: number; y: number; width: number; height: number },
+  maxSize: number,
+  maxLines: number,
+  family = '"Fredoka", sans-serif',
+): void {
+  const words = name.split(' ');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let size = maxSize; size > 0; size--) {
+    ctx.font = `700 ${size}px ${family}`;
+    const lines: string[] = [];
+    let line = '';
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(candidate).width > box.width) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+    lines.push(line);
+    if (lines.length > maxLines) continue;
+
+    // Move trailing words down when they make the next line more balanced.
+    for (let i = 0; i < lines.length - 1; i++) {
+      while (true) {
+        const split = lines[i].lastIndexOf(' ');
+        if (split < 0) break;
+        const next = lines[i].slice(split + 1) + ' ' + lines[i + 1];
+        const nextWidth = ctx.measureText(next).width;
+        if (nextWidth > box.width ||
+          nextWidth >= ctx.measureText(lines[i]).width) break;
+        lines[i] = lines[i].slice(0, split);
+        lines[i + 1] = next;
+      }
+    }
+
+    const metrics = lines.map((text) => ctx.measureText(text));
+    if (metrics.some((m) => m.width > box.width ||
+      Math.max(m.actualBoundingBoxLeft, m.actualBoundingBoxRight) > box.width / 2)) continue;
+    const lineHeight = Math.ceil(size * 1.09);
+    const ascent = Math.max(...metrics.map((m) => m.actualBoundingBoxAscent ?? size / 2));
+    const descent = Math.max(...metrics.map((m) => m.actualBoundingBoxDescent ?? size / 2));
+    const inkHeight = (lines.length - 1) * lineHeight + ascent + descent;
+    if (inkHeight > box.height || ascent + descent > lineHeight) continue;
+
+    const firstLine = box.y + (box.height - inkHeight) / 2 + ascent;
+    lines.forEach((text, index) => ctx.fillText(text, box.x + box.width / 2, firstLine + index * lineHeight));
+    return;
+  }
+}
+
 function getTileHeaderAccent(tile: Tile): { color: string; label: string } {
   if (tile.group) {
     const meta = GROUP_META[tile.group];
@@ -222,22 +280,21 @@ export function createTileTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = getContrastTextColor(color);
-  ctx.font = 'bold 42px sans-serif';
-  ctx.fillText(
-    visual.ownerSymbol || (tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦'),
-    39,
-    visual.ownerName ? 30 : 45,
-    52,
-  );
-  if (visual.colorblind && tile.group) {
-    ctx.fillText(GROUP_MARK[tile.group], visual.orientation.startsWith('horizontal') ? 103 : 217, 45, 52);
-  }
+  const badgeX = visual.orientation === 'horizontal-left' ? 214 : 42;
+  ctx.font = 'bold 40px sans-serif';
+  ctx.fillText(tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦',
+    badgeX, visual.ownerName ? 32 : 47, 48);
   if (visual.ownerName) {
-    ctx.font = 'bold 41px sans-serif';
-    ctx.fillText(visual.mortgaged ? 'H' : 'N' + visual.level, 39, 73, 50);
+    const ownerY = 68;
+    ctx.fillStyle = visual.ownerColor ?? '#372114';
+    ctx.fillRect(badgeX - 25, ownerY - 15, 50, 30);
+    ctx.fillStyle = getContrastTextColor(visual.ownerColor ?? '#372114');
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(visual.ownerSymbol || visual.ownerName.slice(0, 1).toUpperCase(), badgeX - 13, ownerY, 19);
+    ctx.fillText(visual.mortgaged ? 'H' : 'N' + visual.level, badgeX + 9, ownerY, 25);
     if (!visual.mortgaged && visual.level > 0 && !visual.colorblind && canPath) {
       for (let pip = 0; pip < Math.min(5, visual.level); pip++) {
-        const px = 224 - pip * 22;
+        const px = visual.orientation === 'horizontal-left' ? 32 + pip * 22 : 224 - pip * 22;
         ctx.fillStyle = '#FFE082';
         ctx.beginPath();
         ctx.arc(px, 32, 8.5, 0, Math.PI * 2);
@@ -249,19 +306,20 @@ export function createTileTexture(
     }
   }
 
-  // Main title & price in high-contrast dark espresso ink
   ctx.fillStyle = '#372114';
-  const price = visual.mortgaged ? 'Hip.' : '$' + tile.price;
-  // Occupied lots reserve the pawn's footprint and combine the two lines at the foot.
-  const name = visual.occupied && tile.price ? tile.shortName + ' ' + price : tile.shortName;
-  let size = visual.occupied ? 40 : 54;
-  do {
-    ctx.font = '700 ' + size-- + 'px "Fredoka", sans-serif';
-  } while (ctx.measureText(name).width > 218 && size > 26);
-  ctx.fillText(name, 128, visual.occupied ? 214 : tile.price ? 137 : 172, 218);
-  if (tile.price && !visual.occupied) {
-    ctx.font = '800 47px "Nunito", sans-serif';
-    ctx.fillText(price, 128, 208, 206);
+  if (tile.price != null) {
+    // Keep the text below the pawn footprint while a player visits the lot.
+    const box = visual.occupied
+      ? { x: 20, y: 154, width: 216, height: 58 }
+      : { x: 20, y: 101, width: 216, height: 103 };
+    drawFittedName(ctx, tile.name, box, visual.occupied ? 33 : 43, 3);
+    ctx.font = '800 27px "Nunito", sans-serif';
+    ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 224);
+  } else {
+    const box = visual.occupied
+      ? { x: 20, y: 184, width: 216, height: 56 }
+      : { x: 20, y: 105, width: 216, height: 130 };
+    drawFittedName(ctx, tile.name, box, visual.occupied ? 40 : 54, 2);
   }
 
   if (visual.ownerColor || (visual.highlighted && visual.highlighted !== 'none')) {

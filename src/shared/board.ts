@@ -240,7 +240,6 @@ export const TILES: Tile[] = [
   {
     id: 0,
     name: 'Salida',
-    shortName: 'Salida',
     type: 'start',
     icon: 'sun',
     zone: 'Plaza',
@@ -248,8 +247,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 1,
-    name: 'Milpa de Oro',
-    shortName: 'Milpa',
+    name: 'Milpa Las Calabazas',
     type: 'property',
     icon: 'pumpkin',
     zone: 'Milpas del Sur',
@@ -261,7 +259,6 @@ export const TILES: Tile[] = [
   {
     id: 2,
     name: 'Correo',
-    shortName: 'Correo',
     type: 'community',
     icon: 'mailbox',
     zone: 'Plaza',
@@ -269,8 +266,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 3,
-    name: 'Trigal del Alba',
-    shortName: 'Trigal',
+    name: 'Trigal Tres Espigas',
     type: 'property',
     icon: 'house',
     zone: 'Milpas del Sur',
@@ -282,7 +278,6 @@ export const TILES: Tile[] = [
   {
     id: 4,
     name: 'Semilla',
-    shortName: 'Semilla',
     type: 'tax',
     icon: 'coin',
     zone: 'Plaza',
@@ -291,8 +286,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 5,
-    name: 'Carreta',
-    shortName: 'Carreta',
+    name: 'Carreta El Mezquite',
     type: 'station',
     icon: 'cart',
     zone: 'Caminos',
@@ -301,8 +295,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 6,
-    name: 'Caleta Azul',
-    shortName: 'Caleta',
+    name: 'Caleta Las Garzas',
     type: 'property',
     icon: 'shell',
     zone: 'Ribera',
@@ -314,7 +307,6 @@ export const TILES: Tile[] = [
   {
     id: 7,
     name: 'Pregón',
-    shortName: 'Pregón',
     type: 'chance',
     icon: 'board',
     zone: 'Plaza',
@@ -322,8 +314,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 8,
-    name: 'Muelle de Luna',
-    shortName: 'Muelle',
+    name: 'Muelle Media Luna',
     type: 'property',
     icon: 'anchor',
     zone: 'Ribera',
@@ -334,8 +325,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 9,
-    name: 'Arroyo',
-    shortName: 'Arroyo',
+    name: 'Arroyo del Martín Pescador',
     type: 'property',
     icon: 'fish',
     zone: 'Ribera',
@@ -347,7 +337,6 @@ export const TILES: Tile[] = [
   {
     id: 10,
     name: 'Posada',
-    shortName: 'Posada',
     type: 'jail',
     icon: 'bed',
     zone: 'Posada',
@@ -355,8 +344,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 11,
-    name: 'Botica',
-    shortName: 'Botica',
+    name: 'Botica Hoja Mansa',
     type: 'property',
     icon: 'clinic',
     zone: 'Pueblo',
@@ -367,8 +355,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 12,
-    name: 'Molino',
-    shortName: 'Molino',
+    name: 'Molino Cuatro Vientos',
     type: 'utility',
     icon: 'windmill',
     zone: 'Servicios',
@@ -377,8 +364,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 13,
-    name: 'Bodega',
-    shortName: 'Bodega',
+    name: 'Bodega La Tinaja',
     type: 'property',
     icon: 'store',
     zone: 'Pueblo',
@@ -389,8 +375,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 14,
-    name: 'Fonda',
-    shortName: 'Fonda',
+    name: 'Fonda del Horno',
     type: 'property',
     icon: 'inn',
     zone: 'Pueblo',
@@ -401,8 +386,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 15,
-    name: 'Vagón',
-    shortName: 'Vagón',
+    name: 'Vagón La Espuela',
     type: 'station',
     icon: 'train',
     zone: 'Caminos',
@@ -411,8 +395,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 16,
-    name: 'Herrería',
-    shortName: 'Herrería',
+    name: 'Herrería del Yunque',
     type: 'property',
     icon: 'anvil',
     zone: 'Oficios',
@@ -424,7 +407,6 @@ export const TILES: Tile[] = [
   {
     id: 17,
     name: 'Correo',
-    shortName: 'Correo',
     type: 'community',
     icon: 'mailbox',
     zone: 'Oficios',
@@ -432,8 +414,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 18,
-    name: 'Establo Pinto',
-    shortName: 'Establo',
+    name: 'Establo Las Pintas',
     type: 'property',
     icon: 'cow',
     zone: 'Oficios',
@@ -444,8 +425,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 19,
-    name: 'Aserrín',
-    shortName: 'Aserrín',
+    name: 'Aserradero Don Viruta',
     type: 'property',
     icon: 'saw',
     zone: 'Oficios',
@@ -457,7 +437,6 @@ export const TILES: Tile[] = [
   {
     id: 20,
     name: 'Feria',
-    shortName: 'Feria',
     type: 'rest',
     icon: 'festival',
     zone: 'Feria',
@@ -465,8 +444,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 21,
-    name: 'Agaves',
-    shortName: 'Agaves',
+    name: 'Agaval del Sol Ladeado',
     type: 'property',
     icon: 'sunflower',
     zone: 'Campos',
@@ -478,7 +456,6 @@ export const TILES: Tile[] = [
   {
     id: 22,
     name: 'Pregón',
-    shortName: 'Pregón',
     type: 'chance',
     icon: 'board',
     zone: 'Campos',
@@ -486,8 +463,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 23,
-    name: 'Vivero Dalia',
-    shortName: 'Vivero',
+    name: 'Vivero Dalia Silvestre',
     type: 'property',
     icon: 'leaf',
     zone: 'Campos',
@@ -498,8 +474,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 24,
-    name: 'Puesto',
-    shortName: 'Puesto',
+    name: 'Puesto La Canasta',
     type: 'property',
     icon: 'market',
     zone: 'Campos',
@@ -510,8 +485,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 25,
-    name: 'Barca',
-    shortName: 'Barca',
+    name: 'Barca La Golondrina',
     type: 'station',
     icon: 'ferry',
     zone: 'Caminos',
@@ -520,8 +494,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 26,
-    name: 'Robles',
-    shortName: 'Robles',
+    name: 'Robledal del Silbido',
     type: 'property',
     icon: 'forest',
     zone: 'Pinar',
@@ -532,8 +505,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 27,
-    name: 'Laguna',
-    shortName: 'Laguna',
+    name: 'Laguna del Pino Tuerto',
     type: 'property',
     icon: 'lake',
     zone: 'Sierra',
@@ -544,8 +516,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 28,
-    name: 'Pozo',
-    shortName: 'Pozo',
+    name: 'Pozo La Noria',
     type: 'utility',
     icon: 'well',
     zone: 'Servicios',
@@ -554,8 +525,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 29,
-    name: 'Piedra',
-    shortName: 'Piedra',
+    name: 'Cantera Veta Clara',
     type: 'property',
     icon: 'pickaxe',
     zone: 'Sierra',
@@ -567,7 +537,6 @@ export const TILES: Tile[] = [
   {
     id: 30,
     name: 'Siesta',
-    shortName: 'Siesta',
     type: 'go_to_jail',
     icon: 'moon',
     zone: 'Posada',
@@ -575,8 +544,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 31,
-    name: 'Astros',
-    shortName: 'Astros',
+    name: 'Observatorio del Cerro',
     type: 'property',
     icon: 'telescope',
     zone: 'Cumbres',
@@ -587,8 +555,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 32,
-    name: 'Mirador',
-    shortName: 'Mirador',
+    name: 'Mirador Tres Cumbres',
     type: 'property',
     icon: 'tower',
     zone: 'Cumbres',
@@ -600,7 +567,6 @@ export const TILES: Tile[] = [
   {
     id: 33,
     name: 'Correo',
-    shortName: 'Correo',
     type: 'community',
     icon: 'mailbox',
     zone: 'Cumbres',
@@ -608,8 +574,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 34,
-    name: 'Gruta',
-    shortName: 'Gruta',
+    name: 'Gruta del Cuarzo',
     type: 'property',
     icon: 'gem',
     zone: 'Cumbres',
@@ -620,8 +585,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 35,
-    name: 'Tren',
-    shortName: 'Tren',
+    name: 'Tren El Silbante',
     type: 'station',
     icon: 'train',
     zone: 'Caminos',
@@ -631,7 +595,6 @@ export const TILES: Tile[] = [
   {
     id: 36,
     name: 'Pregón',
-    shortName: 'Pregón',
     type: 'chance',
     icon: 'board',
     zone: 'Corazón',
@@ -639,8 +602,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 37,
-    name: 'Casa del Pueblo',
-    shortName: 'Casa',
+    name: 'Casa del Cabildo',
     type: 'property',
     icon: 'townhall',
     zone: 'Corazón',
@@ -652,7 +614,6 @@ export const TILES: Tile[] = [
   {
     id: 38,
     name: 'Tributo',
-    shortName: 'Tributo',
     type: 'tax',
     icon: 'ribbon',
     zone: 'Corazón',
@@ -661,8 +622,7 @@ export const TILES: Tile[] = [
   },
   {
     id: 39,
-    name: 'Hacienda Bravía',
-    shortName: 'Bravía',
+    name: 'Hacienda Los Dos Soles',
     type: 'property',
     icon: 'estate',
     zone: 'Corazón',
@@ -695,7 +655,7 @@ export const CHANCE_CARDS: Card[] = [
   { id: 'ch19', deck: 'chance', title: 'Viento de Sierra', text: 'El aire fresco empuja tu carreta 2 casillas adelante.', icon: 'windmill', effect: { kind: 'move_relative', delta: 2 } },
   { id: 'ch20', deck: 'chance', title: 'Rifa de la Plaza', text: 'Tu boleto dorado salió premiado. Cobra $140.', icon: 'star', effect: { kind: 'cash', amount: 140 } },
   { id: 'ch21', deck: 'chance', title: 'Cerca Caída', text: 'Contrata tablas nuevas para el potrero. Paga $55.', icon: 'hammer', effect: { kind: 'cash', amount: -55 } },
-  { id: 'ch22', deck: 'chance', title: 'Camino al Mirador', text: 'Avanza al Mirador. Si pasas por la Salida, cobra $200.', icon: 'tower', effect: { kind: 'move_to', tileId: 32, collectStart: true } },
+  { id: 'ch22', deck: 'chance', title: 'Camino al Mirador', text: 'Avanza a Mirador Tres Cumbres. Si pasas por la Salida, cobra $200.', icon: 'tower', effect: { kind: 'move_to', tileId: 32, collectStart: true } },
 ];
 
 export const COMMUNITY_CARDS: Card[] = [
@@ -709,14 +669,14 @@ export const COMMUNITY_CARDS: Card[] = [
   { id: 'co8', deck: 'community', title: 'Guirnaldas de Flores', text: 'Compraste listones y ramos para la plaza. Paga $40.', icon: 'flower', effect: { kind: 'cash', amount: -40 } },
   { id: 'co9', deck: 'community', title: 'Jornada Agotadora', text: 'La boticaria Nora Romero te manda a descansar a la Posada.', icon: 'bed', effect: { kind: 'go_to_jail' } },
   { id: 'co10', deck: 'community', title: 'Amanecer en el Valle', text: 'Regresa a Plaza del Gallo y cobra $200.', icon: 'sun', effect: { kind: 'move_to', tileId: 0, collectStart: true } },
-  { id: 'co11', deck: 'community', title: 'Premio Vecinal', text: 'Completaste una entrega para la Casa del Pueblo. Cobra $200.', icon: 'townhall', effect: { kind: 'cash', amount: 200 } },
+  { id: 'co11', deck: 'community', title: 'Premio Vecinal', text: 'Completaste una entrega para la Casa del Cabildo. Cobra $200.', icon: 'townhall', effect: { kind: 'cash', amount: 200 } },
   { id: 'co12', deck: 'community', title: 'Mano en la Cosecha', text: 'Todos agradecen tu ayuda en el trigo. Cobra $25 de cada jugador.', icon: 'wheat', effect: { kind: 'from_each_player', amount: 25 } },
   { id: 'co13', deck: 'community', title: 'Miel del Pinar', text: 'Tus colmenas ganaron medalla dorada. Cobra $130.', icon: 'star', effect: { kind: 'cash', amount: 130 } },
   { id: 'co14', deck: 'community', title: 'Conservas de Otoño', text: 'Compartiste frascos de fruta en el pueblo. Cobra $80.', icon: 'autumn', effect: { kind: 'cash', amount: 80 } },
   { id: 'co15', deck: 'community', title: 'Herradura Nueva', text: 'Ajuste rápido en la Herrería del Yunque. Paga $45.', icon: 'anvil', effect: { kind: 'cash', amount: -45 } },
   { id: 'co16', deck: 'community', title: 'Pesca del Arroyo', text: 'Atrapaste una trucha dorada en el muelle. Cobra $95.', icon: 'fish', effect: { kind: 'cash', amount: 95 } },
   { id: 'co17', deck: 'community', title: 'Apoyo del Concejo', text: 'Estímulo local a pequeños productores. Cobra $60.', icon: 'scroll', effect: { kind: 'cash', amount: 60 } },
-  { id: 'co18', deck: 'community', title: 'Reunión del Pueblo', text: 'Avanza hasta la Casa del Pueblo.', icon: 'townhall', effect: { kind: 'move_to', tileId: 37, collectStart: true } },
+  { id: 'co18', deck: 'community', title: 'Reunión del Pueblo', text: 'Avanza hasta la Casa del Cabildo.', icon: 'townhall', effect: { kind: 'move_to', tileId: 37, collectStart: true } },
   { id: 'co19', deck: 'community', title: 'Tanda de Atole', text: 'Cada vecino te paga su taza de atole caliente. Cobra $15 de cada uno.', icon: 'tea', effect: { kind: 'from_each_player', amount: 15 } },
   { id: 'co20', deck: 'community', title: 'Siembra Compartida', text: 'Reparten ganancias de la parcela vecinal. Cobra $110.', icon: 'seed', effect: { kind: 'cash', amount: 110 } },
   { id: 'co21', deck: 'community', title: 'Tejado de Barro', text: 'Arreglaste unas tejas tras la tormenta. Paga $50.', icon: 'barn', effect: { kind: 'cash', amount: -50 } },
@@ -742,9 +702,20 @@ export function getUnmortgageCost(tile: Tile): number {
 
 // Both maps share the economic curve, group membership and transport routes.
 // Resolve the theme per room so concurrent Durable Objects never share state.
-const streets = 'Salida Tienda Buzón Maíz Predial Sur Papel Pregón Dulces Tacos Posada Botica Agua Salud Pan Oeste Fierros Buzón Corte Fonda Kiosco Fruta Pregón Nieve Tianguis Norte Taller Bicis Luz Sofás Siesta Café Flores Buzón Botas Este Pregón Cine Cuota Arte'.split(' ');
+const streets = [
+  'Salida', 'Abarrotes El Pilón', 'Buzón', 'Molino La Mazorca',
+  'Predial', 'Ruta Los Adobes', 'Papelería Tinta de Luna', 'Pregón',
+  'Dulcería Siete Picos', 'Taquería El Comal Rojo', 'Posada', 'Botica La Verbena',
+  'Agua La Cisterna', 'Consultorio La Bugambilia', 'Panadería Miga Risueña', 'Ruta Los Portales',
+  'Ferretería El Tornillo', 'Buzón', 'Barbería Bigote Fino', 'Fonda La Cazuela',
+  'Kiosco', 'Frutería La Guayaba', 'Pregón', 'Nevería Nube Rosa',
+  'Tianguis Los Manteles', 'Ruta La Alameda', 'Taller La Tuerca', 'Bicicletas Rayo Verde',
+  'Luz El Farol', 'Mueblería La Mecedora', 'Siesta', 'Café La Sobremesa',
+  'Florería Patio de Abril', 'Buzón', 'Botas La Pisada', 'Ruta Plaza Mayor',
+  'Pregón', 'Cine La Marquesina', 'Cuota', 'Galería Los Arcos',
+];
 export const CITY_TILES: Tile[] = TILES.map((tile,id) => ({
-  ...tile, name: streets[id], shortName: streets[id],
+  ...tile, name: streets[id],
   zone: tile.group ? ({
     huertos:'La Cantera',ribera:'Callejón del Maíz',invernaderos:'Los Portales',miel:'Los Oficios',
     mercado:'El Jardín',bosque:'La Alameda',lago:'El Centro',hacienda:'Plaza Mayor'
@@ -764,9 +735,9 @@ const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   ch6:['¡El cambio!','Regresa tres casillas por tus monedas.',{kind:'move_relative',delta:-3}],
   ch7:['Serenata de madrugada','Ve a la Posada a descansar.',{kind:'go_to_jail'}],
   ch9:['Papel picado','Aporta $35 para adornar la calle.',{kind:'cash',amount:-35}],
-  ch10:['Fuga de agua','Ve a la Ferretería. Cobra $200 si pasas por la salida.',{kind:'move_to',tileId:16,collectStart:true}],
+  ch10:['Fuga de agua','Ve a Ferretería El Tornillo. Cobra $200 si pasas por la salida.',{kind:'move_to',tileId:16,collectStart:true}],
   ch12:['Envases retornables','Recuperas $65 de depósitos.',{kind:'cash',amount:65}],
-  ch13:['Hora de la concha','Ve a la Panadería. Cobra $200 si pasas por la salida.',{kind:'move_to',tileId:14,collectStart:true}],
+  ch13:['Hora de la concha','Ve a Panadería Miga Risueña. Cobra $200 si pasas por la salida.',{kind:'move_to',tileId:14,collectStart:true}],
   ch14:['El último bolillo','El barrio te premia por compartir. Cobra $90.',{kind:'cash',amount:90}],
   ch15:['Llanta ponchada','Paga $40 al taller.',{kind:'cash',amount:-40}],
   ch16:['Baile del kiosco','Avanza al kiosco.',{kind:'move_to',tileId:20,collectStart:true}],
@@ -779,11 +750,11 @@ const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   co13:['Concurso de piñatas','Ganas $130 por tu estrella de siete picos.',{kind:'cash',amount:130}],
   co15:['Corte de estreno','Paga $45 por un nuevo peinado.',{kind:'cash',amount:-45}],
   co16:['Tianguis nocturno','Vendiste toda la mercancía. Cobra $95.',{kind:'cash',amount:95}],
-  co18:['Función doble','Avanza al cine de barrio.',{kind:'move_to',tileId:37,collectStart:true}],
+  co18:['Función doble','Avanza a Cine La Marquesina.',{kind:'move_to',tileId:37,collectStart:true}],
   ch19:['Atajo en bici','Pedaleas con viento a favor y avanzas 2 casillas.',{kind:'move_relative',delta:2}],
   ch20:['Lotería de la cuadra','¡Cantaste buenas con la chalupa! Cobra $140.',{kind:'cash',amount:140}],
   ch21:['Toldo rasgado','Paga $55 por reforzar el toldo del puesto.',{kind:'cash',amount:-55}],
-  ch22:['Cita en el Centro','Avanza al local de Flores. Si pasas por la Salida, cobra $200.',{kind:'move_to',tileId:32,collectStart:true}],
+  ch22:['Cita en el Centro','Avanza a Florería Patio de Abril. Si pasas por la Salida, cobra $200.',{kind:'move_to',tileId:32,collectStart:true}],
   co19:['Ronda de champurrado','Cada vecino te paga $15 por su jarrito caliente.',{kind:'from_each_player',amount:15}],
   co20:['Tanda vecinal','Te tocó el turno de la tanda. Cobra $110.',{kind:'cash',amount:110}],
   co21:['Foco fundido','Paga $50 para cambiar el foco de la esquina.',{kind:'cash',amount:-50}],

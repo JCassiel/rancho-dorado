@@ -161,7 +161,7 @@ export class VillageCenter {
       return {
         tag: 'Partida terminada',
         title: state.coopWon
-          ? '¡Casa del Pueblo restaurada!'
+          ? '¡Casa del Cabildo restaurada!'
           : winner
             ? `Gana ${winner.name}`
             : 'Fin de partida',
@@ -177,7 +177,7 @@ export class VillageCenter {
       const leader = state.players.find((p) => p.id === state.auction!.highestBidderId);
       return {
         tag: 'Subasta',
-        title: tile?.shortName ?? 'Propiedad',
+        title: tile?.name ?? 'Propiedad',
         detail: leader
           ? `Mejor puja: $${state.auction.highestBid} (${leader.name})`
           : `Sin pujas · Base $${state.auction.highestBid}`,
@@ -212,7 +212,7 @@ export class VillageCenter {
       const tile = tilesFor(state.config.map)[state.pendingTileId];
       return {
         tag: isMyTurn ? 'Tu decisión' : `Turno: ${current?.name ?? '...'}`,
-        title: `¿Comprar ${tile.shortName}?`,
+        title: `¿Comprar ${tile.name}?`,
         detail: `Precio: $${tile.price ?? 0} · ${diceDetail}`,
         accentColor: '#3F8B4F',
         badgeColor: '#2F7A3E',

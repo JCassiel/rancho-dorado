@@ -22,7 +22,7 @@ export const VILLAGERS: VillagerDef[] = [
     hatColor: '#E5A024',
     activity: 'walk',
     pos: [0, 3.2],
-    greetings: ['Buen día en la Plaza del Gallo.', 'La Casa del Pueblo luce cada vez mejor.'],
+    greetings: ['Buen día en la Plaza del Gallo.', 'La Casa del Cabildo luce cada vez mejor.'],
     onBuy: ['Excelente inversión para nuestro pueblo.', 'Así se levanta una buena comunidad.'],
     onStart: ['Bienvenido de vuelta a la Plaza del Gallo.'],
   },
@@ -254,7 +254,7 @@ export const FESTIVAL_EVENTS: FestivalDef[] = [
   },
   {
     id: 'fiesta_comunitario',
-    title: 'Fiesta de la Casa del Pueblo',
+    title: 'Fiesta de la Casa del Cabildo',
     description: 'Reunión vecinal en el Casco Real (+25%).',
     icon: 'townhall',
     rentMultiplier: 1.15,
@@ -401,7 +401,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     id: 'coop',
     name: 'Cooperativo',
     icon: 'trade',
-    short: 'Unidos para restaurar la Casa del Pueblo.',
+    short: 'Unidos para restaurar la Casa del Cabildo.',
     preset: { mode: 'coop', startingMoney: 1500, maxRounds: 25, weatherEvents: true, auctionEnabled: false, coopTarget: 2500 },
   },
   {

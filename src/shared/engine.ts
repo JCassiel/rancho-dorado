@@ -1732,7 +1732,7 @@ function finalizeByNetWorth(state: GameState): void {
     state.phase = 'finished';
     state.winnerId = null;
     state.turnDeadlineAt = null;
-    addLog(state, 'Se acabó el plazo para restaurar la Casa del Pueblo.', 'warn');
+    addLog(state, 'Se acabó el plazo para restaurar la Casa del Cabildo.', 'warn');
     return;
   }
 

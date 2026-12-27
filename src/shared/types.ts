@@ -102,7 +102,6 @@ export interface GameConfig {
 export interface Tile {
   id: number;
   name: string;
-  shortName: string;
   type: TileType;
   icon: string;
   zone: string;

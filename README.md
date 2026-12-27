@@ -2,6 +2,10 @@
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Correo de la Feria y el Pregón del Rancho. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
+## Versión 3.2.1 · Propiedades con nombre propio
+
+Los dos mapas muestran nombres completos en el tablero, los letreros 3D del Barrio y las fichas de compra, trueque y subasta.
+
 ## Versión 3.2.0 · Trato de palabra
 
 Al crear una sala privada, el anfitrión elige 12, 20 o 30 rondas o una partida sin límite. Las nuevas salas de la interfaz arrancan con 20. En la última ronda gana quien tenga el mayor patrimonio. Las salas guardadas conservan su configuración.

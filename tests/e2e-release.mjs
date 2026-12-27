@@ -23,7 +23,7 @@ try {
     console.log(name);
   };
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
-  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.2.0');
+  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.2.1');
   await page.click('[data-map=mexico]');
   await page.click('[data-avatar=chile]');
   await page.fill('#input-name','Pico');
@@ -43,8 +43,8 @@ try {
   await shot('camara');
   await page.click('#btn-roll');
   await page.waitForSelector('#btn-buy');
-  assert.match(await page.innerText('.ap-title'),/Tacos/);
-  assert.match(await page.innerText('#route [aria-current]'),/Tacos/);
+  assert.match(await page.innerText('.ap-title'),/Taquería El Comal Rojo/);
+  assert.match(await page.innerText('#route [aria-current]'),/Taquería El Comal Rojo/);
   assert.match(await page.innerText('.ap-sub'),/Saldo \$1155/);
   await shot('compra');
   await page.click('#btn-buy');
