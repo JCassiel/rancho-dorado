@@ -98,7 +98,7 @@ try {
     await page.screenshot({ path: output + '/compra-' + width + '.png' });
     await page.waitForFunction(() => Array.from(window.bills).some(b => b.includes('$1155')));
     const bills = await page.evaluate(() => Array.from(window.bills));
-    assert(bills.some(b => b.includes('Tacos') && b.includes('$120') && b.includes('$1080')));
+    assert(bills.some(b => b.includes('Taquería El Comal Rojo') && b.includes('$120') && b.includes('$1080')));
     assert(bills.some(b => b.includes('$75') && b.includes('$1155')));
     await page.waitForSelector('#btn-end-turn');
     assert.equal(
