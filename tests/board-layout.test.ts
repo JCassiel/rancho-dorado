@@ -2,7 +2,7 @@ import { footprint } from '../src/client/scene3d/layout';
 import { describe, expect, it, vi } from 'vitest';
 import { BOARD_SIZE, TILES } from '../src/shared/board';
 import { CAMERA_BOUNDS, computeFollowFrame, OrbitCameraController } from '../src/client/scene3d/camera';
-import { getContrastTextColor } from '../src/client/scene3d/textures';
+import { createTileTexture, getContrastTextColor } from '../src/client/scene3d/textures';
 import {
   BOARD_LAYOUT,
   getPawnAnchorPos,
@@ -87,6 +87,29 @@ describe('Board layout & readable card geometry', () => {
         }
         expect(mean.divideScalar(count).distanceTo(center)).toBeLessThan(1e-12);
       }
+  });
+
+  it('mantiene tinta oscura para el precio y nombre tras pintar la insignia del dueño', () => {
+    const ink = new Map<string,string>();
+    const context = {
+      fillStyle: '',
+      fillRect() {}, strokeRect() {},
+      measureText: () => ({ width: 100 }),
+      fillText(label:string) { ink.set(label,this.fillStyle); },
+    };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    try {
+      const tile = TILES[39];
+      createTileTexture(tile, {
+        ownerName:'Lola', ownerSymbol:'●', ownerColor:'#ad391b', level:2,
+        mortgaged:false, colorblind:true, orientation:'vertical',
+      }).dispose();
+      expect(ink.get(tile.shortName)).toBe('#372114');
+      expect(ink.get('$'+tile.price)).toBe('#372114');
+      expect(ink.get('N2')).not.toBe('#372114');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('computes high-contrast text color for owner badges', () => {

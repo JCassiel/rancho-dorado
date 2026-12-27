@@ -198,17 +198,14 @@ export function createTileTexture(
   ctx.fillStyle=getContrastTextColor(color);
   ctx.font='bold 42px sans-serif';
   ctx.fillText(visual.ownerSymbol || (tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦'),39,visual.ownerName ? 30 : 45,52);
-  ctx.fillStyle='#372114';
   if(visual.colorblind && tile.group){
-    ctx.fillStyle=getContrastTextColor(color);
     ctx.fillText(GROUP_MARK[tile.group],visual.orientation.startsWith('horizontal') ? 103 : 217,45,52);
-    ctx.fillStyle='#372114';
   }
   if (visual.ownerName) {
-    ctx.fillStyle = getContrastTextColor(color);
     ctx.font = 'bold 41px sans-serif';
     ctx.fillText(visual.mortgaged ? 'H' : 'N'+visual.level, 39, 73, 50);
   }
+  ctx.fillStyle='#372114';
   const price = visual.mortgaged ? 'Hip.' : '$'+tile.price;
   // Occupied lots reserve the pawn's footprint and combine the two lines at the foot.
   const name = visual.occupied && tile.price ? tile.shortName+' '+price : tile.shortName;
