@@ -214,7 +214,11 @@ export function renderSettingsModalHtml(
   const s = profile.settings;
   return `
     <div class="settings-shell">
-      <strong class="setting-section">Sonido</strong>
+      <strong class="setting-section">Sonido · M para silenciar</strong>
+      <label class="kv-row">
+        <span class="setting-lbl">Volumen general</span>
+        <input class="wood-range" type="range" id="rng-master" min="0" max="1" step="0.05" value="${audioSettings.masterVolume}" />
+      </label>
       <div class="kv-row">
         <span class="setting-lbl">${pxIcon('soundOn', 18)} Música del pueblo</span>
         <input class="wood-range" type="range" aria-label="Volumen de música" id="rng-music" min="0" max="1" step="0.05" value="${audioSettings.musicVolume}" />
@@ -223,7 +227,7 @@ export function renderSettingsModalHtml(
         <span class="setting-lbl">${pxIcon('bell', 18)} Efectos (SFX)</span>
         <input class="wood-range" type="range" aria-label="Volumen de efectos" id="rng-sfx" min="0" max="1" step="0.05" value="${audioSettings.sfxVolume}" />
       </div>
-      <button type="button" class="btn ${audioSettings.muted ? 'btn-gold' : 'btn-parchment'}" id="btn-set-mute">
+      <button type="button" class="btn ${audioSettings.muted ? 'btn-gold' : 'btn-parchment'}" id="btn-set-mute" aria-pressed="${audioSettings.muted}">
         ${pxIcon(audioSettings.muted ? 'soundOff' : 'soundOn', 18)}
         <span>${audioSettings.muted ? 'Activar sonido' : 'Silenciar todo'}</span>
       </button>

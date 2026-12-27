@@ -79,7 +79,7 @@ export function renderLobby(
               <span>Sala Privada</span>
             </div>
             <div class="topbar-actions">
-              <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Sonido" title="${opts.muted ? 'Activar música' : 'Silenciar'}">
+              <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Silenciar sonido" aria-pressed="${opts.muted}" title="${opts.muted ? 'Activar sonido' : 'Silenciar'}">
                 ${pxIcon(opts.muted ? 'soundOff' : 'soundOn', 20)}
               </button>
               <button type="button" class="wood-icon-btn" id="btn-lobby-rules" aria-label="Reglas" title="Reglas">
@@ -212,7 +212,7 @@ export function renderLobby(
             <button type="button" class="wood-icon-btn" id="btn-open-tutorial" aria-label="Guía del Valle" title="Guía del Valle">
               ${pxIcon('lamp', 20)}
             </button>
-            <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Sonido" title="${opts.muted ? 'Activar música' : 'Silenciar'}">
+            <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Silenciar sonido" aria-pressed="${opts.muted}" title="${opts.muted ? 'Activar sonido' : 'Silenciar'}">
               ${pxIcon(opts.muted ? 'soundOff' : 'soundOn', 20)}
             </button>
           </div>

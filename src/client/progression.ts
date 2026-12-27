@@ -19,6 +19,7 @@ export interface DailyMissionsState {
 
 export interface ProfileSettings {
   vibrate: boolean;
+  masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
   muted: boolean;
@@ -86,6 +87,7 @@ export function createDefaultProfile(): PlayerProfile {
     },
     settings: {
       vibrate: true,
+      masterVolume: 0.85,
       musicVolume: 0.45,
       sfxVolume: 0.7,
       muted: false,

@@ -99,6 +99,12 @@ Si una compra también da un bono, verás los dos recibos en orden, cada uno con
 
 En el selector de mapa puedes jugar en el valle o elegir el barrio y uno de sus nueve personajes. El anfitrión elige el mapa al crear una sala. Las partidas anteriores siguen usando el valle. Cada tercera adquisición del barrio otorga $75, incluidas subastas y las dos propiedades del reparto rápido. Cada mapa conserva sus propias cartas, nombres y etapas de mejora.
 
-**Hora pico** dura ocho rondas, con $1000 de salida y sin subastas. Desde la quinta ronda se duplican las rentas. Se puede jugar en los dos mapas. En Ajustes se controlan por separado música, efectos y movimiento reducido. El secuenciador Web Audio alterna tres melodías cada 32 tiempos y cambia el motivo, el tempo y el acompañamiento según el modo y el mapa.
+**Hora pico** dura ocho rondas, con $1000 de salida y sin subastas. Desde la quinta ronda se duplican las rentas. Se puede jugar en los dos mapas. En Ajustes se controlan el movimiento reducido y los volúmenes general, de música y de efectos. Pulsa M o toca el altavoz para silenciar o recuperar la mezcla. El perfil guarda los niveles en este navegador.
+
+### Música de la plaza
+
+El tema original en 6/8 parte de la historia de Son y su primera guitarra. El Valle del Agave alterna punteos y rasgueos. El Barrio del Comal acelera el paso y responde con acordeón y piano. Cada tramo de cinco casillas sigue a la ficha activa y cambia el arreglo al siguiente compás. Las ofertas dejan más espacio, la subasta acentúa el pulso y la deuda lleva el tema a la menor. El resultado de la partida determina la despedida.
+
+La partitura se genera en `src/client/score.ts`. El motor de `src/client/audio.ts` sintetiza instrumentos, ambiente y efectos con Web Audio tras la primera interacción. La lluvia y la brisa se regulan con Efectos. Al ocultar la pestaña se suspende el audio.
 
 Con el Worker local activo, `npm run test:barrio` prueba móvil y escritorio, mide las señales de Web Audio y verifica cada apoyo en el recorrido hasta la Taquería, la compra y el bono. Las capturas se guardan en `test-results/`. Usa `E2E_HTTP` para probar otra URL con la misma versión. El evento DOM `rancho:step` indica la casilla y la distancia en píxeles entre el pie de la ficha y el centro proyectado de la cara superior antes de separar ocupantes.

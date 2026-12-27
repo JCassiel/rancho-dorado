@@ -7,6 +7,7 @@ import { evaluateAchievements, getDailyMissions } from '../shared/achievements';
 import { MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, GameMode, GameState, MoneyEvent } from '../shared/types';
+import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth } from '../shared/engine';
 import { LocalController, readLocalSave, type LocalSave } from './localController';
@@ -60,6 +61,7 @@ let profile: PlayerProfile = resetDailyMissionsIfNeeded(loadProfile(), getDailyS
 saveProfile(profile);
 profile.settings.reducedMotion ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
 applyAccessibilitySettings(profile.settings);
+audio.setMasterVolume(profile.settings.masterVolume);
 audio.setMusicVolume(profile.settings.musicVolume);
 audio.setSfxVolume(profile.settings.sfxVolume);
 audio.setMuted(profile.settings.muted);
@@ -266,12 +268,11 @@ function processMoneyEvents(nextState: GameState): void {
 function handleIncomingState(nextState: GameState): void {
   const prev = state;
   state = nextState;
-  audio.mode=state.config.mode;
-  audio.city=state.config.map==='mexico';
-  audio.setSeason(state.season);
+  audio.setScene(sceneFor(state, localCtrl?.shared ? state.players[0]?.id : myPlayerId));
   root.dataset.mode=state.config.mode;
   syncAuctionTimer();
   if (prev?.activeEvent?.id !== state.activeEvent?.id && state.activeEvent && state.phase !== 'lobby') {
+    audio.playCard();
     showToast(`¡Evento del rancho! ${state.activeEvent.title}`, 'good', 'festival');
   }
 
@@ -360,6 +361,7 @@ function handleIncomingState(nextState: GameState): void {
       const player = state.players.find((p) => p.id === profileId);
       for (const discoveryId of state.discoveries?.[profileId] ?? []) {
         if (profile.discoveredSecrets.includes(discoveryId)) continue;
+        audio.playAchievement();
         profile.discoveredSecrets.push(discoveryId);
         profile.xp += 25;
         const discovery = RANCH_DISCOVERIES.find((item) => item.id === discoveryId);
@@ -396,7 +398,8 @@ function handleIncomingState(nextState: GameState): void {
       }
       if (state.phase === 'finished' && prev && prev.phase !== 'finished') {
         world3d?.setCameraMode('overview');
-        audio.playWin();
+        if (sceneFor(state, profileId).mood === 'win') audio.playWin();
+        else audio.playLoss();
         if (state.winnerId) world3d?.celebratePlayer(state.winnerId);
         if (state.config.mode === 'daily') {
           const day = state.config.seed || getDailySeedString();
@@ -1002,6 +1005,12 @@ function bindModalEvents(container: HTMLElement): void {
   });
 
   // Settings events
+  container.querySelector<HTMLInputElement>('#rng-master')?.addEventListener('input', (e) => {
+    const value = (e.target as HTMLInputElement).valueAsNumber;
+    audio.setMasterVolume(value);
+    profile.settings.masterVolume = value;
+    saveProfile(profile);
+  });
   container.querySelector<HTMLInputElement>('#rng-music')?.addEventListener('input', (e) => {
     const v = Number((e.target as HTMLInputElement).value);
     audio.setMusicVolume(v);
@@ -1186,8 +1195,7 @@ function bindModalEvents(container: HTMLElement): void {
 
 function renderLobbyView(): void {
   root.dataset.mode=state?.config.mode ?? selectedMode;
-  audio.mode=state?.config.mode ?? selectedMode;
-  audio.city=(state?.config.map ?? selectedMap)==='mexico';
+  audio.setScene(menu(state?.config.mode ?? selectedMode, (state?.config.map ?? selectedMap) === 'mexico'));
   const offset = root.querySelector('.lobby-viewport')?.scrollTop ?? 0;
   renderLobby(
     root,
@@ -1340,7 +1348,7 @@ function renderHudAndModal(): void {
         </button>
 
         <div class="hud-icon-cluster">
-          <button type="button" class="hud-mini-btn" id="btn-hud-mute" aria-label="Silenciar sonido" aria-pressed="${audio.getSettings().muted}" title="${audio.getSettings().muted ? 'Activar música' : 'Silenciar'}">
+          <button type="button" class="hud-mini-btn" id="btn-hud-mute" aria-label="Silenciar sonido" aria-pressed="${audio.getSettings().muted}" title="${audio.getSettings().muted ? 'Activar sonido' : 'Silenciar'}">
             ${pxIcon(audio.getSettings().muted ? 'soundOff' : 'soundOn', 19)}
           </button>
           <button type="button" class="hud-mini-btn" id="btn-hud-settings" aria-label="Menú y ajustes" title="Ajustes y menú">
@@ -1648,6 +1656,14 @@ window.setTimeout(() => {
 const unlockOnce = () => audio.unlock();
 window.addEventListener('pointerdown', unlockOnce, { once: true });
 window.addEventListener('keydown', unlockOnce, { once: true });
+window.addEventListener('pointerup', unlockOnce, { once: true });
+window.addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase() !== 'm') return;
+  if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select'))) return;
+  const button = document.querySelector<HTMLButtonElement>('#btn-set-mute') ??
+    document.querySelector<HTMLButtonElement>('#btn-hud-mute, #btn-toggle-mute');
+  button?.click();
+});
 
 // Auto-reconnect on page reload if we have a saved session matching URL code (or no URL code)
 if (saved && saved.roomCode && (!urlCode || urlCode === saved.roomCode)) {
