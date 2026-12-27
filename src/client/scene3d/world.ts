@@ -5,7 +5,8 @@ import type { GameState, MoneyEvent, Season, WeatherType } from '../../shared/ty
 import { OrbitCameraController, type CameraMode } from './camera';
 import { CharacterRig, type CharacterMood } from './characters';
 import { DiceAndEffects } from './diceAndEffects';
-import { PropertyVisualizer } from './propertyMeshes';
+import { RanchEnvironment } from './environment';
+import { PropertyVisualizer, createSpecialTileProp } from './propertyMeshes';
 import { createTileTexture, type TileCardOrientation, type TileHighlightKind } from './textures';
 import { VillageCenter } from './villagers';
 
@@ -69,8 +70,8 @@ export function getPawnAnchorPos(tileId: number, index = 0, count = 1) {
   const firstRow = count <= 3 ? count : columns;
   const second = index >= firstRow;
   const n = second ? count - firstRow : firstRow;
-  const offset = ((index % firstRow) - (n - 1) / 2) * (count === 2 ? 0.96 : 0.66);
-  const depth = count <= 3 ? 0 : ((second ? firstRow : -(count - firstRow)) * 0.72) / count;
+  const offset = ((index % firstRow) - (n - 1) / 2) * (count === 2 ? 1.14 : 0.78);
+  const depth = count <= 3 ? 0 : ((second ? firstRow : -(count - firstRow)) * 0.84) / count;
   return p.add(new THREE.Vector3(offset, 0, depth));
 }
 
@@ -92,11 +93,14 @@ export class RanchoWorld3D {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene;
   private cameraCtrl: OrbitCameraController;
+  private environment: RanchEnvironment;
   private village: VillageCenter;
   private effects: DiceAndEffects;
 
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
+  private tileHighlightRing: THREE.Mesh;
+  private tileHighlightMat: THREE.MeshBasicMaterial;
   private tileMeshes: THREE.Mesh[] = [];
   private tileTextures: THREE.CanvasTexture[] = [];
   private tileVisualKeys: string[] = [];
@@ -141,7 +145,7 @@ export class RanchoWorld3D {
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
     const isPortrait = width / height < 0.85;
-    const camera = new THREE.PerspectiveCamera(isPortrait ? 44 : 42, width / height, 0.5, 240);
+    const camera = new THREE.PerspectiveCamera(isPortrait ? 44 : 42, width / height, 0.5, 360);
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -150,10 +154,12 @@ export class RanchoWorld3D {
         powerPreference: 'high-performance',
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.06;
       this.renderer.shadowMap.enabled = opts.shadows !== false;
       this.renderer.shadowMap.autoUpdate = false;
       this.renderer.shadowMap.needsUpdate = true;
-      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.setPixelRatio(this.pixelRatio(opts.quality ?? 'auto'));
       this.renderer.setSize(width, height, false);
       this.maxAnisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy?.() || 4);
@@ -167,66 +173,85 @@ export class RanchoWorld3D {
       onAutoFollowChange: (following) => this.opts.onAutoFollowChange?.(following),
     });
 
-    // Warm crisp lighting optimized for readable printed card surfaces
-    this.hemiLight = new THREE.HemisphereLight('#FFFDF5', '#acc67f', 1.76);
+    // Warm golden-hour ranch lighting with cool sky fill for crisp depth
+    this.hemiLight = new THREE.HemisphereLight('#FFFBF0', '#7FA860', 1.55);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff3df', 1.36);
-    this.sunLight.position.set(14, 34, 18);
+    this.sunLight = new THREE.DirectionalLight('#FFF0D4', 1.55);
+    this.sunLight.position.set(22, 42, 24);
     this.sunLight.castShadow = opts.shadows !== false;
-    const resolution = opts.quality === 'high' ? 1024 : 512;
+    const resolution = opts.quality === 'high' ? 2048 : opts.quality === 'low' ? 512 : 1024;
     this.sunLight.shadow.mapSize.set(resolution, resolution);
-    this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 80;
-    const d = 20;
+    this.sunLight.shadow.camera.near = 4;
+    this.sunLight.shadow.camera.far = 120;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.03;
+    const d = 32;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
     this.scene.add(this.sunLight);
 
-    const skirt = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_LAYOUT.span, 0.72, BOARD_LAYOUT.span),
-      new THREE.MeshStandardMaterial({ color: '#7E4C2A', roughness: 0.85 }),
-    );
-    skirt.position.y = -0.46;
-    skirt.receiveShadow = true;
-    this.scene.add(skirt);
+    const fillLight = new THREE.DirectionalLight('#C8E4FF', 0.35);
+    fillLight.position.set(-20, 18, -18);
+    this.scene.add(fillLight);
 
-    {
-      // Woven tablecloth. A single repeating texture keeps the apron inexpensive.
-      const cloth = document.createElement('canvas');
-      cloth.width = cloth.height = 256;
-      const ctx = cloth.getContext('2d')!;
-      ctx.fillStyle = '#14565e';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.translate(128, 128);
-      for (let i = 0; i < 4; i++) {
-        ctx.rotate(Math.PI / 2);
-        for (const [y, w, c] of [
-          [122, 6, '#217177'],
-          [111, 3, '#448d87'],
-          [99, 7, '#21676c'],
-        ] as const) {
-          ctx.fillStyle = c;
-          ctx.fillRect(-128, y, 256, w);
-        }
-        for (let i = 0; i < 4; i++) {
-          ctx.fillStyle = i === 0 ? '#559b8a' : '#286e71';
-          ctx.fillRect(9 + i * 15, -9, 13, 18);
-        }
+    // Artisanal beveled walnut board frame with brass corner studs
+    const frameBaseMat = new THREE.MeshStandardMaterial({ color: '#5C341B', roughness: 0.78 });
+    const frameTrimMat = new THREE.MeshStandardMaterial({ color: '#8C552B', roughness: 0.68 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#E8B84B', roughness: 0.32, metalness: 0.62 });
+
+    const basePlinth = new THREE.Mesh(
+      new THREE.BoxGeometry(BOARD_LAYOUT.span + 2.2, 0.76, BOARD_LAYOUT.span + 2.2),
+      frameBaseMat,
+    );
+    basePlinth.position.y = -0.56;
+    basePlinth.receiveShadow = true;
+    this.scene.add(basePlinth);
+
+    const trimPlinth = new THREE.Mesh(
+      new THREE.BoxGeometry(BOARD_LAYOUT.span + 1.0, 0.34, BOARD_LAYOUT.span + 1.0),
+      frameTrimMat,
+    );
+    trimPlinth.position.y = -0.08;
+    trimPlinth.receiveShadow = true;
+    this.scene.add(trimPlinth);
+
+    const studGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.24, 12);
+    const studOffset = BOARD_LAYOUT.span / 2 + 0.68;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const stud = new THREE.Mesh(studGeo, brassMat);
+        stud.position.set(sx * studOffset, 0.08, sz * studOffset);
+        stud.castShadow = true;
+        this.scene.add(stud);
       }
-      const map = new THREE.CanvasTexture(cloth);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.repeat.set(56, 56);
-      const mat = new THREE.Mesh(new THREE.PlaneGeometry(168, 168), new THREE.MeshBasicMaterial({ map }));
-      mat.rotation.x = -Math.PI / 2;
-      mat.position.y = -1.04;
-      mat.receiveShadow = true;
-      this.scene.add(mat);
     }
+
+    // Full 3D ranch environment surrounding the board
+    this.environment = new RanchEnvironment(this.scene, this.opts.map === 'mexico');
+    this.scene.add(this.environment.group);
+
     this.buildBoardTiles();
+
+    // Subtle 3D highlight frame marking the active, destination, pending, or selected tile
+    this.tileHighlightMat = new THREE.MeshBasicMaterial({
+      color: '#ffbd18',
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const halfTile = BOARD_LAYOUT.cardWidth / 2;
+    const ringGeo = new THREE.RingGeometry(halfTile - 0.14, halfTile + 0.16, 4);
+    ringGeo.rotateZ(Math.PI / 4);
+    ringGeo.rotateX(-Math.PI / 2);
+    ringGeo.scale(Math.SQRT2, 1, Math.SQRT2);
+    this.tileHighlightRing = new THREE.Mesh(ringGeo, this.tileHighlightMat);
+    this.tileHighlightRing.position.y = BOARD_LAYOUT.top + 0.035;
+    this.tileHighlightRing.visible = false;
+    this.scene.add(this.tileHighlightRing);
 
     this.village = new VillageCenter(this.maxAnisotropy, this.opts.map === 'mexico');
     this.village.group.scale.setScalar(BOARD_LAYOUT.plaza / 22.1);
@@ -290,25 +315,22 @@ export class RanchoWorld3D {
       if (tile.price != null) {
         const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.shortName : undefined);
         // Keep the centre lane free even while walking through unoccupied lots.
-        pv.group.position.set(isHoriz ? w * .31 : 0, h / 2, -d * .28);
-        pv.group.scale.setScalar(isHoriz ? .51 : .63);
+        pv.group.position.set(isHoriz ? (orientation === 'horizontal-left' ? -w * 0.28 : w * 0.28) : 0, h / 2, -d * 0.27);
+        pv.group.scale.setScalar(isHoriz ? 0.72 : 0.86);
         mesh.add(pv.group);
         this.propertyVisuals.set(tile.id, pv);
-      }
-
-      // Subtle corner accents kept well away from card text
-      if (tile.id === 0) {
-        const gold = new THREE.MeshStandardMaterial({ color: '#D69E0E', roughness: 0.4, metalness: 0.3 });
-        const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), gold);
-        marker.position.set(pos.x + 1.18, 0.48, pos.z - 1.18);
-        this.scene.add(marker);
-      } else if (tile.id === 30) {
-        const sign = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.24, 0),
-          new THREE.MeshStandardMaterial({ color: '#C84747', roughness: 0.5 }),
-        );
-        sign.position.set(pos.x - 1.18, 0.48, pos.z + 1.18);
-        this.scene.add(sign);
+      } else {
+        const special = createSpecialTileProp(tile.id, tile.type, this.opts.map === 'mexico');
+        if (special) {
+          special.position.y = h / 2;
+          if (tile.id % 10 !== 0) {
+            special.position.set(isHoriz ? (orientation === 'horizontal-left' ? -w * 0.3 : w * 0.3) : 0, h / 2, -d * 0.3);
+            special.scale.setScalar(0.86);
+          } else {
+            special.scale.setScalar(0.95);
+          }
+          mesh.add(special);
+        }
       }
     }
   }
@@ -373,9 +395,31 @@ export class RanchoWorld3D {
 
       const building = this.propertyVisuals.get(tile.id);
       if (building) {
-        building.updateState(level, mortgaged);
-
+        building.updateState(level, mortgaged, ownerColor);
       }
+    }
+
+    // Update 3D highlight ring position & color for highest-priority tile
+    const focusId =
+      this.selectedTileId ??
+      this.destinationTileId ??
+      (state.phase === 'awaiting_buy' ? state.pendingTileId : null) ??
+      activeTileId;
+    if (focusId != null) {
+      const fp = getTileWorldPos(focusId);
+      this.tileHighlightRing.position.set(fp.x, BOARD_LAYOUT.top + 0.035, fp.z);
+      const ringColor =
+        this.selectedTileId === focusId
+          ? '#19c8be'
+          : this.destinationTileId === focusId
+            ? '#ff9924'
+            : state.phase === 'awaiting_buy' && state.pendingTileId === focusId
+              ? '#38b85a'
+              : '#ffbd18';
+      this.tileHighlightMat.color.set(ringColor);
+      this.tileHighlightRing.visible = true;
+    } else {
+      this.tileHighlightRing.visible = false;
     }
   }
 
@@ -412,6 +456,7 @@ export class RanchoWorld3D {
     if (weather === this.currentWeather && season === this.currentSeason) return;
     this.currentWeather = weather;
     this.currentSeason = season;
+    this.environment.setEnvironment(weather, season);
     this.village.setSeason(season);
     this.effects.setWeather(weather, season);
 
@@ -592,6 +637,7 @@ export class RanchoWorld3D {
   public setBoardTheme(bgHex: string, sunHex: string): void {
     this.scene.background = new THREE.Color(bgHex);
     this.sunLight.color.set(sunHex);
+    this.environment.setThemeTint(bgHex);
   }
 
   public celebratePlayer(playerId: string): void {
@@ -830,8 +876,12 @@ export class RanchoWorld3D {
       if(this.onTrail) this.followTrail();
       this.cameraCtrl.update(dt / steps, this.reducedMotion);
     }
+    this.environment.update(dt, this.elapsed, this.reducedMotion);
     this.village.update(dt, this.elapsed, this.reducedMotion);
     this.effects.update(dt, this.elapsed, this.reducedMotion);
+    if (this.tileHighlightRing.visible && !this.reducedMotion) {
+      this.tileHighlightMat.opacity = 0.62 + 0.28 * Math.sin(this.elapsed * 3.8);
+    }
 
     for (const pv of this.propertyVisuals.values()) {
       pv.update(dt, this.reducedMotion);
@@ -867,8 +917,11 @@ export class RanchoWorld3D {
     this.resizeObserver?.disconnect();
     (this.renderer?.domElement ?? this.container).removeEventListener('pointerup', this.onClickBound);
     this.cameraCtrl.dispose();
+    this.environment.dispose();
     this.village.dispose();
     this.effects.dispose();
+    this.tileHighlightRing.geometry.dispose();
+    this.tileHighlightMat.dispose();
     for (const pv of this.propertyVisuals.values()) pv.dispose();
     for (const t of this.tileTextures) t?.dispose();
     this.scene.traverse((object) => {

@@ -24,13 +24,14 @@ export class CharacterRig {
   private eyes: THREE.Mesh[];
   private mouth: THREE.Mesh;
   private halo: THREE.Mesh;
+  private turnPointer: THREE.Mesh;
   private stride = 0;
 
   constructor(private readonly avatar: AvatarId, colorHex: string) {
     this.seed = Math.random() * 10;
     const hash = avatar.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
-    const outfitMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.62 });
+    const outfitMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.58 });
     const denimMat = new THREE.MeshStandardMaterial({ color: '#3E5F8A', roughness: 0.72 });
     const skinMat = new THREE.MeshStandardMaterial({
       color: SKIN_TONES[hash % SKIN_TONES.length],
@@ -41,29 +42,51 @@ export class CharacterRig {
       roughness: 0.8,
     });
     const darkMat = new THREE.MeshStandardMaterial({ color: '#2B2118', roughness: 0.7 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: '#F4C430', roughness: 0.35, metalness: 0.45 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#F4C430', roughness: 0.3, metalness: 0.55 });
 
-    // Base pedestal ring for crisp board visibility
-    const ring = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.36, 0.08, 12),
-      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.15 }),
+    // Wooden-brass pedestal base ring for crisp tabletop grounding
+    const woodBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.4, 0.055, 16),
+      new THREE.MeshStandardMaterial({ color: '#5C341B', roughness: 0.65 }),
     );
-    ring.position.y = 0.04;
+    woodBase.position.y = 0.027;
+    woodBase.receiveShadow = true;
+    const ring = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.34, 0.06, 16),
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4, metalness: 0.18 }),
+    );
+    ring.position.y = 0.072;
     ring.receiveShadow = true;
-    this.group.add(ring);
+    this.group.add(woodBase, ring);
+
     this.halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.397, 0.027, 6, 28),
+      new THREE.TorusGeometry(0.415, 0.03, 6, 28),
       new THREE.MeshBasicMaterial({ color: '#ffd73c' }),
     );
     this.halo.rotation.x = Math.PI / 2;
     this.halo.position.y = 0.04;
+
+    this.turnPointer = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.11, 0),
+      new THREE.MeshStandardMaterial({
+        color: '#FFD54F',
+        emissive: '#E09100',
+        emissiveIntensity: 0.45,
+        roughness: 0.28,
+        metalness: 0.5,
+      }),
+    );
+    this.turnPointer.scale.set(0.85, 1.35, 0.85);
+    this.turnPointer.position.y = 1.62;
+    this.turnPointer.visible = false;
+
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.437, 24),
-      new THREE.MeshBasicMaterial({ color: '#28102e', transparent: true, opacity: 0.26, depthWrite: false }),
+      new THREE.CircleGeometry(0.48, 24),
+      new THREE.MeshBasicMaterial({ color: '#24140A', transparent: true, opacity: 0.3, depthWrite: false }),
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.009;
-    this.group.add(shadow, this.halo);
+    shadow.position.y = 0.008;
+    this.group.add(shadow, this.halo, this.turnPointer);
 
     this.group.add(this.bodyPivot);
 
@@ -309,6 +332,55 @@ export class CharacterRig {
         gear.ball(ink, -0.05, 0.445, 0.297, 0.059);
         gear.ball(gold, 0.347, 0.68, 0.232, 0.055);
         break;
+      case 'bunny':
+        this.addAccessory(1, outfitMat, darkMat, goldMat);
+        for (const k of [-1, 1]) {
+          hat.ball('#F9D8E6', k * 0.1, 1.09, -0.02, 0.075);
+          hat.box('#F9D8E6', k * 0.1, 1.2, -0.02, 0.065, 0.22, 0.04, k * 0.14);
+        }
+        gear.box('#7D4826', 0.25, 0.48, 0.18, 0.03, 0.46, 0.03, -0.2);
+        gear.ball('#E94B7A', 0.29, 0.72, 0.18, 0.05);
+        break;
+      case 'pig':
+        this.addAccessory(5, outfitMat, darkMat, goldMat);
+        gear.box('#5C341B', 0.26, 0.4, 0.18, 0.04, 0.44, 0.04, -0.15);
+        gear.box('#4B5563', 0.29, 0.62, 0.18, 0.2, 0.11, 0.11, -0.15);
+        break;
+      case 'sheep':
+        this.addAccessory(0, outfitMat, darkMat, goldMat);
+        gear.box('#9E6338', 0.26, 0.44, 0.18, 0.04, 0.48, 0.04, -0.22);
+        gear.box('#D6C099', 0.31, 0.64, 0.18, 0.24, 0.06, 0.06, 1.35);
+        break;
+      case 'frog':
+        hat.add(new THREE.CylinderGeometry(0.3, 0.32, 0.05, 12), '#3A8F49', 0, 0.94, 0);
+        hat.add(new THREE.CylinderGeometry(0.17, 0.19, 0.15, 10), '#2E703A', 0, 1.02, 0);
+        gear.box('#6E452A', 0.27, 0.52, 0.2, 0.03, 0.68, 0.03, 0.38);
+        break;
+      case 'bee':
+        hat.box(white, 0, 0.98, 0, 0.34, 0.12, 0.32);
+        for (let i = -1; i <= 1; i++) hat.ball('#F6C851', i * 0.11, 1.06, 0, 0.09);
+        gear.add(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 8), '#E8A328', -0.24, 0.42, 0.18);
+        break;
+      case 'owl':
+        glasses();
+        this.addAccessory(2, outfitMat, darkMat, goldMat);
+        gear.box('#7A4B2A', 0.24, 0.44, 0.19, 0.18, 0.24, 0.05, 0.18);
+        break;
+      case 'cat':
+        this.addAccessory(4, outfitMat, darkMat, goldMat);
+        for (const k of [-1, 1]) hat.cone('#C77A3C', k * 0.14, 1.03, -0.02, 0.07, 0.15, 4);
+        gear.add(new THREE.CylinderGeometry(0.08, 0.09, 0.15, 8), '#94D2BD', -0.22, 0.42, 0.18);
+        break;
+      case 'dog':
+        this.addAccessory(3, outfitMat, darkMat, goldMat);
+        gear.box('#8D6E63', 0.26, 0.42, 0.18, 0.04, 0.44, 0.04, -0.2);
+        gear.box('#607D8B', 0.31, 0.6, 0.18, 0.2, 0.08, 0.08, -0.2);
+        break;
+      case 'duck':
+        hat.add(new THREE.CylinderGeometry(0.28, 0.3, 0.045, 12), '#2B83A6', 0, 0.94, 0);
+        hat.ball('#56CADD', 0.16, 1.01, 0.08, 0.065);
+        gear.box('#528A78', -0.24, 0.42, 0.18, 0.14, 0.2, 0.12);
+        break;
       default:
         this.addAccessory(hash % 6, outfitMat, darkMat, goldMat);
     }
@@ -414,8 +486,13 @@ export class CharacterRig {
     }
 
     this.halo.visible = this.active;
+    this.turnPointer.visible = this.active;
     const sad = this.mood === 'sad' || (this.waiting && this.mood === 'idle');
     this.halo.scale.setScalar(reducedMotion ? 1 : 1 + 0.068 * Math.sin(elapsed * 5));
+    if (this.active) {
+      this.turnPointer.position.y = reducedMotion ? 1.66 : 1.64 + Math.sin(elapsed * 4.2) * 0.12;
+      this.turnPointer.rotation.y = reducedMotion ? 0 : elapsed * 2.1;
+    }
     this.mouth.rotation.z = sad ? 0 : Math.PI;
     for (const eye of this.eyes)
       eye.scale.y = sad ? 0.45 : !reducedMotion && (elapsed + this.seed) % 3.7 < 0.102 ? 0.1 : 1;

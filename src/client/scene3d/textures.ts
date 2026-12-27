@@ -187,13 +187,18 @@ export function createTileTexture(
   visual: TileCardVisualState,
   maxAnisotropy = 8,
 ): THREE.CanvasTexture {
-  const [canvas,ctx] = makeCanvas(256,256);
-  const {color} = getTileHeaderAccent(tile);
-  ctx.fillStyle = visual.mortgaged ? '#cec7bd' : tile.group ? GROUP_META[tile.group].bg : '#ffedbf';
-  ctx.fillRect(0,0,256,256);
-  if (visual.mortgaged) {
+  const [canvas, ctx] = makeCanvas(512, 512);
+  const canPath = typeof ctx.beginPath === 'function';
+  if (typeof ctx.save === 'function') ctx.save();
+  if (typeof ctx.scale === 'function') ctx.scale(2, 2);
+
+  const { color } = getTileHeaderAccent(tile);
+  ctx.fillStyle = visual.mortgaged ? '#cfc8be' : tile.group ? GROUP_META[tile.group].bg : '#ffedbf';
+  ctx.fillRect(0, 0, 256, 256);
+
+  if (visual.mortgaged && canPath) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(73, 41, 29, 0.14)';
+    ctx.strokeStyle = 'rgba(73, 41, 29, 0.16)';
     ctx.lineWidth = 10;
     for (let x = -256; x < 512; x += 36) {
       ctx.beginPath();
@@ -203,60 +208,84 @@ export function createTileTexture(
     }
     ctx.restore();
   }
+
+  // Subtle parchment inner sheen for tactile printed-card look
+  ctx.fillStyle = visual.mortgaged ? 'rgba(255,255,255,0.08)' : 'rgba(255,252,240,0.22)';
+  ctx.fillRect(10, 96, 236, 150);
+
+  // Header band
   ctx.fillStyle = color;
-  ctx.fillRect(0,0,256,93);
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
-  ctx.fillStyle=getContrastTextColor(color);
-  ctx.font='bold 42px sans-serif';
-  ctx.fillText(visual.ownerSymbol || (tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦'),39,visual.ownerName ? 30 : 45,52);
-  if(visual.colorblind && tile.group){
-    ctx.fillText(GROUP_MARK[tile.group],visual.orientation.startsWith('horizontal') ? 103 : 217,45,52);
+  ctx.fillRect(0, 0, 256, 93);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(0, 0, 256, 18);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = getContrastTextColor(color);
+  ctx.font = 'bold 42px sans-serif';
+  ctx.fillText(
+    visual.ownerSymbol || (tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : '✦'),
+    39,
+    visual.ownerName ? 30 : 45,
+    52,
+  );
+  if (visual.colorblind && tile.group) {
+    ctx.fillText(GROUP_MARK[tile.group], visual.orientation.startsWith('horizontal') ? 103 : 217, 45, 52);
   }
   if (visual.ownerName) {
     ctx.font = 'bold 41px sans-serif';
-    ctx.fillText(visual.mortgaged ? 'H' : 'N'+visual.level, 39, 73, 50);
-    if (!visual.mortgaged && visual.level > 0 && !visual.colorblind) {
+    ctx.fillText(visual.mortgaged ? 'H' : 'N' + visual.level, 39, 73, 50);
+    if (!visual.mortgaged && visual.level > 0 && !visual.colorblind && canPath) {
       for (let pip = 0; pip < Math.min(5, visual.level); pip++) {
         const px = 224 - pip * 22;
         ctx.fillStyle = '#FFE082';
         ctx.beginPath();
-        ctx.arc(px, 32, 8, 0, Math.PI * 2);
+        ctx.arc(px, 32, 8.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#372114';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.stroke();
       }
     }
   }
-  ctx.fillStyle='#372114';
-  const price = visual.mortgaged ? 'Hip.' : '$'+tile.price;
+
+  // Main title & price in high-contrast dark espresso ink
+  ctx.fillStyle = '#372114';
+  const price = visual.mortgaged ? 'Hip.' : '$' + tile.price;
   // Occupied lots reserve the pawn's footprint and combine the two lines at the foot.
-  const name = visual.occupied && tile.price ? tile.shortName+' '+price : tile.shortName;
+  const name = visual.occupied && tile.price ? tile.shortName + ' ' + price : tile.shortName;
   let size = visual.occupied ? 40 : 54;
-  do { ctx.font='700 '+size--+'px "Fredoka", sans-serif'; }
-  while(ctx.measureText(name).width>218 && size>26);
-  ctx.fillText(name,128,visual.occupied ? 214 : tile.price ? 137 : 172,218);
-  if(tile.price && !visual.occupied){
-    ctx.font='800 47px "Nunito", sans-serif';
-    ctx.fillText(price,128,208,206);
+  do {
+    ctx.font = '700 ' + size-- + 'px "Fredoka", sans-serif';
+  } while (ctx.measureText(name).width > 218 && size > 26);
+  ctx.fillText(name, 128, visual.occupied ? 214 : tile.price ? 137 : 172, 218);
+  if (tile.price && !visual.occupied) {
+    ctx.font = '800 47px "Nunito", sans-serif';
+    ctx.fillText(price, 128, 208, 206);
   }
+
   if (visual.ownerColor || (visual.highlighted && visual.highlighted !== 'none')) {
     const highlightColor =
-      visual.highlighted === 'pending' ? '#38b85a' :
-      visual.highlighted === 'selected' ? '#19c8be' :
-      visual.highlighted === 'destination' ? '#ff9924' :
-      visual.highlighted === 'active' ? '#ffbd18' :
-      visual.ownerColor!;
+      visual.highlighted === 'pending'
+        ? '#38b85a'
+        : visual.highlighted === 'selected'
+          ? '#19c8be'
+          : visual.highlighted === 'destination'
+            ? '#ff9924'
+            : visual.highlighted === 'active'
+              ? '#ffbd18'
+              : visual.ownerColor!;
     ctx.strokeStyle = highlightColor;
-    ctx.lineWidth = visual.highlighted && visual.highlighted !== 'none' ? 11 : 9;
-    ctx.strokeRect(12,12,232,232);
+    ctx.lineWidth = visual.highlighted && visual.highlighted !== 'none' ? 12 : 9;
+    ctx.strokeRect(12, 12, 232, 232);
   }
-  // The separator is part of the tile, including at the inner and outer edges.
+
+  // Crisp frame separator around every tile
   ctx.strokeStyle = '#49291d';
   ctx.lineWidth = 16;
-  ctx.strokeRect(0,0,256,256);
-  return finalizeTexture(canvas,maxAnisotropy);
+  ctx.strokeRect(0, 0, 256, 256);
+  if (typeof ctx.restore === 'function') ctx.restore();
+  return finalizeTexture(canvas, maxAnisotropy);
 }
 
 /**
@@ -319,14 +348,21 @@ export function createCenterEventTexture(
 
 export function createDiceFaceTexture(value: number): THREE.CanvasTexture {
   const size = 256;
-  const [canvas, ctx] = makeCanvas(size, size);
+  const [canvas, ctx] = makeCanvas(size * 2, size * 2);
+  ctx.scale(2, 2);
 
-  ctx.fillStyle = '#FFF8E7';
+  ctx.fillStyle = '#FFF9EC';
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = '#854F2B';
+  // Warm beveled wood-ivory border
+  ctx.strokeStyle = '#7A4725';
   ctx.lineWidth = 14;
-  roundRect(ctx, 10, 10, size - 20, size - 20, 32);
+  roundRect(ctx, 10, 10, size - 20, size - 20, 34);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#F2DCAC';
+  ctx.lineWidth = 4;
+  roundRect(ctx, 21, 21, size - 42, size - 42, 26);
   ctx.stroke();
 
   const p = {
@@ -349,10 +385,15 @@ export function createDiceFaceTexture(value: number): THREE.CanvasTexture {
   };
 
   const pips = maps[value] ?? maps[1];
-  ctx.fillStyle = value === 1 ? '#CC593D' : '#432411';
   for (const [x, y] of pips) {
+    const r = value === 1 ? 26 : 21;
+    ctx.fillStyle = 'rgba(67, 36, 17, 0.16)';
     ctx.beginPath();
-    ctx.arc(x, y, value === 1 ? 26 : 21, 0, Math.PI * 2);
+    ctx.arc(x, y + 2.5, r + 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = value === 1 ? '#C84734' : '#3C200F';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
 

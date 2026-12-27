@@ -34,6 +34,7 @@ export class DiceAndEffects {
 
   private diceGroup = new THREE.Group();
   private diceMeshes: [THREE.Mesh, THREE.Mesh];
+  private diceShadows: [THREE.Mesh, THREE.Mesh];
   private diceAnim: {
     active: boolean;
     t: number;
@@ -73,8 +74,8 @@ export class DiceAndEffects {
       (v) =>
         new THREE.MeshStandardMaterial({
           map: createDiceFaceTexture(v),
-          roughness: 0.38,
-          metalness: 0.05,
+          roughness: 0.34,
+          metalness: 0.06,
         }),
     );
     const dieGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
@@ -85,7 +86,22 @@ export class DiceAndEffects {
     d1.position.set(-0.75, 0.65, 0);
     d2.position.set(0.75, 0.65, 0);
     this.diceMeshes = [d1, d2];
-    this.diceGroup.add(d1, d2);
+
+    const shadowGeo = new THREE.CircleGeometry(0.68, 20);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: '#2A160B',
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    const s1 = new THREE.Mesh(shadowGeo, shadowMat);
+    const s2 = new THREE.Mesh(shadowGeo, shadowMat);
+    s1.rotation.x = s2.rotation.x = -Math.PI / 2;
+    s1.position.set(-0.75, 0.27, 0);
+    s2.position.set(0.75, 0.27, 0);
+    this.diceShadows = [s1, s2];
+
+    this.diceGroup.add(s1, s2, d1, d2);
     this.diceGroup.scale.setScalar(1.36);
     this.diceGroup.visible = false;
 
@@ -255,14 +271,26 @@ export class DiceAndEffects {
       const p = Math.min(this.diceAnim.t / this.diceAnim.duration, 1);
       if (reduced && p < 1) return;
       if (p < 1) {
-        const bounce = Math.abs(Math.sin(p * Math.PI * 2.6)) * (1 - p) * 2.8;
+        const bounce0 = Math.abs(Math.sin(p * Math.PI * 2.6)) * (1 - p) * 2.8;
+        const bounce1 = bounce0 * 0.88;
         const spin = (1 - p) * 11;
-        this.diceMeshes[0].position.set(-0.75, 0.7 + bounce, Math.sin(p * 4) * 0.25);
-        this.diceMeshes[1].position.set(0.75, 0.7 + bounce * 0.88, -Math.sin(p * 4) * 0.25);
+        this.diceMeshes[0].position.set(-0.75, 0.72 + bounce0, Math.sin(p * 4) * 0.25);
+        this.diceMeshes[1].position.set(0.75, 0.72 + bounce1, -Math.sin(p * 4) * 0.25);
         this.diceMeshes[0].rotation.set(spin * 1.1, spin * 0.8, spin * 0.9);
         this.diceMeshes[1].rotation.set(spin * 0.9, spin * 1.2, spin * 0.7);
+        this.diceShadows[0].position.set(-0.75, 0.27, Math.sin(p * 4) * 0.25);
+        this.diceShadows[1].position.set(0.75, 0.27, -Math.sin(p * 4) * 0.25);
+        this.diceShadows[0].scale.setScalar(Math.max(0.42, 1 - bounce0 * 0.2));
+        this.diceShadows[1].scale.setScalar(Math.max(0.42, 1 - bounce1 * 0.2));
       } else {
         this.applyDiceFinal(this.diceAnim.values);
+        this.diceShadows[0].position.set(-0.75, 0.27, 0.15);
+        this.diceShadows[1].position.set(0.75, 0.27, -0.1);
+        this.diceShadows[0].scale.setScalar(1);
+        this.diceShadows[1].scale.setScalar(1);
+        if (!reduced && this.diceAnim.values[0] === this.diceAnim.values[1]) {
+          this.spawnStartCelebration(this.diceGroup.position.clone().setY(0.9), 14);
+        }
         this.diceAnim.active = false;
         const cb = this.diceAnim.onDone;
         this.diceAnim.onDone = undefined;

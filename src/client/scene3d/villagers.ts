@@ -15,6 +15,7 @@ export class VillageCenter {
   private groundMat: THREE.MeshStandardMaterial;
   private plaqueFaceMat: THREE.MeshStandardMaterial;
   private plaqueTex: THREE.CanvasTexture | null = null;
+  private millBlades: THREE.Group | null = null;
   private lastPlaqueKey = '';
   private maxAnisotropy = 8;
 
@@ -81,6 +82,10 @@ export class VillageCenter {
         const x=4.72*k, z=4.5*j;
         if (j < 0 && (!city || k < 0)) {
           ranchYard(border,x,z,k<0);
+          if (k < 0) {
+            this.millBlades = createMillBlades(x - 1.32, 2.74, z + 0.94);
+            this.group.add(this.millBlades);
+          }
           continue;
         }
         border.box('#88472f',x,.54,z,3.7,1.1,2.7);
@@ -271,8 +276,10 @@ export class VillageCenter {
     }
   }
 
-  public update(_dt: number, _elapsed: number, _reducedMotion: boolean): void {
-    // Intentionally calm and static so property cards hold full visual focus.
+  public update(dt: number, _elapsed: number, reducedMotion: boolean): void {
+    if (this.millBlades && !reducedMotion) {
+      this.millBlades.rotation.z -= dt * 0.65;
+    }
   }
 
   public dispose(): void {
@@ -280,7 +287,28 @@ export class VillageCenter {
     this.plaqueTex = null;
     this.groundMat.map?.dispose();
     this.plaqueFaceMat.dispose();
+    if (this.millBlades) {
+      this.millBlades.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          (obj.material as THREE.Material).dispose();
+        }
+      });
+    }
   }
+}
+
+function createMillBlades(x: number, y: number, z: number): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const art = new Diorama();
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4;
+    art.box(i % 2 ? '#ffce58' : '#369886', 0.65 * Math.cos(angle), 0.65 * Math.sin(angle), 0, 1.12, 0.25, 0.08, angle);
+  }
+  art.ball('#85412d', 0, 0, 0.08, 0.22);
+  g.add(art.bake());
+  return g;
 }
 
 // Static architecture shares the garden's draw call.
@@ -306,13 +334,15 @@ function ranchYard(d: Diorama, x:number, z:number, mill:boolean) {
     }
   }
   d.box('#ffb851',x,2.49,z-.4,.19,.16,2.48);
+  // Charming sheep / hens in the central ranch yard
+  for (const [ox, oz] of [[1.15, 1.05], [-0.95, 1.2]] as const) {
+    d.ball('#fff8e6', x + ox, 0.34, z + oz, 0.24);
+    d.ball('#fff8e6', x + ox - 0.14, 0.32, z + oz + 0.08, 0.19);
+    d.ball('#43302b', x + ox + 0.18, 0.38, z + oz + 0.06, 0.12);
+    for (const lx of [-0.08, 0.08]) d.box('#43302b', x + ox + lx, 0.14, z + oz, 0.06, 0.2, 0.06);
+  }
   if (mill) {
     d.add(new THREE.CylinderGeometry(.44,.67,2.8,12),cream,x-1.32,1.5,z+.32);
     d.add(new THREE.ConeGeometry(.68,.79,12),clay,x-1.32,3.27,z+.32);
-    for(let i=0;i<8;i++){
-      const angle=i*Math.PI/4+.24;
-      d.box(i%2?'#ffce58':'#369886',x-1.32+.65*Math.cos(angle),2.74+.65*Math.sin(angle),z+.92,1.12,.26,.09,angle);
-    }
-    d.ball(cedar,x-1.32,2.74,z+1,.22);
   }
 }

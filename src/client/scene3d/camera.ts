@@ -14,12 +14,12 @@ export interface FollowFrameResult {
 }
 
 export const CAMERA_BOUNDS = {
-  panLimit: 22,
-  followTargetLimit: 19,
-  minRadius: 10.5,
-  maxRadius: 200,
+  panLimit: 26,
+  followTargetLimit: 23,
+  minRadius: 11.5,
+  maxRadius: 240,
   minPolar: 0.16,
-  maxPolar: 1.02,
+  maxPolar: 1.04,
 } as const;
 
 /**
@@ -127,7 +127,7 @@ export class OrbitCameraController {
       this.camera.fov = nextFov;
       this.camera.updateProjectionMatrix();
     }
-    this.preferredFollowRadius = portrait ? 25 : 26;
+    this.preferredFollowRadius = portrait ? 28 : 27;
   }
 
   private setAutoFollowState(next: boolean): void {
@@ -233,7 +233,7 @@ export class OrbitCameraController {
   }
 
   private trailOffset = 0;
-  private trailDistance = 11;
+  private trailDistance = 12.5;
   public trail(position: THREE.Vector3, heading: number, immediate: boolean, landing: boolean) {
     // Shortest arc around corners. Keep the horizon steady while the pawn hops.
     const diff = heading + Math.PI - .37 + this.trailOffset - this.azimuth;
@@ -245,7 +245,7 @@ export class OrbitCameraController {
   }
 
   public zoomIn(): void {
-    if(this.mode==="trail"){ this.trailDistance=Math.max(8,this.trailDistance-.6); return; }
+    if(this.mode==="trail"){ this.trailDistance=Math.max(9,this.trailDistance-.6); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 0.78,
       CAMERA_BOUNDS.minRadius,
@@ -261,7 +261,7 @@ export class OrbitCameraController {
   }
 
   public zoomOut(): void {
-    if(this.mode==="trail"){ this.trailDistance=Math.min(18,this.trailDistance+.6); return; }
+    if(this.mode==="trail"){ this.trailDistance=Math.min(20,this.trailDistance+.6); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 1.26,
       CAMERA_BOUNDS.minRadius,
@@ -284,7 +284,7 @@ export class OrbitCameraController {
 
 
   public resetCenter(): void {
-    this.trailOffset=0; this.trailDistance=11;
+    this.trailOffset=0; this.trailDistance=12.5;
     this.computeFramingForMode('overview', false);
   }
 
@@ -430,7 +430,7 @@ export class OrbitCameraController {
 
       if (this.mode === 'trail') {
         if (dist > 0 && this.lastPinchDist > 0)
-          this.trailDistance = THREE.MathUtils.clamp(this.trailDistance * this.lastPinchDist / dist, 8, 18);
+          this.trailDistance = THREE.MathUtils.clamp(this.trailDistance * this.lastPinchDist / dist, 9, 20);
         this.trailOffset -= angle - this.lastPinchAngle;
         this.lastPinchDist = dist;
         this.lastPinchAngle = angle;

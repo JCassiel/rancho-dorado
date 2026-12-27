@@ -2945,8 +2945,9 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
 #route {
   position:fixed;z-index:29;top:calc(var(--safe-top) + 108px);left:50%;
   transform:translateX(-50%);width:min(96%,540px);display:flex;gap:5px;
-  overflow-x:auto;scrollbar-width:thin;padding:3px;overscroll-behavior:contain;
+  overflow-x:auto;scrollbar-width:none;padding:3px;overscroll-behavior:contain;
 }
+#route::-webkit-scrollbar {display:none}
 #route button {
   flex:none;width:108px;display:grid;gap:2px;border-radius:10px;border:0;
   border-top:6px solid var(--zone);background:#fff2cf;color:#392015;
@@ -2979,7 +2980,10 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
   .hud-dock-wrap {margin-top:auto}
   .hud-ribbon {gap:3px;padding-inline:4px}
   .hud-money-pill,.hud-code-btn {padding-inline:6px}
-  .dock-cam-bar {gap:3px}
+  .dock-cam-bar {gap:4px;flex-wrap:nowrap}
+  .dock-cam-bar .cam-follow-btn {flex-shrink:0;padding-inline:10px;font-size:13px;white-space:nowrap}
+  .dock-cam-bar .cam-ctrl-btn {min-width:34px;padding-inline:6px}
+  .dock-cam-bar #btn-cam-reset {padding-inline:10px;font-size:13px;white-space:nowrap}
   .payment-slot {z-index:32}
 }
 .latest-plays {display:none}
