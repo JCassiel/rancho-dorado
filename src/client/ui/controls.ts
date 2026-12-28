@@ -750,6 +750,11 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
         </div>`
       : '';
 
+    const owner = prop.ownerId ? state.players.find((p) => p.id === prop.ownerId) : null;
+    const ownerBadge = owner
+      ? `<span class="prop-owner-pill" style="--owner-c:${owner.color}" title="Dueño: ${esc(owner.name)}"><i aria-hidden="true">${esc(owner.name.slice(0, 1).toUpperCase())}</i>${esc(owner.name)}</span>`
+      : '';
+
     return `
       <div class="prop-card ${prop.mortgaged ? 'is-mortgaged-card' : ''}" style="border-left:10px solid ${groupColor}">
         <div class="prop-card-head">
@@ -760,6 +765,7 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
           </span>
           <span class="prop-stage-badge ${prop.mortgaged ? 'is-mortgaged' : ''}">${stageTxt}</span>
         </div>
+        ${ownerBadge ? `<div class="prop-owner-row">${ownerBadge}</div>` : ''}
         <div class="prop-meta-line tabular">
           <span>${prop.mortgaged ? `Sin cobro ($0) · Deship. $${getUnmortgageCost(tile)}` : `Renta actual: <strong>$${liveRent}</strong>${tile.type === 'utility' ? ' (×7)' : ''}`}</span>
           ${tile.upgradeCost && !prop.mortgaged ? `<span>Obra: $${tile.upgradeCost}</span>` : ''}

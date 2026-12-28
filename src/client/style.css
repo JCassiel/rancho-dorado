@@ -2926,30 +2926,50 @@ details.portfolio{display:block;padding:4px 12px}
 .ti-group-pill {display:flex;align-items:center;gap:8px}
 
 /* The transaction lives outside the canvas and follows the open property sheet. */
-.payment-slot {width:min(100%,430px);pointer-events:none}
+.payment-slot {width:min(94vw,370px);pointer-events:none;z-index:20}
 .payment-slot:empty {display:none}
 .receipt {
-  --stamp:#12624d;
-  flex:none; position:relative; display:grid; gap:3px 9px;
-  grid-template-columns:1fr auto 44px; align-items:center;
-  border-radius:16px; background:#fff9e8; color:#392418;
-  border:2px solid #492a19; border-left:8px solid var(--stamp);
-  padding:6px 9px 10px 13px; box-shadow:0 4px 0 #4b2819,0 9px 18px #35191144;
-  overflow-wrap:anywhere; animation:stamp-in .32s ease-out;
-  font:800 15px/1.22 Nunito,sans-serif;
+  --stamp:#157a4f;
+  flex:none; position:relative; display:grid; gap:2px 8px;
+  grid-template-columns:auto 1fr auto 32px; align-items:center;
+  border-radius:14px; background:rgba(255,250,238,0.92); color:#392418;
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  border:1.5px solid rgba(73,42,25,0.28); border-left:6px solid var(--stamp);
+  padding:6px 8px 7px 10px; box-shadow:0 4px 0 rgba(75,40,25,0.25),0 10px 20px rgba(32,16,8,0.22);
+  overflow-wrap:anywhere; animation:stamp-in .26s cubic-bezier(.2,.85,.25,1);
+  transition:opacity .18s ease, transform .18s ease;
+  font:800 13.5px/1.18 Nunito,sans-serif;
+  max-height:24vh;
 }
-.receipt.debit {--stamp:#a13820}
-.receipt b {text-transform:uppercase;letter-spacing:.06em;font-size:13px;color:var(--stamp)}
-.receipt strong {font:700 28px/1 Fredoka,sans-serif;color:var(--stamp);font-variant-numeric:tabular-nums}
-.receipt button {grid-area:1/3;pointer-events:auto;cursor:pointer;border:0;border-radius:12px;background:#f2e4c8;color:#573823;width:42px;height:42px;font-size:25px}
-.receipt :is(h3,p,small) {grid-column:1/-1;margin:0}
-.receipt h3 {font:600 18px/1.1 Fredoka,sans-serif}
-.receipt small {font-size:14px;border-top:1px dashed #a67f58;padding-top:5px;color:#22543e}
+.receipt.debit {--stamp:#c03221}
+.receipt.is-leaving {opacity:0;transform:translateY(-8px) scale(.96)}
+.receipt-ico {grid-row:1/3;font-size:20px;line-height:1;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,0.7);box-shadow:0 1px 4px rgba(0,0,0,0.12)}
+.receipt b {text-transform:uppercase;letter-spacing:.05em;font-size:11px;color:var(--stamp)}
+.receipt strong {font:700 23px/1 Fredoka,sans-serif;color:var(--stamp);font-variant-numeric:tabular-nums}
+.receipt button {grid-area:1/4/3/5;pointer-events:auto;cursor:pointer;border:0;border-radius:9px;background:rgba(242,228,200,0.85);color:#573823;width:30px;height:30px;font-size:19px;line-height:1}
+.receipt h3 {grid-column:2/4;margin:0;font:600 14.5px/1.12 Fredoka,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.receipt small {grid-column:1/-1;margin:2px 0 0;font-size:12px;border-top:1px dashed rgba(166,127,88,0.55);padding-top:3px;color:#22543e}
 .modal-body>.receipt {margin-bottom:5px}
 .hud-top-wrap:has(.receipt) .hud-sub-ribbons {display:none}
 body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibility:hidden}
 #app:has(.receipt) .money-float {display:none}
-@keyframes stamp-in {from{opacity:0;transform:translateY(-12px) rotate(-1deg)} 65%{transform:translateY(3px)}}
+#dice-layer {z-index:60}
+@keyframes stamp-in {from{opacity:0;transform:translateY(-10px) scale(.94)} to{opacity:1;transform:translateY(0) scale(1)}}
+.prop-owner-row {display:flex;align-items:center;margin:2px 0 4px}
+.prop-owner-pill {display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:999px;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--owner-c) 14%,#fffdf7);border:1.5px solid var(--owner-c);color:#2f1d12}
+.prop-owner-pill i {font-style:normal;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--owner-c);color:#fff;font-size:11px;font-weight:900;text-shadow:0 1px 1px rgba(0,0,0,0.35)}
+@media (prefers-reduced-motion: reduce) {
+  .receipt, .receipt.is-leaving {animation:none !important;transition:none !important}
+}
+@media (prefers-color-scheme: dark) {
+  .receipt {background:rgba(36,27,22,0.92);color:#fff4e2;border-color:rgba(255,228,176,0.28)}
+  .receipt.debit {--stamp:#ff6b57}
+  .receipt.credit {--stamp:#4cd997}
+  .receipt-ico {background:rgba(255,255,255,0.1)}
+  .receipt button {background:rgba(255,255,255,0.12);color:#ffe9c8}
+  .receipt small {color:#b8f0d3;border-top-color:rgba(255,228,176,0.24)}
+  .prop-owner-pill {color:#fff4e2;background:color-mix(in srgb,var(--owner-c) 26%,#1e1713)}
+}
 
 .mode-summary {display:flex;gap:12px;align-items:center;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,#fffaf2);border-radius:16px;padding:12px;line-height:1.35}
 .mode-summary strong,.mode-summary span {display:block}

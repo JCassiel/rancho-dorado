@@ -393,6 +393,32 @@ export class DiceAndEffects {
     }
   }
 
+  public spawnOwnerConfetti(pos: THREE.Vector3, ownerColor: string, count = 18): void {
+    const palette = [ownerColor, '#FFE37A', '#FFFDF5'];
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: palette[i % palette.length],
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(this.confettiGeo, mat);
+      mesh.position.copy(pos).add(new THREE.Vector3(-0.35, 2.2, -0.25));
+      this.group.add(mesh);
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1.2 + Math.random() * 2.2;
+      this.confetti.push({
+        mesh,
+        vel: new THREE.Vector3(Math.cos(angle) * speed, 3.0 + Math.random() * 2.4, Math.sin(angle) * speed),
+        rotVel: new THREE.Vector3(
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10,
+        ),
+        life: 0,
+        maxLife: 1.15 + Math.random() * 0.45,
+      });
+    }
+  }
+
   public spawnDust(pos: THREE.Vector3) {
     for (let i = 0; i < 5; i++) {
       const angle = i * 2.4;

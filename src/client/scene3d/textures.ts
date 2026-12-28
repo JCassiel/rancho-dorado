@@ -535,7 +535,7 @@ export function createFlagTexture(
   ctx.fillRect(0, 0, 256, 160);
 
   if (colorblind) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
     ctx.lineWidth = 10;
     for (let x = -160; x < 360; x += 36) {
       ctx.beginPath();
@@ -545,24 +545,43 @@ export function createFlagTexture(
     }
   }
 
-  ctx.strokeStyle = 'rgba(255,250,236,0.9)';
-  ctx.lineWidth = 10;
+  // Bold dark outer outline for contrast on any building or sky
+  ctx.strokeStyle = '#1f120a';
+  ctx.lineWidth = 12;
   ctx.strokeRect(6, 6, 244, 148);
 
-  ctx.fillStyle = 'rgba(255,250,236,0.95)';
-  ctx.beginPath();
-  ctx.arc(128, 80, 52, 0, Math.PI * 2);
-  ctx.fill();
+  // Crisp warm-white inner border
+  ctx.strokeStyle = 'rgba(255,252,240,0.95)';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(14, 14, 228, 132);
 
+  // Larger central medallion with subtle drop shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(31,18,10,0.42)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = 'rgba(255,252,242,0.97)';
+  ctx.beginPath();
+  ctx.arc(128, 80, 58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(128, 80, 54, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Large bold initial + clear symbol
   ctx.fillStyle = color;
-  ctx.font = '900 56px Fredoka, system-ui, sans-serif';
+  ctx.font = '900 66px Fredoka, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(initial.slice(0, 1).toUpperCase(), 112, 82);
+  ctx.fillText(initial.slice(0, 1).toUpperCase(), 110, 82);
 
-  ctx.fillStyle = '#3C2212';
-  ctx.font = '900 38px system-ui, sans-serif';
-  ctx.fillText(symbol, 154, 82);
+  ctx.fillStyle = '#2d1a0e';
+  ctx.font = '900 40px system-ui, sans-serif';
+  ctx.fillText(symbol, 160, 82);
 
   return finalizeTexture(canvas, 4);
 }

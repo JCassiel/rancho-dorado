@@ -715,15 +715,7 @@ function mountGameShell(): void {
   const activeTheme = BOARD_THEMES[profile.boardTheme] ?? BOARD_THEMES[0];
   world3d.setBoardThemeDef(activeTheme);
   isAutoFollowing = true;
-  if (profile.settings.cameraMode === 'trail') {
-    world3d.setCameraMode('trail');
-  } else if (profile.settings.cameraMode === 'top') {
-    world3d.setCameraMode('top');
-  } else if (profile.settings.cameraMode === 'overview') {
-    world3d.setCameraMode('overview');
-  } else {
-    world3d.enableAutoFollow();
-  }
+  world3d.setCameraMode('trail');
 }
 
 function getActiveTurnPlayerName(): string {
@@ -2268,7 +2260,6 @@ function renderHudAndModal(): void {
   // Dock actions
   hudLayerEl.querySelector('#btn-roll')?.addEventListener('click', () => {
     if(profile.settings.vibrate) navigator.vibrate?.(30);
-    world3d?.resumeAutoFollowForRoll();
     sendAction({ type: 'ROLL_DICE' });
   });
   hudLayerEl.querySelector('#btn-buy')?.addEventListener('click', () => sendAction({ type: 'BUY_PROPERTY' }));

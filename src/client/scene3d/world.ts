@@ -415,7 +415,10 @@ export class RanchoWorld3D {
 
       const building = this.propertyVisuals.get(tile.id);
       if (building) {
-        building.updateState(level, mortgaged, ownerColor, ownerName, ownerSymbol, this.colorblind);
+        const newlyOwned = building.updateState(level, mortgaged, ownerColor, ownerName, ownerSymbol, this.colorblind);
+        if (newlyOwned && ownerColor && !this.reducedMotion && this.hasSyncedOnce) {
+          this.effects.spawnOwnerConfetti(getTileWorldPos(tile.id), ownerColor, 18);
+        }
       }
     }
 
@@ -780,7 +783,8 @@ export class RanchoWorld3D {
   }
 
   public resumeAutoFollowForRoll(): void {
-    if (!this.reducedMotion) this.setCameraMode('trail');
+    const mode = this.cameraCtrl.getMode();
+    if (!this.reducedMotion && mode === 'trail') this.setCameraMode('trail');
   }
 
   public isAutoFollowing(): boolean {

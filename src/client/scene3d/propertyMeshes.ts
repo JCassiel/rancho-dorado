@@ -852,27 +852,29 @@ export class PropertyVisualizer {
     this.stagePops.push(0);
     this.group.add(m5);
 
-    // Owner flagpole standing clearly beside the lot with emblem texture
+    // Large owner flagpole standing clearly behind/above the lot so it never covers name or price
     this.flagGroup = new T.Group();
-    this.flagGroup.position.set(-0.98, 0, 0.56);
+    this.flagGroup.position.set(-0.72, 0, -0.28);
     const pole = new T.Mesh(
-      new T.CylinderGeometry(0.04, 0.052, 1.88, 6),
+      new T.CylinderGeometry(0.055, 0.072, 2.72, 8),
       new T.MeshStandardMaterial({ color: '#5C341B', roughness: 0.78 }),
     );
-    pole.position.y = 0.94;
+    pole.position.y = 1.36;
     pole.castShadow = true;
     const finial = new T.Mesh(
-      new T.SphereGeometry(0.1, 8, 6),
-      new T.MeshStandardMaterial({ color: '#F4C430', roughness: 0.28, metalness: 0.6 }),
+      new T.SphereGeometry(0.13, 10, 8),
+      new T.MeshStandardMaterial({ color: '#F4C430', roughness: 0.25, metalness: 0.65 }),
     );
-    finial.position.y = 1.9;
+    finial.position.y = 2.75;
     this.flagClothMat = new T.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.62,
+      roughness: 0.56,
       side: T.DoubleSide,
+      emissive: new T.Color('#000000'),
+      emissiveIntensity: 0,
     });
-    this.flagClothMesh = new T.Mesh(new T.BoxGeometry(0.72, 0.44, 0.04), this.flagClothMat);
-    this.flagClothMesh.position.set(0.37, 1.62, 0);
+    this.flagClothMesh = new T.Mesh(new T.BoxGeometry(1.36, 0.84, 0.06), this.flagClothMat);
+    this.flagClothMesh.position.set(0.70, 2.30, 0);
     this.flagClothMesh.castShadow = true;
     this.flagGroup.add(pole, finial, this.flagClothMesh);
     this.flagGroup.visible = false;
@@ -930,8 +932,12 @@ export class PropertyVisualizer {
     this.house.scale.x = this.house.scale.z = mortgaged ? 0.84 : 1;
     (this.house.material as T.MeshStandardMaterial).color.set(mortgaged ? '#8A8A9A' : '#ffffff');
 
+    let newlyOwned = false;
     if (ownerColor) {
-      if (!this.hadOwner && prevLevel >= 0) this.flagPop = 0.48;
+      if (!this.hadOwner && prevLevel >= 0) {
+        this.flagPop = 0.65;
+        newlyOwned = true;
+      }
       this.hadOwner = true;
       this.flagGroup.visible = true;
       const initial = (ownerInitial || 'R').slice(0, 1).toUpperCase();
@@ -946,31 +952,42 @@ export class PropertyVisualizer {
         }
         this.flagClothMat.map = tex;
         this.flagClothMat.color.set(mortgaged ? '#A5A0A0' : '#FFFFFF');
+        this.flagClothMat.emissive.set(mortgaged ? '#000000' : ownerColor);
+        this.flagClothMat.emissiveIntensity = mortgaged ? 0 : 0.14;
         this.flagClothMat.needsUpdate = true;
       } else {
         this.flagClothMat.color.set(mortgaged ? '#A5A0A0' : '#FFFFFF');
+        this.flagClothMat.emissive.set(mortgaged ? '#000000' : ownerColor);
+        this.flagClothMat.emissiveIntensity = mortgaged ? 0 : 0.14;
       }
       // Half-mast & drooped when mortgaged
-      this.flagClothMesh.position.y = mortgaged ? 1.04 : 1.62;
-      this.flagClothMesh.rotation.z = mortgaged ? -0.22 : 0;
+      if (this.flagPop <= 0) {
+        this.flagClothMesh.position.y = mortgaged ? 1.44 : 2.30;
+      }
+      this.flagClothMesh.rotation.z = mortgaged ? -0.26 : 0;
     } else {
       this.hadOwner = false;
       this.flagGroup.visible = false;
       this.flagGroup.scale.setScalar(1);
     }
     this.mortgageSign.visible = mortgaged;
+    return newlyOwned;
   }
 
   update(dt: number, reduced: boolean) {
     if (this.flagPop > 0) {
       this.flagPop = reduced ? 0 : Math.max(0, this.flagPop - dt);
-      const t = 1 - this.flagPop / 0.48;
-      const bounce = reduced ? 1 : 1 + Math.sin(t * Math.PI) * 0.38;
+      const t = 1 - this.flagPop / 0.65;
+      const easeOut = 1 - Math.pow(1 - t, 3);
+      const targetY = this.mortgaged ? 1.44 : 2.30;
+      this.flagClothMesh.position.y = reduced ? targetY : 0.65 + (targetY - 0.65) * easeOut;
+      const bounce = reduced ? 1 : 1 + Math.sin(t * Math.PI) * 0.24;
       this.flagGroup.scale.setScalar(bounce);
     }
     if (this.flagGroup.visible && !reduced && !this.mortgaged) {
       this.flagPhase += dt * 3.4;
-      this.flagClothMesh.rotation.y = Math.sin(this.flagPhase) * 0.14;
+      this.flagClothMesh.rotation.y = Math.sin(this.flagPhase) * 0.16;
+      this.flagClothMesh.rotation.x = Math.cos(this.flagPhase * 0.7) * 0.04;
     }
     for (let i = 0; i < this.stagePops.length; i++) {
       if (this.stagePops[i] > 0) {

@@ -539,10 +539,7 @@ export class OrbitCameraController {
 
   private idleTime=0;
   public update(dt: number, reduced = false): void {
-    if (this.mode === 'follow' && !this.autoFollow && !this.isUserInteracting) {
-      this.idleTime += dt;
-      if (this.idleTime > 4) this.enableFollow();
-    } else this.idleTime = 0;
+    this.idleTime = 0;
 
     if (reduced) return this.applyImmediate();
     const k = 1 - Math.exp(-dt * (this.isUserInteracting ? 32 : 13));

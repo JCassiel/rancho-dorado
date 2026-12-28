@@ -3,18 +3,27 @@ import { tilesFor } from '../../shared/board';
 
 export interface Receipt {
   seq: number;
+  kind: MoneyEventKind;
   title: string;
   concept: string;
   amount: number;
   route: string;
   balances: string;
   debit: boolean;
+  prevBalance?: number;
+  finalBalance?: number;
 }
 
 const labels: Record<MoneyEventKind,string> = {
   buy:'Compra', auction:'Subasta', rent:'Renta', card:'Carta', trade:'Trueque',
   sell:'Venta', build:'Mejora', mortgage:'Hipoteca', coop:'Fondo común',
   festival:'Bono', tax:'Pago', start:'Vuelta completa',
+};
+
+const kindIcons: Record<MoneyEventKind, string> = {
+  buy: '🏠', auction: '🔨', rent: '🔑', card: '🎴', trade: '🤝',
+  sell: '💸', build: '🧱', mortgage: '🏦', coop: '🏛️',
+  festival: '🎉', tax: '🧾', start: '⭐',
 };
 
 // Replay backwards from the authoritative balances. This also works for old
@@ -61,9 +70,27 @@ export function receipts(state: GameState): Receipt[] {
       balances.push('Fondo $'+contribution.balance);
       i++;
     }
-    list.push({seq:e.seq,title,concept,amount,route,balances:balances.join(' · '),debit});
+    list.push({
+      seq: e.seq,
+      kind,
+      title,
+      concept,
+      amount,
+      route,
+      balances: balances.join(' · '),
+      debit,
+      prevBalance: balance - delta,
+      finalBalance: balance,
+    });
   }
   return list;
+}
+
+function isReducedMotion(): boolean {
+  return (
+    document.documentElement.dataset.reducedMotion === 'true' ||
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
 }
 
 // Keep the same live region through HUD redraws. Dice and modal navigation
@@ -72,6 +99,8 @@ export class ReceiptQueue {
   private pending: Receipt[] = [];
   private active?: HTMLElement;
   private timer?: number;
+  private leaveTimer?: number;
+  private leaving = false;
   private host?: HTMLElement;
 
   get busy() { return this.pending.length > 0; }
@@ -84,51 +113,102 @@ export class ReceiptQueue {
     this.host = host;
     if (!host) {
       window.clearTimeout(this.timer);
-      this.timer=undefined;
+      window.clearTimeout(this.leaveTimer);
+      this.timer = undefined;
+      this.leaveTimer = undefined;
+      this.leaving = false;
       this.active?.remove();
       return;
     }
     if (!this.active && this.pending.length) {
       const item = this.pending[0];
       const panel = document.createElement('section');
-      panel.className = 'receipt '+(item.debit?'debit':'credit');
-      panel.role='status';
-      const line = (tag:string, value:string) => {
-        const el=document.createElement(tag);
-        el.textContent=value;
+      panel.className = 'receipt ' + (item.debit ? 'debit' : 'credit');
+      panel.role = 'status';
+      panel.setAttribute('aria-live', 'polite');
+
+      const ico = document.createElement('span');
+      ico.className = 'receipt-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      ico.textContent = kindIcons[item.kind] ?? (item.debit ? '💸' : '💰');
+      panel.appendChild(ico);
+
+      const line = (tag: string, value: string, cls = '') => {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        el.textContent = value;
         panel.appendChild(el);
         return el;
       };
-      line('b',item.title);
-      line('strong','$'+item.amount);
-      line('h3',item.concept);
-      line('p',item.route);
-      line('small','Saldo · '+item.balances);
-      const close=line('button','×');
-      close.setAttribute('aria-label','Cerrar recibo');
+      line('b', item.title);
+      line('strong', (item.debit ? '−$' : '+$') + item.amount, 'tabular');
+      line('h3', item.concept);
+      const balEl = line('small', 'Saldo · ' + item.balances, 'tabular');
+      if (
+        !isReducedMotion() &&
+        item.prevBalance != null &&
+        item.finalBalance != null &&
+        item.prevBalance !== item.finalBalance
+      ) {
+        const from = item.prevBalance;
+        const to = item.finalBalance;
+        const finalStr = String(to);
+        const fullPrefix = 'Saldo · ' + item.balances;
+        const idx = fullPrefix.lastIndexOf('$' + finalStr);
+        if (idx >= 0) {
+          const head = fullPrefix.slice(0, idx + 1);
+          const tail = fullPrefix.slice(idx + 1 + finalStr.length);
+          const start = performance.now();
+          const tick = (now: number) => {
+            if (!balEl.isConnected) return;
+            const t = Math.min(1, Math.max(0, (now - start) / 340));
+            const eased = 1 - Math.pow(1 - t, 3);
+            balEl.textContent = head + Math.round(from + (to - from) * eased) + tail;
+            if (t < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }
+      }
+      const close = line('button', '×');
+      close.setAttribute('aria-label', 'Cerrar recibo');
       close.addEventListener('click', (e) => { e.stopPropagation(); this.advance(); });
       panel.addEventListener('click', this.advance);
-      this.active=panel;
+      this.active = panel;
     }
     if (this.active) {
-      host.insertBefore(this.active,host.firstChild);
-      if (this.timer===undefined) this.timer=window.setTimeout(this.advance,3200);
+      host.insertBefore(this.active, host.firstChild);
+      if (this.timer === undefined && !this.leaving) {
+        const delay = this.pending.length > 1 ? 1900 : 2600;
+        this.timer = window.setTimeout(this.advance, delay);
+      }
     }
   }
 
   private advance = () => {
-    this.active?.remove();
-    this.active=undefined;
-    this.pending.shift();
+    if (this.leaving) return;
     window.clearTimeout(this.timer);
-    this.timer=undefined;
-    this.attach(this.host);
+    this.timer = undefined;
+    const finish = () => {
+      this.leaving = false;
+      this.leaveTimer = undefined;
+      this.active?.remove();
+      this.active = undefined;
+      this.pending.shift();
+      this.attach(this.host);
+    };
+    if (!this.active || isReducedMotion()) {
+      finish();
+      return;
+    }
+    this.leaving = true;
+    this.active.classList.add('is-leaving');
+    this.leaveTimer = window.setTimeout(finish, 200);
   };
 
   clear() {
     this.attach();
-    this.active=undefined;
-    this.pending=[];
+    this.active = undefined;
+    this.pending = [];
   }
 }
 
