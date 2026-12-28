@@ -1789,6 +1789,17 @@ function bindModalEvents(container: HTMLElement): void {
     saveProfile(profile);
     applyAccessibilitySettings(profile.settings);
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-ui-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.uiTheme;
+      if (next !== 'light' && next !== 'dark' && next !== 'auto') return;
+      profile.settings.uiTheme = next;
+      saveProfile(profile);
+      applyAccessibilitySettings(profile.settings);
+      if (gameShellMounted) renderHudAndModal();
+      else renderLobbyView();
+    });
+  });
   container.querySelector('#btn-open-tut-from-set')?.addEventListener('click', () => {
     tutorialStep = 0;
     activeModal = 'tutorial';

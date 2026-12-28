@@ -2960,15 +2960,13 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
 @media (prefers-reduced-motion: reduce) {
   .receipt, .receipt.is-leaving {animation:none !important;transition:none !important}
 }
-@media (prefers-color-scheme: dark) {
-  .receipt {background:rgba(36,27,22,0.92);color:#fff4e2;border-color:rgba(255,228,176,0.28)}
-  .receipt.debit {--stamp:#ff6b57}
-  .receipt.credit {--stamp:#4cd997}
-  .receipt-ico {background:rgba(255,255,255,0.1)}
-  .receipt button {background:rgba(255,255,255,0.12);color:#ffe9c8}
-  .receipt small {color:#b8f0d3;border-top-color:rgba(255,228,176,0.24)}
-  .prop-owner-pill {color:#fff4e2;background:color-mix(in srgb,var(--owner-c) 26%,#1e1713)}
-}
+[data-theme='dark'] .receipt {background:rgba(36,27,22,0.92);color:#fff4e2;border-color:rgba(255,228,176,0.28)}
+[data-theme='dark'] .receipt.debit {--stamp:#ff6b57}
+[data-theme='dark'] .receipt.credit {--stamp:#4cd997}
+[data-theme='dark'] .receipt-ico {background:rgba(255,255,255,0.1)}
+[data-theme='dark'] .receipt button {background:rgba(255,255,255,0.12);color:#ffe9c8}
+[data-theme='dark'] .receipt small {color:#b8f0d3;border-top-color:rgba(255,228,176,0.24)}
+[data-theme='dark'] .prop-owner-pill {color:#fff4e2;background:color-mix(in srgb,var(--owner-c) 26%,#1e1713)}
 
 .mode-summary {display:flex;gap:12px;align-items:center;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,#fffaf2);border-radius:16px;padding:12px;line-height:1.35}
 .mode-summary strong,.mode-summary span {display:block}
@@ -5271,97 +5269,95 @@ html[data-contrast='high'] .hud-event-chip {
 }
 
 /* Complete Dark Mode */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --cream: #261d18;
-    --parchment: #1e1612;
-    --parchment-mid: #2c211b;
-    --parchment-deep: #4e3b2f;
-    --ink: #f7ecdd;
-    --ink-muted: #cbb79f;
-  }
-  body {
-    background: #17110e;
-    color: var(--ink);
-  }
-  .parchment-panel,
-  .modal-sheet,
-  .action-parchment,
-  .villager-card,
-  .prop-card,
-  .deed-card,
-  .bank-card,
-  .settings-card,
-  .winner-showcase,
-  .mode-card,
-  .avatar-tile,
-  .quick-emote-popover {
-    background: var(--cream);
-    color: var(--ink);
-    border-color: var(--parchment-deep);
-  }
-  .mode-card.selected {
-    background: color-mix(in srgb, var(--mode-color, var(--meadow)) 20%, #1d1612);
-  }
-  .mode-preview-card {
-    background: color-mix(in srgb, var(--mode-color, var(--meadow)) 16%, #1f1713);
-  }
-  .mp-facts > div,
-  .group-progress-box,
-  .trade-suggestion-card,
-  .qep-btn,
-  .gpb-chip {
-    background: #2e241e;
-    border-color: #544134;
-    color: var(--ink);
-  }
-  .mc-ico,
-  .mp-ico {
-    background: color-mix(in srgb, var(--mode-color, var(--meadow)) 26%, #2b211b);
-  }
-  .mc-name,
-  .mc-win,
-  .mp-title-row strong,
-  .mp-facts strong,
-  .mt-name,
-  .tsc-copy strong {
-    color: #fff4e4;
-  }
-  .pace-tranquilo { background: #1e3d28; color: #b7efc4; }
-  .pace-equilibrado { background: #1e324a; color: #b8d7ff; }
-  .pace-rapido { background: #4a2d14; color: #ffd4a3; }
-  .pace-caotico { background: #4a1e1e; color: #ffbdbd; }
-  .parchment-input,
-  .parchment-select {
-    background: #1a1410;
-    color: var(--ink);
-    border-color: #5c4638;
-  }
-  .btn-parchment {
-    background: #2f241e;
-    color: #f7ecdd;
-    border-color: #6b5241;
-  }
-  .cash-warn-chip,
-  .trade-balance-preview.is-low {
-    background: #422c10;
-    border-color: #c98624;
-    color: #ffe2a8;
-  }
-  .trade-balance-preview {
-    background: #1d3523;
-    border-color: #468a57;
-    color: #c4f0cd;
-  }
-  .gpb-chip.is-mine { background: #1f3c26; border-color: #4fa061; color: #c7f3d0; }
-  .gpb-chip.is-rival { background: #44211f; border-color: #c9584f; color: #ffc6c1; }
-  .winner-mode-banner {
-    background: color-mix(in srgb, var(--mode-color, var(--meadow)) 24%, #1f1713);
-    color: #fff4e4;
-  }
-  .dock-turn-cue {
-    color: #9be2aa;
-  }
+:root[data-theme='dark'] {
+  --cream: #261d18;
+  --parchment: #1e1612;
+  --parchment-mid: #2c211b;
+  --parchment-deep: #4e3b2f;
+  --ink: #f7ecdd;
+  --ink-muted: #cbb79f;
+}
+[data-theme='dark'] body {
+  background: #17110e;
+  color: var(--ink);
+}
+[data-theme='dark'] .parchment-panel,
+[data-theme='dark'] .modal-sheet,
+[data-theme='dark'] .action-parchment,
+[data-theme='dark'] .villager-card,
+[data-theme='dark'] .prop-card,
+[data-theme='dark'] .deed-card,
+[data-theme='dark'] .bank-card,
+[data-theme='dark'] .settings-card,
+[data-theme='dark'] .winner-showcase,
+[data-theme='dark'] .mode-card,
+[data-theme='dark'] .avatar-tile,
+[data-theme='dark'] .quick-emote-popover {
+  background: var(--cream);
+  color: var(--ink);
+  border-color: var(--parchment-deep);
+}
+[data-theme='dark'] .mode-card.selected {
+  background: color-mix(in srgb, var(--mode-color, var(--meadow)) 20%, #1d1612);
+}
+[data-theme='dark'] .mode-preview-card {
+  background: color-mix(in srgb, var(--mode-color, var(--meadow)) 16%, #1f1713);
+}
+[data-theme='dark'] .mp-facts > div,
+[data-theme='dark'] .group-progress-box,
+[data-theme='dark'] .trade-suggestion-card,
+[data-theme='dark'] .qep-btn,
+[data-theme='dark'] .gpb-chip {
+  background: #2e241e;
+  border-color: #544134;
+  color: var(--ink);
+}
+[data-theme='dark'] .mc-ico,
+[data-theme='dark'] .mp-ico {
+  background: color-mix(in srgb, var(--mode-color, var(--meadow)) 26%, #2b211b);
+}
+[data-theme='dark'] .mc-name,
+[data-theme='dark'] .mc-win,
+[data-theme='dark'] .mp-title-row strong,
+[data-theme='dark'] .mp-facts strong,
+[data-theme='dark'] .mt-name,
+[data-theme='dark'] .tsc-copy strong {
+  color: #fff4e4;
+}
+[data-theme='dark'] .pace-tranquilo { background: #1e3d28; color: #b7efc4; }
+[data-theme='dark'] .pace-equilibrado { background: #1e324a; color: #b8d7ff; }
+[data-theme='dark'] .pace-rapido { background: #4a2d14; color: #ffd4a3; }
+[data-theme='dark'] .pace-caotico { background: #4a1e1e; color: #ffbdbd; }
+[data-theme='dark'] .parchment-input,
+[data-theme='dark'] .parchment-select {
+  background: #1a1410;
+  color: var(--ink);
+  border-color: #5c4638;
+}
+[data-theme='dark'] .btn-parchment {
+  background: #2f241e;
+  color: #f7ecdd;
+  border-color: #6b5241;
+}
+[data-theme='dark'] .cash-warn-chip,
+[data-theme='dark'] .trade-balance-preview.is-low {
+  background: #422c10;
+  border-color: #c98624;
+  color: #ffe2a8;
+}
+[data-theme='dark'] .trade-balance-preview {
+  background: #1d3523;
+  border-color: #468a57;
+  color: #c4f0cd;
+}
+[data-theme='dark'] .gpb-chip.is-mine { background: #1f3c26; border-color: #4fa061; color: #c7f3d0; }
+[data-theme='dark'] .gpb-chip.is-rival { background: #44211f; border-color: #c9584f; color: #ffc6c1; }
+[data-theme='dark'] .winner-mode-banner {
+  background: color-mix(in srgb, var(--mode-color, var(--meadow)) 24%, #1f1713);
+  color: #fff4e4;
+}
+[data-theme='dark'] .dock-turn-cue {
+  color: #9be2aa;
 }
 
 
@@ -5801,65 +5797,63 @@ html[data-contrast='high'] .hud-event-chip {
 }
 
 /* Tema oscuro para v3.9.1 */
-@media (prefers-color-scheme: dark) {
-  .mode-selector-btn {
-    background: linear-gradient(180deg, #2d221b, #231914);
-    color: #f8edde;
-  }
-  .msb-title {
-    color: #fff6ea;
-  }
-  .msb-meta {
-    color: #d6c3ac;
-  }
-  .lobby-bottom-nav {
-    background: linear-gradient(180deg, #2a2019, #1d1511);
-    border-color: #6b4e38;
-  }
-  .lbn-item {
-    color: #e2cfb8;
-  }
-  .lbn-item.active {
-    background: #3f8b4f;
-    color: #fffaf0;
-  }
-  .modal-back-btn {
-    background: #33261e;
-    border-color: #6f523d;
-    color: #f8edde;
-  }
-  .mp-group-title {
-    color: #d6c3ac;
-  }
-  .mp-quick-btn {
-    background: #2b2019;
-    border-color: #5c4333;
-    color: #f8edde;
-  }
-  .mp-quick-btn.selected {
-    background: color-mix(in srgb, var(--mode-color, var(--meadow)) 24%, #241b15);
-    color: #fffaf0;
-  }
-  .mqb-name {
-    color: #fff6ea;
-  }
-  .mqb-meta {
-    color: #d6c3ac;
-  }
-  .mp-selected-detail {
-    background: linear-gradient(180deg, #2b2019, color-mix(in srgb, var(--mode-color, var(--meadow)) 18%, #1e1612));
-  }
-  .msd-title-row strong,
-  .msd-facts strong {
-    color: #fff6ea;
-  }
-  .msd-sub,
-  .msd-facts small {
-    color: #d6c3ac;
-  }
-  .msd-facts > div {
-    background: rgba(0, 0, 0, 0.25);
-  }
+[data-theme='dark'] .mode-selector-btn {
+  background: linear-gradient(180deg, #2d221b, #231914);
+  color: #f8edde;
+}
+[data-theme='dark'] .msb-title {
+  color: #fff6ea;
+}
+[data-theme='dark'] .msb-meta {
+  color: #d6c3ac;
+}
+[data-theme='dark'] .lobby-bottom-nav {
+  background: linear-gradient(180deg, #2a2019, #1d1511);
+  border-color: #6b4e38;
+}
+[data-theme='dark'] .lbn-item {
+  color: #e2cfb8;
+}
+[data-theme='dark'] .lbn-item.active {
+  background: #3f8b4f;
+  color: #fffaf0;
+}
+[data-theme='dark'] .modal-back-btn {
+  background: #33261e;
+  border-color: #6f523d;
+  color: #f8edde;
+}
+[data-theme='dark'] .mp-group-title {
+  color: #d6c3ac;
+}
+[data-theme='dark'] .mp-quick-btn {
+  background: #2b2019;
+  border-color: #5c4333;
+  color: #f8edde;
+}
+[data-theme='dark'] .mp-quick-btn.selected {
+  background: color-mix(in srgb, var(--mode-color, var(--meadow)) 24%, #241b15);
+  color: #fffaf0;
+}
+[data-theme='dark'] .mqb-name {
+  color: #fff6ea;
+}
+[data-theme='dark'] .mqb-meta {
+  color: #d6c3ac;
+}
+[data-theme='dark'] .mp-selected-detail {
+  background: linear-gradient(180deg, #2b2019, color-mix(in srgb, var(--mode-color, var(--meadow)) 18%, #1e1612));
+}
+[data-theme='dark'] .msd-title-row strong,
+[data-theme='dark'] .msd-facts strong {
+  color: #fff6ea;
+}
+[data-theme='dark'] .msd-sub,
+[data-theme='dark'] .msd-facts small {
+  color: #d6c3ac;
+}
+[data-theme='dark'] .msd-facts > div {
+  background: rgba(0, 0, 0, 0.25);
 }
 
 /* --- Monopolio Bravío v3.10.0: Paquete Pro --- */
@@ -5998,6 +5992,40 @@ html[data-contrast='high'] .hud-event-chip {
 [data-theme='dark'] .moment-item {
   background: rgba(22, 20, 32, 0.85);
   border-color: rgba(255, 232, 185, 0.14);
+}
+.pro-toggle-row:has(input:checked) {
+  background: #edf7f0;
+  border-color: #2b7a43;
+}
+.pro-toggle-row:has(input:checked) input {
+  accent-color: #1f7a3d;
+}
+.pro-toggle-row:has(input:checked) .ptr-copy strong {
+  color: #16301e;
+}
+.pro-toggle-row:has(input:checked) .ptr-copy small {
+  color: #2b4d35;
+}
+[data-theme='dark'] .pro-toggle-row:has(input:checked) {
+  background: rgba(34, 72, 48, 0.55);
+  border-color: #53b874;
+}
+[data-theme='dark'] .pro-toggle-row:has(input:checked) .ptr-copy strong {
+  color: #eefbf1;
+}
+[data-theme='dark'] .pro-toggle-row:has(input:checked) .ptr-copy small {
+  color: #c8e8d0;
+}
+.three-col-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.bank-reason {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  opacity: 0.9;
 }
 [data-theme='dark'] .moments-card {
   background: rgba(34, 31, 46, 0.94);

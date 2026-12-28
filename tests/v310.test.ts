@@ -168,6 +168,19 @@ describe('Monopolio Bravío v3.10.0', () => {
     const bankHtml = renderBankModalHtml(ins.state, p1Id);
     expect(bankHtml).toContain('Banca Moderna');
     expect(bankHtml).toContain('Misión secreta');
+    expect(bankHtml).toContain('Seguro activo');
+
+    const buyingState = { ...loan.state, phase: 'awaiting_buy' as const };
+    const insBuying = buyRentInsurance(buyingState, p1Id);
+    expect(insBuying.error).toBeUndefined();
+    expect(insBuying.state.players[0].rentInsurance).toBe(true);
+
+    const debtState = { ...loan.state, phase: 'resolving_debt' as const };
+    const insDebt = buyRentInsurance(debtState, p1Id);
+    expect(insDebt.error).toBe('Resuelve tu deuda antes de comprar el seguro.');
+    const debtBankHtml = renderBankModalHtml(debtState, p1Id);
+    expect(debtBankHtml).toContain('disabled');
+    expect(debtBankHtml).toContain('Resuelve tu deuda antes de comprar seguro');
   });
 
   it('renderiza Paquete Pro en vista previa, tarjeta de momentos y valida protocolo online', () => {

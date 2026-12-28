@@ -522,6 +522,14 @@ export function renderSettingsModalHtml(
           <option value="large" ${s.textScale === 'large' ? 'selected' : ''}>Grande (+12%)</option>
           <option value="xlarge" ${s.textScale === 'xlarge' ? 'selected' : ''}>Extra grande (+22%)</option>
         </select>
+        <div class="field-group">
+          <div class="field-label">Tema de interfaz</div>
+          <div class="three-col-actions" role="group" aria-label="Tema de interfaz">
+            <button type="button" class="btn ${(s.uiTheme ?? 'auto') === 'light' ? 'btn-primary' : 'btn-parchment'} btn-compact" data-ui-theme="light" aria-pressed="${(s.uiTheme ?? 'auto') === 'light'}">Claro</button>
+            <button type="button" class="btn ${(s.uiTheme ?? 'auto') === 'dark' ? 'btn-primary' : 'btn-parchment'} btn-compact" data-ui-theme="dark" aria-pressed="${(s.uiTheme ?? 'auto') === 'dark'}">Oscuro</button>
+            <button type="button" class="btn ${(s.uiTheme ?? 'auto') === 'auto' ? 'btn-primary' : 'btn-parchment'} btn-compact" data-ui-theme="auto" aria-pressed="${(s.uiTheme ?? 'auto') === 'auto'}">Automático</button>
+          </div>
+        </div>
       </section>
 
       <div class="two-col-actions">

@@ -774,9 +774,21 @@ export function renderBankModalHtml(state: GameState, myPlayerId: string | null)
             </section>`
           : ''
       }
-      ${
-        me && state.config.houseRules?.modernBank
-          ? `<section class="bank-card is-modern-bank">
+      ${(() => {
+        if (!me || !state.config.houseRules?.modernBank) return '';
+        const isMyTurn = state.turnOrder[state.currentTurnIndex] === me.id;
+        const insuranceBlockedReason: string | null = me.rentInsurance
+          ? null
+          : !isMyTurn
+            ? 'Disponible solo en tu turno'
+            : state.phase === 'resolving_debt'
+              ? 'Resuelve tu deuda antes de comprar seguro'
+              : state.phase !== 'rolling' && state.phase !== 'awaiting_buy' && state.phase !== 'turn_end'
+                ? 'Espera a que termine la acción actual'
+                : me.money < RENT_INSURANCE_COST
+                  ? `Necesitas $${RENT_INSURANCE_COST} para comprar el seguro`
+                  : null;
+        return `<section class="bank-card is-modern-bank">
               <div class="bank-card-head">
                 <strong>${pxIcon('coin', 16)} Banca Moderna</strong>
                 ${me.bankLoan ? `<span class="pill-tag pill-warn tabular">Debe $${me.bankLoan}</span>` : '<span class="pill-tag">Sin deuda</span>'}
@@ -790,13 +802,13 @@ export function renderBankModalHtml(state: GameState, myPlayerId: string | null)
                 }
                 ${
                   me.rentInsurance
-                    ? `<span class="pill-tag pill-mono">✓ Seguro de renta activo</span>`
-                    : `<button type="button" class="btn btn-parchment btn-compact" id="btn-buy-insurance" ${me.money < RENT_INSURANCE_COST ? 'disabled' : ''}>Comprar seguro ($${RENT_INSURANCE_COST})</button>`
+                    ? `<span class="pill-tag pill-mono">✓ Seguro activo</span>`
+                    : `<button type="button" class="btn btn-parchment btn-compact" id="btn-buy-insurance" ${insuranceBlockedReason ? 'disabled' : ''}>Comprar seguro ($${RENT_INSURANCE_COST})</button>`
                 }
               </div>
-            </section>`
-          : ''
-      }
+              ${insuranceBlockedReason ? `<p class="bank-hint bank-reason">${esc(insuranceBlockedReason)}</p>` : ''}
+            </section>`;
+      })()}
       <section class="bank-card">
         <div class="bank-card-head"><strong>Denominaciones oficiales</strong></div>
         <div class="turista-bills">

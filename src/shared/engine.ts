@@ -2643,8 +2643,14 @@ export function buyRentInsurance(inputState: GameState, playerId: string): Engin
   const state = cloneState(inputState);
   const player = getPlayer(state, playerId);
   if (!player || player.bankrupt) return { state: inputState, error: 'Jugador no válido.' };
-  if (getCurrentPlayer(state)?.id !== playerId || (state.phase !== 'rolling' && state.phase !== 'turn_end')) {
+  if (getCurrentPlayer(state)?.id !== playerId) {
     return { state: inputState, error: 'Compra el seguro en tu turno.' };
+  }
+  if (state.phase === 'resolving_debt') {
+    return { state: inputState, error: 'Resuelve tu deuda antes de comprar el seguro.' };
+  }
+  if (state.phase !== 'rolling' && state.phase !== 'awaiting_buy' && state.phase !== 'turn_end') {
+    return { state: inputState, error: 'Espera a que termine la acción actual para comprar el seguro.' };
   }
   if (player.rentInsurance) {
     return { state: inputState, error: 'Ya tienes un seguro de renta activo.' };

@@ -45,6 +45,8 @@ export interface MatchRecord {
   winnerName: string;
 }
 
+export type UiTheme = 'auto' | 'light' | 'dark';
+
 export interface ProfileSettings {
   vibrate: boolean;
   masterVolume: number;
@@ -59,6 +61,7 @@ export interface ProfileSettings {
   cameraMode: CameraMode;
   textScale?: TextScale;
   fastAnimations?: boolean;
+  uiTheme?: UiTheme;
 }
 
 export interface PlayerProfile {
@@ -159,6 +162,7 @@ export function createDefaultProfile(): PlayerProfile {
       cameraMode: 'trail',
       textScale: 'normal',
       fastAnimations: false,
+      uiTheme: 'auto',
     },
   };
 }
@@ -266,6 +270,14 @@ export function importProfileCode(raw: string): PlayerProfile | null {
   }
 }
 
+export function resolveUiTheme(uiTheme: UiTheme = 'auto'): 'light' | 'dark' {
+  if (uiTheme === 'light' || uiTheme === 'dark') return uiTheme;
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return 'light';
+}
+
 export function applyAccessibilitySettings(settings: ProfileSettings): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -276,6 +288,9 @@ export function applyAccessibilitySettings(settings: ProfileSettings): void {
   );
   root.setAttribute('data-colorblind', settings.colorblind ? 'true' : 'false');
   root.setAttribute('data-text-scale', settings.textScale ?? 'normal');
+  const resolvedTheme = resolveUiTheme(settings.uiTheme ?? 'auto');
+  root.setAttribute('data-theme', resolvedTheme);
+  if (root.style) root.style.colorScheme = resolvedTheme;
 }
 
 export function applyCosmeticSettings(profile: PlayerProfile): void {
