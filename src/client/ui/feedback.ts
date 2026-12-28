@@ -234,7 +234,12 @@ export function dismissRoll(layer: HTMLElement | null, delayMs = 1200) {
 export function showRoll(
   layer: HTMLElement,
   dice: [number, number],
-  opts: { playerName?: string; persist?: boolean; fast?: boolean } = {},
+  opts: {
+    playerName?: string;
+    persist?: boolean;
+    fast?: boolean;
+    luckyDie?: { face: string; label: string; badge?: string } | null;
+  } = {},
 ) {
   clearRollTimers(layer);
   layer.querySelector('.roll-result')?.remove();
@@ -243,9 +248,9 @@ export function showRoll(
   const total = a + b;
   const isDoubles = a === b;
   const name = opts.playerName?.trim() || '';
-  result.className = 'roll-result' + (isDoubles ? ' pair' : '');
+  result.className = 'roll-result' + (isDoubles ? ' pair' : '') + (opts.luckyDie ? ' has-lucky' : '');
   result.role = 'status';
-  result.setAttribute('aria-label', `${name ? `${name} sacó ` : 'Dados: '}${a} y ${b}, total ${total}${isDoubles ? ', dobles' : ''}`);
+  result.setAttribute('aria-label', `${name ? `${name} sacó ` : 'Dados: '}${a} y ${b}, total ${total}${isDoubles ? ', dobles' : ''}${opts.luckyDie ? `, dado suerte: ${opts.luckyDie.label}` : ''}`);
 
   const diceGroup = document.createElement('span');
   diceGroup.className = 'rr-dice';
@@ -263,11 +268,24 @@ export function showRoll(
   diceGroup.appendChild(plus);
   diceGroup.appendChild(d2);
 
+  if (opts.luckyDie) {
+    const plus2 = document.createElement('span');
+    plus2.className = 'rr-plus';
+    plus2.setAttribute('aria-hidden', 'true');
+    plus2.textContent = '·';
+    const d3 = document.createElement('span');
+    d3.className = 'die-face is-lucky';
+    d3.title = opts.luckyDie.label;
+    d3.textContent = opts.luckyDie.badge || '★';
+    diceGroup.appendChild(plus2);
+    diceGroup.appendChild(d3);
+  }
+
   const label = document.createElement('span');
   label.className = 'rr-label';
   const who = document.createElement('span');
   who.className = 'rr-who';
-  who.textContent = name ? `${name} sacó` : 'Total';
+  who.textContent = opts.luckyDie ? opts.luckyDie.label : (name ? `${name} sacó` : 'Total');
   const strong = document.createElement('strong');
   strong.className = 'rr-total';
   strong.textContent = String(total);

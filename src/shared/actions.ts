@@ -1,8 +1,10 @@
 import {
   acceptTrade,
   addBotPlayer,
+  buildGroupSpecialty,
   buildImprovement,
   buyProperty,
+  buyRentInsurance,
   cancelTrade,
   declareBankruptcy,
   declineProperty,
@@ -11,16 +13,19 @@ import {
   passAuction,
   payJailFine,
   placeBid,
+  playDealCard,
   proposeTrade,
   rejectTrade,
   rematchGame,
   removeBotPlayer,
+  repayBankLoan,
   resetToLobby,
   resolveDebt,
   rollDice,
   sellImprovement,
   sendChat,
   startGame,
+  takeBankLoan,
   unmortgageProperty,
   updateConfig,
   useJailCard,
@@ -81,6 +86,8 @@ function applyAction(state: GameState, playerId: string, parsed: ClientMessage, 
       return passAuction(state, playerId);
     case 'BUILD':
       return buildImprovement(state, playerId, parsed.tileId);
+    case 'BUILD_SPECIALTY':
+      return buildGroupSpecialty(state, playerId, parsed.tileId);
     case 'SELL_IMPROVEMENT':
       return sellImprovement(state, playerId, parsed.tileId);
     case 'MORTGAGE':
@@ -91,6 +98,17 @@ function applyAction(state: GameState, playerId: string, parsed: ClientMessage, 
       return payJailFine(state, playerId);
     case 'USE_JAIL_CARD':
       return useJailCard(state, playerId);
+    case 'PLAY_DEAL_CARD':
+      return playDealCard(state, playerId, parsed.cardId, {
+        giveTileId: parsed.giveTileId,
+        takeTileId: parsed.takeTileId,
+      });
+    case 'TAKE_LOAN':
+      return takeBankLoan(state, playerId);
+    case 'REPAY_LOAN':
+      return repayBankLoan(state, playerId);
+    case 'BUY_INSURANCE':
+      return buyRentInsurance(state, playerId);
     case 'PROPOSE_TRADE':
       return proposeTrade(state, playerId, parsed.offer);
     case 'COUNTER_TRADE': {

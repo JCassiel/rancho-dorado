@@ -415,7 +415,7 @@ export class RanchoWorld3D {
 
       const building = this.propertyVisuals.get(tile.id);
       if (building) {
-        const newlyOwned = building.updateState(level, mortgaged, ownerColor, ownerName, ownerSymbol, this.colorblind);
+        const newlyOwned = building.updateState(level, mortgaged, ownerColor, ownerName, ownerSymbol, this.colorblind, Boolean(prop?.specialty));
         if (newlyOwned && ownerColor && !this.reducedMotion && this.hasSyncedOnce) {
           this.effects.spawnOwnerConfetti(getTileWorldPos(tile.id), ownerColor, 18);
         }

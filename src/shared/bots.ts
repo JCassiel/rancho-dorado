@@ -165,6 +165,9 @@ export function decideBotAction(
     if (bot.money >= state.pendingDebt.amount) {
       return { type: 'RESOLVE_DEBT' };
     }
+    if (state.config.houseRules?.modernBank && !bot.bankLoan && bot.money + 200 >= state.pendingDebt.amount) {
+      return { type: 'TAKE_LOAN' };
+    }
     const tiles = tilesFor(state.config.map);
     // Try selling an improvement evenly
     for (const [tidStr, prop] of Object.entries(state.properties)) {
@@ -213,6 +216,10 @@ export function decideBotAction(
     const tile = tiles[state.pendingTileId];
     const price = tile?.price ?? 0;
     const reserve = cashReserve(state, bot, diff, personality);
+    const discounted = Math.max(10, Math.round(price * 0.75));
+    if (state.config.houseRules?.dealCards && bot.dealCards?.includes('descuento_25') && bot.money >= discounted + reserve * 0.3) {
+      return { type: 'PLAY_DEAL_CARD', cardId: 'descuento_25' };
+    }
     const group = tile.group && GROUP_META[tile.group].tiles;
     const completes = group && group.every((id) => id === tile.id || state.properties[id].ownerId === bot.id);
     const blocksRival = Boolean(
@@ -235,6 +242,19 @@ export function decideBotAction(
   if (state.phase === 'turn_end') {
     const reserve = cashReserve(state, bot, diff, personality);
     const tiles = tilesFor(state.config.map);
+
+    if (state.config.houseRules?.dealCards && bot.dealCards?.length) {
+      if (bot.dealCards.includes('bono_plaza') && bot.money < reserve + 160) {
+        return { type: 'PLAY_DEAL_CARD', cardId: 'bono_plaza' };
+      }
+      if (bot.dealCards.includes('escudo_renta') && !bot.rentShield && isLateGameDanger(state, bot.id)) {
+        return { type: 'PLAY_DEAL_CARD', cardId: 'escudo_renta' };
+      }
+    }
+
+    if (bot.bankLoan && bot.bankLoan > 0 && bot.money >= bot.bankLoan + reserve) {
+      return { type: 'REPAY_LOAN' };
+    }
 
     // 1. Unmortgage recovery (prioritize properties that complete a full color group)
     let bestUnmortgage: number | null = null;
@@ -273,6 +293,21 @@ export function decideBotAction(
       if (bot.money >= tile.upgradeCost + buildReserve) {
         return { type: 'BUILD', tileId: tid };
       }
+    }
+
+    // 2b. Build group specialty 3D upgrade (+20% rent)
+    if (state.config.houseRules?.groupUpgrades && bot.money >= 80 + buildReserve) {
+      for (const [tidStr, prop] of Object.entries(state.properties)) {
+        if (prop.ownerId !== bot.id || prop.level < 1 || prop.specialty || prop.mortgaged) continue;
+        const tid = Number(tidStr);
+        const tile = tiles[tid];
+        if (!tile?.group || !ownsFullGroup(state, bot.id, tile.group) || groupHasMortgaged(state, tile.group)) continue;
+        return { type: 'BUILD_SPECIALTY', tileId: tid };
+      }
+    }
+
+    if (state.config.houseRules?.modernBank && !bot.rentInsurance && bot.money >= 240 + reserve && isLateGameDanger(state, bot.id)) {
+      return { type: 'BUY_INSURANCE' };
     }
 
     if (bestUnmortgage !== null) {

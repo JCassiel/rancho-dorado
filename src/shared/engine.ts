@@ -20,13 +20,20 @@ import {
   STATION_IDS,
   TILES,
   UTILITY_IDS,
+  getAvatarPerkId,
   getMortgageValue,
   getUnmortgageCost,
 } from './board';
 import {
+  DEAL_CARDS_META,
+  DEAL_CARD_IDS,
   FESTIVAL_EVENTS,
+  GROUP_SPECIALTY_COST,
+  GROUP_SPECIALTY_META,
+  LUCKY_DIE_META,
   RANCH_DISCOVERIES,
   SEASON_ORDER,
+  SECRET_MISSIONS_POOL,
   createActiveEvent,
 } from './content';
 import { getDailySeedString, hashSeed, mulberry32 } from './rng';
@@ -35,10 +42,12 @@ import type {
   BotDifficulty,
   Card,
   CardDeckType,
+  DealCardId,
   GameConfig,
   GameState,
   HouseRules,
   LogEntry,
+  LuckyDieFace,
   MoneyEventKind,
   Player,
   PlayerStats,
@@ -47,6 +56,13 @@ import type {
   Tile,
   TradeOffer,
 } from './types';
+
+export const BANK_LOAN_PRINCIPAL = 200;
+export const BANK_LOAN_TOTAL = 220;
+export const BANK_LOAN_INSTALLMENT = 55;
+export const RENT_INSURANCE_COST = 40;
+export const RENT_INSURANCE_THRESHOLD = 100;
+export const LUCKY_DIE_FACES: LuckyDieFace[] = ['steps_1', 'steps_2', 'steps_3', 'next_free', 'bonus', 'market'];
 
 export type RngFn = () => number;
 
@@ -120,6 +136,12 @@ export function normalizeHouseRules(rules?: HouseRules): Required<HouseRules> {
     buildingScarcity: rules?.buildingScarcity !== undefined ? Boolean(rules.buildingScarcity) : true,
     valleyEvents: Boolean(rules?.valleyEvents),
     jailFine: fine,
+    luckyDie: Boolean(rules?.luckyDie),
+    dealCards: Boolean(rules?.dealCards),
+    secretMissions: Boolean(rules?.secretMissions),
+    characterPerks: Boolean(rules?.characterPerks),
+    groupUpgrades: Boolean(rules?.groupUpgrades),
+    modernBank: Boolean(rules?.modernBank),
   };
 }
 
@@ -179,6 +201,10 @@ function recordMoneyEvent(
   opts?: { otherPlayerId?: string; tileId?: number },
 ): void {
   if (delta === 0) return;
+  const target = state.players.find((p) => p.id === playerId);
+  if (target && !target.bankrupt && kind !== 'coop') {
+    target.minMoney = Math.min(target.minMoney ?? target.money, target.money);
+  }
   state.seq += 1;
   state.recentMoneyEvents.push({
     seq: state.seq,
@@ -249,7 +275,7 @@ export function createInitialProperties(): Record<number, PropertyState> {
   const props: Record<number, PropertyState> = {};
   for (const tile of TILES) {
     if (BUYABLE_TYPES.has(tile.type)) {
-      props[tile.id] = { ownerId: null, level: 0, mortgaged: false };
+      props[tile.id] = { ownerId: null, level: 0, mortgaged: false, specialty: false };
     }
   }
   return props;
@@ -275,6 +301,8 @@ export function createInitialState(
     currentTurnIndex: 0,
     properties: createInitialProperties(),
     lastDice: null,
+    lastLuckyDie: null,
+    moments: {},
     rolledDoubles: false,
     pendingTileId: null,
     auction: null,
@@ -325,6 +353,11 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     ...p,
     isBot: Boolean(p.isBot),
     stats: { ...createEmptyStats(), ...(p.stats ?? {}) },
+    dealCards: Array.isArray(p.dealCards) ? [...p.dealCards] : [],
+    rentShield: Boolean(p.rentShield),
+    rentInsurance: Boolean(p.rentInsurance),
+    bankLoan: typeof p.bankLoan === 'number' && Number.isFinite(p.bankLoan) ? Math.max(0, Math.floor(p.bankLoan)) : 0,
+    minMoney: typeof p.minMoney === 'number' && Number.isFinite(p.minMoney) ? p.minMoney : p.money,
   }));
 
   return {
@@ -336,6 +369,8 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     currentTurnIndex: raw.currentTurnIndex ?? 0,
     properties: raw.properties ?? createInitialProperties(),
     lastDice: raw.lastDice ?? null,
+    lastLuckyDie: raw.lastLuckyDie ?? null,
+    moments: raw.moments ? { ...raw.moments } : {},
     rolledDoubles: Boolean(raw.rolledDoubles),
     pendingTileId: raw.pendingTileId ?? null,
     auction: raw.auction ?? null,
@@ -372,9 +407,26 @@ export function normalizeState(raw: Partial<GameState>): GameState {
   };
 }
 
+const LEGACY_PERK_AVATARS = new Set<AvatarId>(['pico_picoso', 'nina_nimbo', 'comisario', 'catrina']);
+
+export function playerHasPerk(state: GameState, player: Player | undefined, perkId: ReturnType<typeof getAvatarPerkId>): boolean {
+  if (!player) return false;
+  if (!state.config.houseRules?.characterPerks && !LEGACY_PERK_AVATARS.has(player.avatar)) return false;
+  return getAvatarPerkId(player.avatar) === perkId;
+}
+
+export function getUpgradeCost(state: GameState, player: Player | undefined, tile: Tile): number {
+  const base = tile.upgradeCost ?? 0;
+  if (!base) return 0;
+  if (playerHasPerk(state, player, 'build_discount')) {
+    return Math.max(20, Math.round((base * 0.9) / 5) * 5);
+  }
+  return base;
+}
+
 export function getJailFine(state: GameState, player?: Player): number {
   const base = state.config.houseRules?.jailFine ?? JAIL_FINE;
-  if (player?.avatar === 'comisario') return Math.max(10, Math.floor(base / 2));
+  if (playerHasPerk(state, player, 'jail_discount')) return Math.max(10, Math.floor(base / 2));
   return base;
 }
 
@@ -419,20 +471,43 @@ export function harvestIncome(state: GameState, owner: string): number {
     sum + (p.ownerId === owner && !p.mortgaged ? p.level * HARVEST_PER_LEVEL : 0), 0);
 }
 
-function awardPlazaPass(state: GameState, player: Player, landedExactly = false): void {
+function awardDealCard(state: GameState, player: Player, rng?: RngFn): void {
+  if (!state.config.houseRules?.dealCards) return;
+  const hand = player.dealCards ?? [];
+  if (hand.length >= 3) return;
+  const r = rng ? rng() : ((state.seq * 2654435761) >>> 0) / 4294967296;
+  const cardId = DEAL_CARD_IDS[Math.floor(r * DEAL_CARD_IDS.length) % DEAL_CARD_IDS.length];
+  player.dealCards = [...hand, cardId];
+  const meta = DEAL_CARDS_META[cardId];
+  addLog(state, `${player.name} recibió la carta de trato "${meta.title}".`, 'card');
+}
+
+function awardPlazaPass(state: GameState, player: Player, landedExactly = false, rng?: RngFn): void {
   const doubleBonus = landedExactly && state.config.houseRules?.doubleOnStart ? PASS_START_REWARD : 0;
-  const amount = PASS_START_REWARD + doubleBonus + (player.avatar === 'pico_picoso' ? 20 : 0);
+  const startPerk = playerHasPerk(state, player, 'start_bonus') ? 20 : 0;
+  const amount = PASS_START_REWARD + doubleBonus + startPerk;
   player.money += amount;
   player.stats.timesPassedStart += 1;
   collectHarvest(state, player);
   const startName = tilesFor(state.config.map)[0]?.name ?? 'Plaza del Gallo';
   const reason = doubleBonus
     ? 'Caída exacta en Salida (×2)'
-    : player.avatar === 'pico_picoso'
-      ? `Paso por ${startName} · Pico Picoso`
+    : startPerk
+      ? `Paso por ${startName} · Bono de personaje`
       : `Paso por ${startName}`;
   recordMoneyEvent(state, player.id, amount, reason, 'start', { tileId: 0 });
   addLog(state, `${player.emoji} ${player.name} ${doubleBonus ? 'cayó exacto en' : 'pasó por'} ${startName} y cobró $${amount}.`, 'good');
+
+  if (player.bankLoan && player.bankLoan > 0) {
+    const installment = Math.min(player.bankLoan, BANK_LOAN_INSTALLMENT, player.money);
+    if (installment > 0) {
+      player.money -= installment;
+      player.bankLoan -= installment;
+      recordMoneyEvent(state, player.id, -installment, `Cuota préstamo bancario (restan $${player.bankLoan})`, 'tax');
+      addLog(state, `${player.name} abonó $${installment} de su préstamo bancario (restan $${player.bankLoan}).`, 'info');
+    }
+  }
+  awardDealCard(state, player, rng);
 }
 
 function collectHarvest(state: GameState, player: Player) {
@@ -447,7 +522,8 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
   const tile = getTile(state, tileId);
   const prop = state.properties[tileId];
   if (!prop || !prop.ownerId || prop.mortgaged) return 0;
-  if (state.config.houseRules?.noRentInJail && getPlayer(state, prop.ownerId)?.inJail) return 0;
+  const owner = getPlayer(state, prop.ownerId);
+  if (state.config.houseRules?.noRentInJail && owner?.inJail) return 0;
 
   let rent = 0;
   if (tile.type === 'property' && tile.rents && tile.group) {
@@ -462,7 +538,7 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
       (id) => state.properties[id]?.ownerId === prop.ownerId && !state.properties[id]?.mortgaged,
     ).length;
     const table = [0, 30, 60, 120, 220];
-    rent = table[owned] ?? 0;
+    rent = (table[owned] ?? 0) + (playerHasPerk(state, owner, 'transport_bonus') ? 15 : 0);
   } else if (tile.type === 'utility') {
     const owned = UTILITY_IDS.filter(
       (id) => state.properties[id]?.ownerId === prop.ownerId && !state.properties[id]?.mortgaged,
@@ -486,15 +562,19 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
   if (state.config.mode === 'quick') {
     mult *= 1.15;
   }
+  if (prop.specialty && state.config.houseRules?.groupUpgrades) {
+    mult *= 1.2;
+  }
 
-  const ninaNimbo = payerId && getPlayer(state, payerId)?.avatar === 'nina_nimbo';
-  return Math.max(1, Math.round(rent * mult * (ninaNimbo ? 0.9 : 1)));
+  const payer = payerId ? getPlayer(state, payerId) : undefined;
+  const rentDiscount = playerHasPerk(state, payer, 'rent_discount') ? 0.9 : 1;
+  return Math.max(1, Math.round(rent * mult * rentDiscount));
 }
 
 export function calculateNetWorth(state: GameState, playerId: string): number {
   const player = getPlayer(state, playerId);
   if (!player || player.bankrupt) return 0;
-  let total = player.money;
+  let total = player.money - (player.bankLoan ?? 0);
   for (const [tidStr, prop] of Object.entries(state.properties)) {
     if (prop.ownerId !== playerId) continue;
     const tile = getTile(state, Number(tidStr));
@@ -502,8 +582,11 @@ export function calculateNetWorth(state: GameState, playerId: string): number {
     if (prop.level > 0 && tile.upgradeCost) {
       total += prop.level * Math.floor(tile.upgradeCost / 2);
     }
+    if (prop.specialty) {
+      total += Math.floor(GROUP_SPECIALTY_COST / 2);
+    }
   }
-  return total;
+  return Math.max(0, total);
 }
 
 export function updateConfig(
@@ -696,10 +779,80 @@ export function markPlayerDisconnected(inputState: GameState, playerId: string):
   return { state };
 }
 
+function recordBiggestPurchase(state: GameState, playerName: string, tileName: string, amount: number, kind: 'buy' | 'auction'): void {
+  if (!state.moments) state.moments = {};
+  if (!state.moments.biggestPurchase || amount > state.moments.biggestPurchase.amount) {
+    state.moments.biggestPurchase = { playerName, tileName, amount, kind };
+  }
+}
+
+function recordBiggestRent(state: GameState, payerName: string, ownerName: string, tileName: string, amount: number): void {
+  if (!state.moments) state.moments = {};
+  if (!state.moments.biggestRent || amount > state.moments.biggestRent.amount) {
+    state.moments.biggestRent = { payerName, ownerName, tileName, amount };
+  }
+}
+
+function computeBiggestComeback(state: GameState): void {
+  const alive = getActivePlayers(state);
+  if (!alive.length) return;
+  let best: { playerName: string; lowMoney: number; finalWorth: number; recovery: number } | undefined;
+  for (const p of alive) {
+    const lowMoney = p.minMoney ?? p.money;
+    const finalWorth = calculateNetWorth(state, p.id);
+    const recovery = finalWorth - lowMoney;
+    if (!best || recovery > best.recovery) {
+      best = { playerName: p.name, lowMoney, finalWorth, recovery };
+    }
+  }
+  if (best) {
+    if (!state.moments) state.moments = {};
+    state.moments.biggestComeback = best;
+  }
+}
+
+export function updateSecretMissions(state: GameState): void {
+  if (!state.config.houseRules?.secretMissions) return;
+  const groupKeys = Object.keys(GROUP_META) as Array<keyof typeof GROUP_META>;
+  for (const p of state.players) {
+    if (p.bankrupt || !p.secretMission || p.secretMission.completed) continue;
+    const m = p.secretMission;
+    let progress = 0;
+    switch (m.id) {
+      case 'complete_group':
+        progress = groupKeys.some((g) => ownsFullGroup(state, p.id, g)) ? 1 : 0;
+        break;
+      case 'collect_rent_250':
+        progress = p.stats.rentCollected;
+        break;
+      case 'own_4_props':
+        progress = Object.values(state.properties).filter((pr) => pr.ownerId === p.id).length;
+        break;
+      case 'build_3_works':
+        progress = p.stats.buildsDone;
+        break;
+      case 'jail_escape':
+        progress = p.stats.jailEscapes ?? 0;
+        break;
+      case 'transport_pair':
+        progress = STATION_IDS.filter((id) => state.properties[id]?.ownerId === p.id).length;
+        break;
+    }
+    m.progress = Math.min(m.target, progress);
+    if (m.progress >= m.target) {
+      m.completed = true;
+      p.money += m.reward;
+      recordMoneyEvent(state, p.id, m.reward, `Misión secreta: ${m.title}`, 'festival');
+      addLog(state, `¡${p.name} cumplió su misión secreta "${m.title}" y ganó +$${m.reward}!`, 'good');
+    }
+  }
+}
+
 function checkCoopVictory(state: GameState): boolean {
   if (state.config.mode !== 'coop') return false;
   const maxLevelCount = Object.values(state.properties).filter((p) => p.level >= 5).length;
   if (state.coopFund >= state.coopTarget || maxLevelCount >= 8) {
+    computeBiggestComeback(state);
     state.coopWon = true;
     state.phase = 'finished';
     state.pendingDebt = null;
@@ -733,20 +886,36 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
   state.currentTurnIndex = 0;
   state.properties = createInitialProperties();
   const startMoney = state.config.startingMoney || STARTING_MONEY;
+  const shuffledMissions = shuffle(SECRET_MISSIONS_POOL, actualRng);
 
   state.players.forEach((p, idx) => {
     p.money = startMoney;
+    p.minMoney = startMoney;
     p.position = 0;
     p.inJail = false;
     p.jailTurns = 0;
     p.jailCards = 0;
     p.doublesStreak = 0;
     p.bankrupt = false;
+    p.dealCards = state.config.houseRules?.dealCards
+      ? [DEAL_CARD_IDS[Math.floor(actualRng() * DEAL_CARD_IDS.length) % DEAL_CARD_IDS.length]]
+      : [];
+    p.rentShield = false;
+    p.rentInsurance = false;
+    p.bankLoan = 0;
+    if (state.config.houseRules?.secretMissions) {
+      const mDef = shuffledMissions[idx % shuffledMissions.length];
+      p.secretMission = { ...mDef, progress: 0, completed: false };
+    } else {
+      p.secretMission = undefined;
+    }
     p.stats = createEmptyStats();
     p.team = state.config.mode === 'teams' ? (idx % 2 === 0 ? 'sol' : 'rio') : undefined;
   });
 
   state.lastDice = null;
+  state.lastLuckyDie = null;
+  state.moments = {};
   state.rolledDoubles = false;
   state.pendingTileId = null;
   state.auction = null;
@@ -913,14 +1082,14 @@ function handleCardEffect(state: GameState, player: Player, card: Card, diceTota
   switch (ef.kind) {
     case 'cash': {
       if (ef.amount >= 0) {
-        const catrinaBonus = player.avatar === 'catrina' ? 15 : 0;
-        const totalGain = ef.amount + catrinaBonus;
+        const cardBonus = playerHasPerk(state, player, 'card_bonus') ? 15 : 0;
+        const totalGain = ef.amount + cardBonus;
         player.money += totalGain;
         recordMoneyEvent(
           state,
           player.id,
           totalGain,
-          catrinaBonus ? `${card.title} · Doña Caléndula` : card.title,
+          cardBonus ? `${card.title} · Bono de personaje` : card.title,
           'card',
         );
         state.phase = 'turn_end';
@@ -1179,9 +1348,21 @@ function resolveLanding(state: GameState, player: Player, diceTotal: number, all
       setTurnDeadline(state);
       return;
     }
-    const rent = calculateRent(state, tile.id, diceTotal, player.id);
+    let rent = calculateRent(state, tile.id, diceTotal, player.id);
+    if (player.rentShield && rent > 0) {
+      rent = Math.max(1, Math.round(rent * 0.5));
+      player.rentShield = false;
+      addLog(state, `${player.name} activó su Escudo Vecinal y redujo la renta a la mitad ($${rent}).`, 'good');
+    }
+    if (player.rentInsurance && rent >= RENT_INSURANCE_THRESHOLD) {
+      rent = Math.max(1, Math.round(rent * 0.5));
+      player.rentInsurance = false;
+      addLog(state, `El seguro de renta de ${player.name} cubrió el 50% (paga $${rent}).`, 'good');
+    }
     const paid = chargeOrDebt(state, player, prop.ownerId, rent, `Renta en ${tile.name}`, 'rent', tile.id);
     if (paid) {
+      recordBiggestRent(state, player.name, owner?.name ?? 'dueño', tile.name, rent);
+      updateSecretMissions(state);
       addLog(
         state,
         `${player.name} pagó $${rent} de renta a ${owner?.name ?? 'dueño'} (${tile.name}).`,
@@ -1211,18 +1392,43 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
 
   const d1 = Math.floor(rng() * 6) + 1;
   const d2 = Math.floor(rng() * 6) + 1;
-  const total = d1 + d2;
+  let total = d1 + d2;
   const isDoubles = d1 === d2;
+  const wasInJail = current.inJail;
 
   state.lastDice = [d1, d2];
+  state.lastLuckyDie = null;
   state.rolledDoubles = isDoubles;
   current.stats.turnsTaken += 1;
   if (isDoubles) current.stats.doublesRolled += 1;
   state.updatedAt = nowMs();
 
+  let luckyFace: LuckyDieFace | null = null;
+  if (state.config.houseRules?.luckyDie && !wasInJail) {
+    luckyFace = LUCKY_DIE_FACES[Math.floor(rng() * LUCKY_DIE_FACES.length) % LUCKY_DIE_FACES.length];
+    const meta = LUCKY_DIE_META[luckyFace];
+    state.seq += 1;
+    state.lastLuckyDie = { seq: state.seq, face: luckyFace, label: meta.short, playerId: current.id };
+    if (luckyFace === 'steps_1') total += 1;
+    else if (luckyFace === 'steps_2') total += 2;
+    else if (luckyFace === 'steps_3') total += 3;
+    else if (luckyFace === 'bonus') {
+      current.money += 45;
+      recordMoneyEvent(state, current.id, 45, 'Dado de la suerte: bono', 'festival');
+    } else if (luckyFace === 'market') {
+      current.money += 25;
+      recordMoneyEvent(state, current.id, 25, 'Dado de la suerte: feria', 'festival');
+      const evt = FESTIVAL_EVENTS[Math.floor(rng() * FESTIVAL_EVENTS.length) % FESTIVAL_EVENTS.length];
+      state.activeEvent = createActiveEvent(evt, state.roundNumber || 1);
+      state.weather = evt.weather;
+      state.marketMultiplier = evt.marketMultiplier;
+      addLog(state, `Dado de la suerte activó evento: ${evt.title}.`, 'card');
+    }
+  }
+
   addLog(
     state,
-    `${current.name} tiró ${d1} y ${d2} (${total})${isDoubles ? ' ¡DOBLES!' : '.'}`,
+    `${current.name} tiró ${d1} y ${d2} (${d1 + d2})${isDoubles ? ' ¡DOBLES!' : ''}${luckyFace ? ` · Dado suerte: ${LUCKY_DIE_META[luckyFace].label}` : '.'}`,
     'dice',
   );
 
@@ -1233,6 +1439,7 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
       current.stats.jailEscapes = (current.stats.jailEscapes ?? 0) + 1;
       current.stats.jailDoublesEscapes = (current.stats.jailDoublesEscapes ?? 0) + 1;
       state.rolledDoubles = false;
+      updateSecretMissions(state);
       addLog(state, `¡${current.name} sacó dobles (${d1}-${d2}) y escapó de la Cárcel!`, 'good');
     } else {
       current.jailTurns += 1;
@@ -1244,6 +1451,7 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
         current.stats.jailBailPaid = (current.stats.jailBailPaid ?? 0) + 1;
         const paid = chargeOrDebt(state, current, null, fine, 'Fianza obligatoria de la Cárcel', 'tax');
         if (!paid || state.coopWon) return { state };
+        updateSecretMissions(state);
         addLog(
           state,
           `${current.name} pagó fianza de $${fine} y salió de la Cárcel en su 3er intento.`,
@@ -1266,14 +1474,43 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
     current.doublesStreak = 0;
   }
 
-  const from = current.position;
-  const to = (from + total) % BOARD_SIZE;
-  const passedStart = from + total >= BOARD_SIZE;
-  const path = buildPath(from, to, true);
+  let from = current.position;
+  let to = (from + total) % BOARD_SIZE;
+  let passedStart = from + total >= BOARD_SIZE;
+  let path = buildPath(from, to, true);
   current.position = to;
 
   if (passedStart) {
-    awardPlazaPass(state, current, to === 0);
+    awardPlazaPass(state, current, to === 0, rng);
+  }
+
+  if (luckyFace === 'next_free' && !current.inJail) {
+    const tiles = tilesFor(state.config.map);
+    let nextFree: number | null = null;
+    for (let step = 1; step < BOARD_SIZE; step++) {
+      const candidate = (to + step) % BOARD_SIZE;
+      const t = tiles[candidate];
+      if (BUYABLE_TYPES.has(t.type) && !state.properties[candidate]?.ownerId) {
+        nextFree = candidate;
+        break;
+      }
+    }
+    if (nextFree !== null) {
+      const extraPath = buildPath(to, nextFree, true);
+      const extraStart = nextFree < to;
+      path = [...path, ...extraPath];
+      to = nextFree;
+      current.position = to;
+      if (extraStart) {
+        passedStart = true;
+        awardPlazaPass(state, current, false, rng);
+      }
+      addLog(state, `Dado de la suerte llevó a ${current.name} a ${getTile(state, to).name}.`, 'good');
+    } else {
+      current.money += 50;
+      recordMoneyEvent(state, current.id, 50, 'Dado de la suerte: sin libres', 'festival');
+      addLog(state, `No quedan negocios libres: ${current.name} cobra $50.`, 'good');
+    }
   }
 
   state.seq += 1;
@@ -1341,7 +1578,9 @@ export function buyProperty(inputState: GameState, playerId: string): EngineResu
   state.updatedAt = nowMs();
 
   recordMoneyEvent(state, current.id, -price, `Compra: ${tile.name}`, 'buy', { tileId: tile.id });
+  recordBiggestPurchase(state, current.name, tile.name, price, 'buy');
   neighborhoodBonus(state,current);
+  updateSecretMissions(state);
   addLog(state, `🏡 ${current.emoji} ${current.name} compró ${tile.name} por $${price}.`, 'good');
   return { state };
 }
@@ -1464,7 +1703,9 @@ export function resolveAuction(inputState: GameState): EngineResult {
       prop.level = 0;
       prop.mortgaged = false;
       recordMoneyEvent(state, winner.id, -highestBid, `Subasta: ${tile.name}`, 'auction', { tileId });
+      recordBiggestPurchase(state, winner.name, tile.name, highestBid, 'auction');
       neighborhoodBonus(state,winner);
+      updateSecretMissions(state);
       addLog(state, `🎉 ${winner.emoji} ${winner.name} ganó ${tile.name} en subasta por $${highestBid}.`, 'good');
     } else {
       addLog(state, `La subasta de ${tile.name} quedó desierta.`, 'info');
@@ -1517,17 +1758,19 @@ export function buildImprovement(inputState: GameState, playerId: string, tileId
       return { state: inputState, error: `No quedan Haciendas disponibles en el banco (${BANK_HOTELS}/${BANK_HOTELS} en uso).` };
     }
   }
-  if (player.money < tile.upgradeCost) {
-    return { state: inputState, error: `Necesitas $${tile.upgradeCost} para mejorar esta finca.` };
+  const buildCost = getUpgradeCost(state, player, tile);
+  if (player.money < buildCost) {
+    return { state: inputState, error: `Necesitas $${buildCost} para mejorar esta finca.` };
   }
 
-  player.money -= tile.upgradeCost;
+  player.money -= buildCost;
   player.stats.buildsDone += 1;
   prop.level += 1;
   state.updatedAt = nowMs();
-  recordMoneyEvent(state, player.id, -tile.upgradeCost, `Mejora en ${tile.name}`, 'build', { tileId });
+  recordMoneyEvent(state, player.id, -buildCost, `Mejora en ${tile.name}`, 'build', { tileId });
   const label = prop.level === 5 ? 'una Finca Completa' : `mejora nivel ${prop.level}`;
   addLog(state, `${player.name} construyó ${label} en ${tile.name}.`, 'good');
+  updateSecretMissions(state);
   checkCoopVictory(state);
   return { state };
 }
@@ -1561,8 +1804,12 @@ export function sellImprovement(inputState: GameState, playerId: string, tileId:
       levelsSold = 5 - supply.housesLeft;
     }
   }
-  const refund = unitRefund * levelsSold;
+  let refund = unitRefund * levelsSold;
   prop.level -= levelsSold;
+  if (prop.level <= 0 && prop.specialty) {
+    prop.specialty = false;
+    refund += Math.floor(GROUP_SPECIALTY_COST / 2);
+  }
   player.money += refund;
   state.updatedAt = nowMs();
   recordMoneyEvent(state, player.id, refund, `Venta mejora: ${tile.name}`, 'sell', { tileId });
@@ -1848,6 +2095,7 @@ export function resolveDebt(inputState: GameState, playerId: string): EngineResu
 }
 
 function finalizeByNetWorth(state: GameState): void {
+  computeBiggestComeback(state);
   const alive = getActivePlayers(state);
   if (state.config.mode === 'teams') {
     let sol = 0;
@@ -1902,6 +2150,7 @@ function checkWinner(state: GameState): boolean {
       if (p.team) teamsAlive.add(p.team);
     }
     if (teamsAlive.size === 1) {
+      computeBiggestComeback(state);
       const winTeam = Array.from(teamsAlive)[0];
       state.winnerTeam = winTeam;
       state.winnerId = alive[0]?.id ?? null;
@@ -1914,6 +2163,7 @@ function checkWinner(state: GameState): boolean {
     }
   }
   if (alive.length === 1) {
+    computeBiggestComeback(state);
     state.winnerId = alive[0].id;
     state.phase = 'finished';
     state.pendingDebt = null;
@@ -2124,6 +2374,8 @@ export function resetToLobby(inputState: GameState, requesterId: string): Engine
   state.currentTurnIndex = 0;
   state.properties = createInitialProperties();
   state.lastDice = null;
+  state.lastLuckyDie = null;
+  state.moments = {};
   state.rolledDoubles = false;
   state.pendingTileId = null;
   state.auction = null;
@@ -2146,12 +2398,18 @@ export function resetToLobby(inputState: GameState, requesterId: string): Engine
   state.turnDeadlineAt = null;
   for (const p of state.players) {
     p.money = state.config.startingMoney || STARTING_MONEY;
+    p.minMoney = p.money;
     p.position = 0;
     p.inJail = false;
     p.jailTurns = 0;
     p.jailCards = 0;
     p.doublesStreak = 0;
     p.bankrupt = false;
+    p.dealCards = [];
+    p.rentShield = false;
+    p.rentInsurance = false;
+    p.bankLoan = 0;
+    p.secretMission = undefined;
     p.team = undefined;
     p.stats = createEmptyStats();
   }
@@ -2173,13 +2431,251 @@ export function rematchGame(inputState: GameState, requesterId: string, rng: Rng
   return startGame(reset.state, requesterId, rng);
 }
 
-export function sanitizeStateForClient(state: GameState): GameState {
+export function playDealCard(
+  inputState: GameState,
+  playerId: string,
+  cardId: DealCardId,
+  opts?: { giveTileId?: number; takeTileId?: number },
+): EngineResult {
+  if (!inputState.config.houseRules?.dealCards) {
+    return { state: inputState, error: 'Las cartas de trato no están activas en esta partida.' };
+  }
+  const current = getCurrentPlayer(inputState);
+  if (!current || current.id !== playerId) {
+    return { state: inputState, error: 'Solo puedes jugar cartas de trato en tu turno.' };
+  }
+  const hand = current.dealCards ?? [];
+  const idx = hand.indexOf(cardId);
+  if (idx === -1) {
+    return { state: inputState, error: 'No tienes esa carta de trato.' };
+  }
+
+  const state = cloneState(inputState);
+  const player = getPlayer(state, playerId)!;
+  const consume = () => {
+    const h = [...(player.dealCards ?? [])];
+    h.splice(idx, 1);
+    player.dealCards = h;
+    state.updatedAt = nowMs();
+  };
+
+  if (cardId === 'descuento_25') {
+    if (state.phase !== 'awaiting_buy' || state.pendingTileId === null) {
+      return { state: inputState, error: 'Usa el Cupón 25% cuando tengas una propiedad disponible para comprar.' };
+    }
+    const tile = getTile(state, state.pendingTileId);
+    const prop = state.properties[tile.id];
+    if (!prop || prop.ownerId) return { state: inputState, error: 'Esta propiedad ya tiene dueño.' };
+    const discounted = Math.max(10, Math.round((tile.price ?? 0) * 0.75));
+    if (player.money < discounted) {
+      return { state: inputState, error: `Necesitas $${discounted} para comprar con descuento.` };
+    }
+    consume();
+    player.money -= discounted;
+    player.stats.propertiesBought += 1;
+    prop.ownerId = player.id;
+    prop.level = 0;
+    prop.mortgaged = false;
+    state.pendingTileId = null;
+    state.phase = 'turn_end';
+    setTurnDeadline(state);
+    recordMoneyEvent(state, player.id, -discounted, `Cupón 25%: ${tile.name}`, 'buy', { tileId: tile.id });
+    recordBiggestPurchase(state, player.name, tile.name, discounted, 'buy');
+    neighborhoodBonus(state, player);
+    updateSecretMissions(state);
+    addLog(state, `${player.name} usó Cupón 25% y compró ${tile.name} por $${discounted}.`, 'good');
+    return { state };
+  }
+
+  if (state.phase !== 'rolling' && state.phase !== 'turn_end') {
+    return { state: inputState, error: 'Juega esta carta al inicio o al final de tu turno.' };
+  }
+
+  if (cardId === 'escudo_renta') {
+    if (player.rentShield) {
+      return { state: inputState, error: 'Ya tienes un Escudo Vecinal activo.' };
+    }
+    consume();
+    player.rentShield = true;
+    addLog(state, `${player.name} activó un Escudo Vecinal (50% menos en su próxima renta).`, 'good');
+    return { state };
+  }
+
+  if (cardId === 'bono_plaza') {
+    consume();
+    player.money += 60;
+    recordMoneyEvent(state, player.id, 60, 'Carta de trato: Bono de Feria', 'festival');
+    addLog(state, `${player.name} usó Bono de Feria y cobró +$60.`, 'good');
+    return { state };
+  }
+
+  if (cardId === 'trueque_rapido') {
+    let giveId = opts?.giveTileId;
+    let takeId = opts?.takeTileId;
+    const isFairPair = (a: number, b: number) => {
+      const pa = state.properties[a];
+      const pb = state.properties[b];
+      if (!pa || !pb || pa.ownerId !== player.id || !pb.ownerId || pb.ownerId === player.id) return false;
+      if (!canTradeTile(state, player.id, a) || !canTradeTile(state, pb.ownerId, b)) return false;
+      const ta = getTile(state, a);
+      const tb = getTile(state, b);
+      if (tb.group && ownsFullGroup(state, pb.ownerId, tb.group)) return false;
+      return Math.abs((ta.price ?? 0) - (tb.price ?? 0)) <= 60;
+    };
+    if (giveId === undefined || takeId === undefined || !isFairPair(giveId, takeId)) {
+      const myIds = Object.keys(state.properties).map(Number).filter((id) => state.properties[id]?.ownerId === player.id);
+      const rivalIds = Object.keys(state.properties).map(Number).filter((id) => {
+        const oid = state.properties[id]?.ownerId;
+        return oid && oid !== player.id;
+      });
+      outer: for (const a of myIds) {
+        for (const b of rivalIds) {
+          if (isFairPair(a, b)) {
+            giveId = a;
+            takeId = b;
+            break outer;
+          }
+        }
+      }
+    }
+    consume();
+    if (giveId !== undefined && takeId !== undefined && isFairPair(giveId, takeId)) {
+      const rivalId = state.properties[takeId].ownerId!;
+      const rival = getPlayer(state, rivalId);
+      state.properties[giveId].ownerId = rivalId;
+      state.properties[takeId].ownerId = player.id;
+      player.stats.tradesCompleted += 1;
+      if (rival) rival.stats.tradesCompleted += 1;
+      updateSecretMissions(state);
+      addLog(
+        state,
+        `Trato Relámpago: ${player.name} cambió ${getTile(state, giveId).name} por ${getTile(state, takeId).name}.`,
+        'good',
+      );
+    } else {
+      player.money += 50;
+      recordMoneyEvent(state, player.id, 50, 'Trato Relámpago (compensación)', 'festival');
+      addLog(state, `No hubo propiedades equivalentes para Trato Relámpago: ${player.name} cobró +$50.`, 'info');
+    }
+    return { state };
+  }
+
+  return { state: inputState, error: 'Carta de trato desconocida.' };
+}
+
+export function buildGroupSpecialty(inputState: GameState, playerId: string, tileId: number): EngineResult {
+  if (!inputState.config.houseRules?.groupUpgrades) {
+    return { state: inputState, error: 'Las mejoras especiales no están activas.' };
+  }
+  const state = cloneState(inputState);
+  const player = getPlayer(state, playerId);
+  const tile = getTile(state, tileId);
+  const prop = state.properties[tileId];
+  if (!player || player.bankrupt || !tile?.group || !prop || prop.ownerId !== playerId) {
+    return { state: inputState, error: 'No puedes añadir una mejora especial aquí.' };
+  }
+  if (!ownsFullGroup(state, playerId, tile.group) || groupHasMortgaged(state, tile.group)) {
+    return { state: inputState, error: 'Necesitas el grupo completo y sin hipotecas.' };
+  }
+  if (prop.level < 1) {
+    return { state: inputState, error: 'Primero construye al menos nivel 1 en esta propiedad.' };
+  }
+  if (prop.specialty) {
+    return { state: inputState, error: 'Esta propiedad ya tiene su mejora especial.' };
+  }
+  if (player.money < GROUP_SPECIALTY_COST) {
+    return { state: inputState, error: `Necesitas $${GROUP_SPECIALTY_COST} para esta mejora especial.` };
+  }
+  player.money -= GROUP_SPECIALTY_COST;
+  player.stats.buildsDone += 1;
+  prop.specialty = true;
+  state.updatedAt = nowMs();
+  const meta = GROUP_SPECIALTY_META[tile.group];
+  recordMoneyEvent(state, player.id, -GROUP_SPECIALTY_COST, `${meta.name} en ${tile.name}`, 'build', { tileId });
+  updateSecretMissions(state);
+  addLog(state, `${player.name} instaló ${meta.name} en ${tile.name} (+20% renta).`, 'good');
+  return { state };
+}
+
+export function takeBankLoan(inputState: GameState, playerId: string): EngineResult {
+  if (!inputState.config.houseRules?.modernBank) {
+    return { state: inputState, error: 'La Banca Moderna no está activa.' };
+  }
+  const state = cloneState(inputState);
+  const player = getPlayer(state, playerId);
+  if (!player || player.bankrupt) return { state: inputState, error: 'Jugador no válido.' };
+  const isTurn = getCurrentPlayer(state)?.id === playerId;
+  const isDebt = state.phase === 'resolving_debt' && state.pendingDebt?.debtorId === playerId;
+  if (!isTurn && !isDebt) return { state: inputState, error: 'Solo puedes pedir un préstamo en tu turno.' };
+  if (player.bankLoan && player.bankLoan > 0) {
+    return { state: inputState, error: 'Ya tienes un préstamo bancario activo.' };
+  }
+  player.money += BANK_LOAN_PRINCIPAL;
+  player.bankLoan = BANK_LOAN_TOTAL;
+  state.updatedAt = nowMs();
+  recordMoneyEvent(state, player.id, BANK_LOAN_PRINCIPAL, `Préstamo bancario (devuelves $${BANK_LOAN_TOTAL})`, 'mortgage');
+  addLog(state, `${player.name} pidió un préstamo de $${BANK_LOAN_PRINCIPAL} (devuelve $${BANK_LOAN_TOTAL} en cuotas de $${BANK_LOAN_INSTALLMENT}).`, 'warn');
+  return { state };
+}
+
+export function repayBankLoan(inputState: GameState, playerId: string): EngineResult {
+  const state = cloneState(inputState);
+  const player = getPlayer(state, playerId);
+  if (!player || player.bankrupt) return { state: inputState, error: 'Jugador no válido.' };
+  const debt = player.bankLoan ?? 0;
+  if (debt <= 0) return { state: inputState, error: 'No tienes ningún préstamo activo.' };
+  const amount = player.money >= debt ? debt : Math.min(debt, BANK_LOAN_INSTALLMENT);
+  if (player.money < amount) {
+    return { state: inputState, error: `Necesitas al menos $${amount} para abonar al préstamo.` };
+  }
+  player.money -= amount;
+  player.bankLoan = debt - amount;
+  state.updatedAt = nowMs();
+  recordMoneyEvent(state, player.id, -amount, `Pago préstamo bancario (restan $${player.bankLoan})`, 'tax');
+  addLog(state, `${player.name} pagó $${amount} de su préstamo bancario (restan $${player.bankLoan}).`, 'good');
+  return { state };
+}
+
+export function buyRentInsurance(inputState: GameState, playerId: string): EngineResult {
+  if (!inputState.config.houseRules?.modernBank) {
+    return { state: inputState, error: 'La Banca Moderna no está activa.' };
+  }
+  const state = cloneState(inputState);
+  const player = getPlayer(state, playerId);
+  if (!player || player.bankrupt) return { state: inputState, error: 'Jugador no válido.' };
+  if (getCurrentPlayer(state)?.id !== playerId || (state.phase !== 'rolling' && state.phase !== 'turn_end')) {
+    return { state: inputState, error: 'Compra el seguro en tu turno.' };
+  }
+  if (player.rentInsurance) {
+    return { state: inputState, error: 'Ya tienes un seguro de renta activo.' };
+  }
+  if (player.money < RENT_INSURANCE_COST) {
+    return { state: inputState, error: `Necesitas $${RENT_INSURANCE_COST} para el seguro de renta.` };
+  }
+  player.money -= RENT_INSURANCE_COST;
+  player.rentInsurance = true;
+  state.updatedAt = nowMs();
+  recordMoneyEvent(state, player.id, -RENT_INSURANCE_COST, 'Seguro de renta (50% en 1 renta grande)', 'tax');
+  addLog(state, `${player.name} compró un seguro de renta ($${RENT_INSURANCE_COST}).`, 'good');
+  return { state };
+}
+
+export function sanitizeStateForClient(state: GameState, viewerPlayerId?: string): GameState {
   const copy = cloneState(state);
   copy.chanceDeck = [];
   copy.communityDeck = [];
   delete copy.rngState;
   for (const p of copy.players) {
     delete p.sessionToken;
+    if (p.secretMission && !p.secretMission.completed && p.id !== viewerPlayerId) {
+      p.secretMission = {
+        ...p.secretMission,
+        title: 'Misión secreta',
+        description: 'Se revelará al completarla.',
+        progress: 0,
+        hidden: true,
+      };
+    }
   }
   return copy;
 }

@@ -15,6 +15,12 @@ function validHouseRules(value: unknown): boolean {
       case 'noRentInJail':
       case 'buildingScarcity':
       case 'valleyEvents':
+      case 'luckyDie':
+      case 'dealCards':
+      case 'secretMissions':
+      case 'characterPerks':
+      case 'groupUpgrades':
+      case 'modernBank':
         return typeof v === 'boolean';
       case 'jailFine':
         return typeof v === 'number' && Number.isSafeInteger(v) && v >= 10 && v <= 500;
@@ -62,8 +68,12 @@ export function parseMessage(raw: string): ClientMessage | null {
     case 'CHAT': return typeof m.text === 'string' ? m : null;
     case 'REACTION': return typeof m.emoji === 'string' ? m : null;
     case 'PLACE_BID': return Number.isSafeInteger(m.amount) ? m : null;
-    case 'BUILD': case 'SELL_IMPROVEMENT': case 'MORTGAGE': case 'UNMORTGAGE':
+    case 'BUILD': case 'BUILD_SPECIALTY': case 'SELL_IMPROVEMENT': case 'MORTGAGE': case 'UNMORTGAGE':
       return integer(m.tileId, BOARD_SIZE - 1) ? m : null;
+    case 'PLAY_DEAL_CARD':
+      return ['descuento_25', 'escudo_renta', 'bono_plaza', 'trueque_rapido'].includes(m.cardId) ? m : null;
+    case 'TAKE_LOAN': case 'REPAY_LOAN': case 'BUY_INSURANCE':
+      return m;
     case 'ACCEPT_TRADE': case 'REJECT_TRADE': case 'CANCEL_TRADE': case 'COUNTER_TRADE':
       return typeof m.tradeId === 'string' ? m : null;
     case 'PROPOSE_TRADE': case 'START_GAME': case 'REMATCH': case 'ROLL_DICE': case 'BUY_PROPERTY':

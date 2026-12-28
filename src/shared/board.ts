@@ -1,4 +1,4 @@
-import type { AvatarDef, Card, ColorGroup, Tile } from './types';
+import type { AvatarDef, AvatarId, Card, CharacterPerkId, ColorGroup, Tile } from './types';
 
 export const BOARD_SIZE = 40;
 export const STARTING_MONEY = 1500;
@@ -265,8 +265,52 @@ NEIGHBORS.push({
   unlockSeeds: 35,
   unlockHint: 'Reúne 35 semillas o gana 3 partidas.',
 });
-export const AVATARS = [...FARMERS,...NEIGHBORS];
-export const roster = (map?: string) => map === 'mexico' ? NEIGHBORS : FARMERS;
+const PERK_BY_AVATAR: Record<string, { perkId: CharacterPerkId; perk: string }> = {
+  fox: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Salida.' },
+  cow: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
+  chick: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+  bunny: { perkId: 'build_discount', perk: '10% de descuento al construir mejoras.' },
+  pig: { perkId: 'build_discount', perk: '10% de descuento al construir mejoras.' },
+  sheep: { perkId: 'build_discount', perk: '10% de descuento al construir mejoras.' },
+  frog: { perkId: 'transport_bonus', perk: 'Cobra $15 extra en tus rutas de transporte.' },
+  bee: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+  owl: { perkId: 'jail_discount', perk: '50% menos fianza y +$15 en Feria/Kiosco.' },
+  cat: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
+  dog: { perkId: 'transport_bonus', perk: 'Cobra $15 extra en tus rutas de transporte.' },
+  duck: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Salida.' },
+  mielera: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+  brisa: { perkId: 'transport_bonus', perk: 'Cobra $15 extra en tus rutas de transporte.' },
+  nina_nimbo: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
+  comisario: { perkId: 'jail_discount', perk: 'Paga 50% menos de fianza en la Cárcel.' },
+  luna: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+  doctor: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
+  pregon: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Salida.' },
+  skater: { perkId: 'transport_bonus', perk: 'Cobra $15 extra en tus rutas de transporte.' },
+  tendera: { perkId: 'build_discount', perk: '10% de descuento al construir mejoras.' },
+  tacos: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Salida.' },
+  bici: { perkId: 'transport_bonus', perk: 'Cobra $15 extra en tus rutas de transporte.' },
+  abuela: { perkId: 'jail_discount', perk: '50% menos fianza y +$15 en Feria/Kiosco.' },
+  musico: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+  chile: { perkId: 'build_discount', perk: '10% de descuento al construir mejoras.' },
+  pico_picoso: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Plaza del Gallo.' },
+  catrina: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+};
+
+export function getAvatarPerkId(avatarId: AvatarId): CharacterPerkId {
+  return PERK_BY_AVATAR[avatarId]?.perkId ?? 'start_bonus';
+}
+
+for (const a of FARMERS) {
+  a.perkId = a.perkId ?? PERK_BY_AVATAR[a.id]?.perkId ?? 'start_bonus';
+  a.perk = a.perk ?? PERK_BY_AVATAR[a.id]?.perk;
+}
+for (const a of NEIGHBORS) {
+  a.perkId = a.perkId ?? PERK_BY_AVATAR[a.id]?.perkId ?? 'start_bonus';
+  a.perk = a.perk ?? PERK_BY_AVATAR[a.id]?.perk;
+}
+
+export const AVATARS: AvatarDef[] = [...FARMERS, ...NEIGHBORS];
+export const roster = (map?: string) => (map === 'mexico' ? NEIGHBORS : FARMERS);
 
 export const TILES: Tile[] = [
   {

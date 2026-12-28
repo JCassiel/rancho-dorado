@@ -2,9 +2,9 @@ import './style.css';
 import { dismissRoll, receipts, showRoll, ReceiptQueue } from './ui/feedback';
 import { AVATARS, tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions, getWeekKey, getWeeklyMissions } from '../shared/achievements';
-import { MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
+import { LUCKY_DIE_META, MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
-import type { AvatarId, BotDifficulty, ClientMessage, GameMode, GameState, HouseRules, MoneyEvent } from '../shared/types';
+import type { AvatarId, BotDifficulty, ClientMessage, DealCardId, GameMode, GameState, HouseRules, MoneyEvent } from '../shared/types';
 import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth } from '../shared/engine';
@@ -467,10 +467,18 @@ function handleIncomingState(nextState: GameState): void {
       ? state.players.find((p) => p.stats.turnsTaken > (prev.players.find((old) => old.id === p.id)?.stats.turnsTaken ?? p.stats.turnsTaken))
       : undefined;
     if (roller && state.lastDice && diceLayerEl) {
+      const ld = state.lastLuckyDie && state.lastLuckyDie.playerId === roller.id
+        ? {
+            face: state.lastLuckyDie.face,
+            label: state.lastLuckyDie.label,
+            badge: LUCKY_DIE_META[state.lastLuckyDie.face].badge,
+          }
+        : null;
       showRoll(diceLayerEl, state.lastDice, {
         playerName: roller.name,
         persist: animate,
         fast: Boolean(profile.settings.fastAnimations),
+        luckyDie: ld,
       });
       if (state.lastDice[0] === state.lastDice[1]) audio.playDoubles();
     }
@@ -1154,6 +1162,7 @@ function renderModalHtml(): string {
       selectedMode: pickedMode,
       shared,
       map: selectedMap,
+      houseRules,
     });
   } else if (activeModal === 'characters') {
     titleIcon = 'users';
@@ -1367,6 +1376,47 @@ function bindModalEvents(container: HTMLElement): void {
         if (nextScroll) nextScroll.scrollTop = scrollTop;
       } else {
         renderLobbyView();
+      }
+    });
+  });
+  container.querySelectorAll<HTMLInputElement>('[data-pro-rule]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const key = input.dataset.proRule as keyof HouseRules;
+      if (!key) return;
+      houseRules = { ...houseRules, [key]: input.checked };
+      const ml = root.querySelector<HTMLElement>('#modal-layer');
+      if (ml) {
+        const scrollTop = ml.querySelector('.mp-groups-scroll')?.scrollTop ?? 0;
+        const wasOpen = Boolean(ml.querySelector('.pro-features-box')?.hasAttribute('open'));
+        ml.innerHTML = renderModalHtml();
+        if (wasOpen) ml.querySelector('.pro-features-box')?.setAttribute('open', '');
+        bindModalEvents(ml);
+        const nextScroll = ml.querySelector('.mp-groups-scroll');
+        if (nextScroll) nextScroll.scrollTop = scrollTop;
+      }
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pro-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const isAll = btn.dataset.proPreset === 'all';
+      houseRules = {
+        ...houseRules,
+        luckyDie: isAll,
+        dealCards: isAll,
+        secretMissions: isAll,
+        characterPerks: isAll,
+        groupUpgrades: isAll,
+        modernBank: isAll,
+        valleyEvents: isAll,
+      };
+      const ml = root.querySelector<HTMLElement>('#modal-layer');
+      if (ml) {
+        const scrollTop = ml.querySelector('.mp-groups-scroll')?.scrollTop ?? 0;
+        ml.innerHTML = renderModalHtml();
+        ml.querySelector('.pro-features-box')?.setAttribute('open', '');
+        bindModalEvents(ml);
+        const nextScroll = ml.querySelector('.mp-groups-scroll');
+        if (nextScroll) nextScroll.scrollTop = scrollTop;
       }
     });
   });
@@ -1899,6 +1949,28 @@ function bindModalEvents(container: HTMLElement): void {
       if (input) input.value = '';
     }
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-build-specialty]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sendAction({ type: 'BUILD_SPECIALTY', tileId: Number(btn.dataset.buildSpecialty) });
+    });
+  });
+  container.querySelector('#btn-take-loan')?.addEventListener('click', () => sendAction({ type: 'TAKE_LOAN' }));
+  container.querySelector('#btn-repay-loan')?.addEventListener('click', () => sendAction({ type: 'REPAY_LOAN' }));
+  container.querySelector('#btn-buy-insurance')?.addEventListener('click', () => sendAction({ type: 'BUY_INSURANCE' }));
+  container.querySelector('#btn-copy-moments')?.addEventListener('click', () => {
+    if (!state) return;
+    const m = state.moments;
+    const lines = [
+      `Monopolio Bravío — Momentos (${state.config.mode})`,
+      m?.biggestPurchase ? `Compra más cara: ${m.biggestPurchase.tileName} ($${m.biggestPurchase.amount}) · ${m.biggestPurchase.playerName}` : null,
+      m?.biggestRent ? `Renta más grande: $${m.biggestRent.amount} en ${m.biggestRent.tileName} (${m.biggestRent.payerName} → ${m.biggestRent.ownerName})` : null,
+      m?.biggestComeback ? `Mayor remontada: ${m.biggestComeback.playerName} (+$${Math.max(0, m.biggestComeback.recovery)})` : null,
+    ].filter(Boolean).join('\n');
+    navigator.clipboard?.writeText(lines).then(
+      () => showToast('Tarjeta copiada', 'good', 'copy'),
+      () => showToast('No se pudo copiar', 'info', 'warning'),
+    );
+  });
   container.querySelector('#btn-rematch')?.addEventListener('click', () => {
     audio.unlock();
     audio.playClick();
@@ -2229,6 +2301,7 @@ function renderHudAndModal(): void {
       <div class="game-notices">
       <div class="hud-sub-ribbons"><div class="hud-event-chip hud-mode-chip" style="--mode-color:${modeSummary.color}">${pxIcon(getModeIconName(state.config.mode), 14)} <strong>${esc(modeSummary.name)}</strong> <span class="tabular">· ${esc(modeSummary.progress)}</span></div></div>
       ${state.activeEvent ? `<div class="hud-sub-ribbons"><div class="hud-event-chip">${pxIcon('sunflower',15)} ${esc(state.activeEvent.title)}</div></div>` : ''}
+      ${state.config.houseRules?.secretMissions && me?.secretMission ? `<div class="hud-sub-ribbons"><button type="button" class="hud-event-chip notice-mission" id="btn-hud-mission">${pxIcon('star', 14)} ${me.secretMission.completed ? 'Misión cumplida' : `Misión ${me.secretMission.progress}/${me.secretMission.target}`}</button></div>` : ''}
       ${state.config.map==='mexico' ? `<div class="hud-sub-ribbons"><div class="hud-event-chip street-chip">
         Barrio del Comal <span aria-hidden="true">·</span>
         <span aria-label="Progreso del bono">${[0,1,2].map(i=>i<(me?.stats.propertiesBought??0)%3?'◆':'◇').join('')}</span> +$75
@@ -2515,6 +2588,23 @@ function renderHudAndModal(): void {
   hudLayerEl.querySelector('#btn-use-jail-card')?.addEventListener('click', () => sendAction({ type: 'USE_JAIL_CARD' }));
   hudLayerEl.querySelector('#btn-pass-auction')?.addEventListener('click', () => sendAction({ type: 'PASS_AUCTION' }));
   hudLayerEl.querySelector('#btn-resolve-debt')?.addEventListener('click', () => sendAction({ type: 'RESOLVE_DEBT' }));
+  hudLayerEl.querySelector('#btn-rescue-loan')?.addEventListener('click', () => sendAction({ type: 'TAKE_LOAN' }));
+  hudLayerEl.querySelectorAll<HTMLButtonElement>('[data-rescue-sell]').forEach((btn) => {
+    btn.addEventListener('click', () => sendAction({ type: 'SELL_IMPROVEMENT', tileId: Number(btn.dataset.rescueSell) }));
+  });
+  hudLayerEl.querySelectorAll<HTMLButtonElement>('[data-rescue-mortgage]').forEach((btn) => {
+    btn.addEventListener('click', () => sendAction({ type: 'MORTGAGE', tileId: Number(btn.dataset.rescueMortgage) }));
+  });
+  hudLayerEl.querySelectorAll<HTMLButtonElement>('[data-play-deal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cardId = btn.dataset.playDeal as DealCardId;
+      if (cardId) sendAction({ type: 'PLAY_DEAL_CARD', cardId });
+    });
+  });
+  hudLayerEl.querySelector('#btn-hud-mission')?.addEventListener('click', () => {
+    activeModal = 'bank';
+    renderHudAndModal();
+  });
   hudLayerEl.querySelector('#btn-bankrupt')?.addEventListener('click', () => { if(confirm('¿Declararte en quiebra y dejar la partida?')) sendAction({ type: 'DECLARE_BANKRUPTCY' }); });
   hudLayerEl.querySelector('#btn-open-props-debt')?.addEventListener('click', () => {
     activeModal = 'props';

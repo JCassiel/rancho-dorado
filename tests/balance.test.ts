@@ -127,4 +127,93 @@ describe('Balance económico y personalidades de IA', () => {
     }
     expect(totalRentAll).toBeGreaterThan(0);
   });
+
+  it('mantiene balance razonable en 24 partidas IA vs IA con el Paquete Pro activo', () => {
+    const perkWins: Record<string, number> = {};
+    const perkPlayed: Record<string, number> = {};
+    let luckyRolls = 0;
+    let missionsDone = 0;
+    let specialties = 0;
+    let loans = 0;
+
+    for (let i = 0; i < 24; i++) {
+      const map: MapId = i % 2 === 0 ? 'valle' : 'mexico';
+      const rng = mulberry32(1000 + i * 37);
+      let state = createInitialState('PRO', rng, {
+        map,
+        mode: 'classic',
+        maxRounds: 15,
+        auctionEnabled: true,
+        weatherEvents: true,
+        houseRules: {
+          valleyEvents: true,
+          luckyDie: true,
+          dealCards: true,
+          secretMissions: true,
+          characterPerks: true,
+          groupUpgrades: true,
+          modernBank: true,
+        },
+      });
+      const host = addOrReconnectPlayer(state, { name: 'BotHost', avatar: map === 'mexico' ? 'pregon' : 'fox' });
+      state = host.state;
+      const hostId = host.session!.playerId;
+      state.players[0].isBot = true;
+      state.players[0].botDifficulty = 'medium';
+      for (let b = 1; b < 4; b++) {
+        const added = addBotPlayer(state, hostId, 'medium');
+        if (!added.error) state = added.state;
+      }
+      state = startGame(state, hostId, rng).state;
+
+      let steps = 0;
+      while (state.phase !== 'finished' && steps < 2200) {
+        steps++;
+        const botId = findPendingBotId(state);
+        if (!botId) {
+          if (state.phase === 'auction' && state.auction) {
+            state = resolveAuction(state).state;
+            continue;
+          }
+          break;
+        }
+        const action = decideBotAction(state, botId, rng);
+        if (!action) {
+          if (state.phase === 'auction' && state.auction) {
+            state = resolveAuction(state).state;
+            continue;
+          }
+          break;
+        }
+        if (action.type === 'BUILD_SPECIALTY') specialties++;
+        if (action.type === 'TAKE_LOAN') loans++;
+        const res = dispatchAction(state, botId, action, rng);
+        if (!res || res.error) break;
+        state = res.state;
+        if (action.type === 'ROLL_DICE' && state.lastLuckyDie) luckyRolls++;
+      }
+
+      expect(state.phase).toBe('finished');
+      for (const p of state.players) {
+        expect(Number.isFinite(p.money)).toBe(true);
+        perkPlayed[p.avatar] = (perkPlayed[p.avatar] ?? 0) + 1;
+        if (p.secretMission?.completed) missionsDone++;
+      }
+      if (state.winnerId) {
+        const w = state.players.find((p) => p.id === state.winnerId);
+        if (w) perkWins[w.avatar] = (perkWins[w.avatar] ?? 0) + 1;
+      }
+    }
+
+    const summary = `24 partidas Pro IA vs IA · dado suerte ${luckyRolls} · misiones cumplidas ${missionsDone} · mejoras 3D ${specialties} · préstamos ${loans}`;
+    console.log(summary);
+    expect(luckyRolls).toBeGreaterThan(0);
+    expect(missionsDone).toBeGreaterThan(0);
+    for (const [av, wins] of Object.entries(perkWins)) {
+      const played = perkPlayed[av] ?? 1;
+      if (played >= 6) {
+        expect(wins / played).toBeLessThanOrEqual(0.6);
+      }
+    }
+  });
 });

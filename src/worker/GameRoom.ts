@@ -61,18 +61,17 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private broadcastState(state: GameState): void {
-    const clean = sanitizeStateForClient(state);
-    clean.spectatorCount = this.getSpectatorCount();
-    const payload = JSON.stringify({
-      type: 'STATE',
-      state: clean,
-    } satisfies ServerMessage);
-
+    const spectatorCount = this.getSpectatorCount();
     for (const ws of this.ctx.getWebSockets()) {
       const meta = ws.deserializeAttachment() as SocketMeta | null;
       if (!meta?.playerId && !meta?.spectator) continue;
+      const clean = sanitizeStateForClient(state, meta.playerId);
+      clean.spectatorCount = spectatorCount;
       try {
-        ws.send(payload);
+        ws.send(JSON.stringify({
+          type: 'STATE',
+          state: clean,
+        } satisfies ServerMessage));
       } catch {
         // ignore closed sockets
       }

@@ -1,5 +1,5 @@
 import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
-import { MODE_DESCRIPTIONS, MODE_GROUPS } from '../../shared/content';
+import { MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
 import { getDailyMissions, getLevelFromXp, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
@@ -13,6 +13,45 @@ function esc(str: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+export function renderProFeaturesStrip(rules: HouseRules | undefined, editable: boolean, open = false): string {
+  const hr: Record<string, boolean> = {
+    luckyDie: Boolean(rules?.luckyDie),
+    dealCards: Boolean(rules?.dealCards),
+    secretMissions: Boolean(rules?.secretMissions),
+    characterPerks: rules?.characterPerks !== false,
+    groupUpgrades: Boolean(rules?.groupUpgrades),
+    modernBank: Boolean(rules?.modernBank),
+    valleyEvents: Boolean(rules?.valleyEvents),
+  };
+  const activeCount = PRO_FEATURE_TOGGLES.filter((t) => hr[t.key]).length;
+  const dis = editable ? '' : 'disabled';
+  return `
+    <details class="pro-features-box" ${open ? 'open' : ''}>
+      <summary>
+        <span class="pfb-sum-title">${pxIcon('sparkle', 15)} <strong>Paquete Pro</strong></span>
+        <small class="tabular">${activeCount}/${PRO_FEATURE_TOGGLES.length} activas</small>
+      </summary>
+      <div class="pfb-body">
+        ${editable ? `<div class="pfb-presets">
+          <button type="button" class="btn btn-gold btn-compact" data-pro-preset="all">Activar todo</button>
+          <button type="button" class="btn btn-parchment btn-compact" data-pro-preset="classic">Clásico puro</button>
+        </div>` : ''}
+        <div class="pfb-grid">
+          ${PRO_FEATURE_TOGGLES.map((t) => `
+            <label class="pro-toggle-row">
+              <input type="checkbox" data-pro-rule="${t.key}" ${hr[t.key] ? 'checked' : ''} ${dis} />
+              <span class="ptr-copy">
+                <strong>${esc(t.label)}</strong>
+                <small>${esc(t.short)}</small>
+              </span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+    </details>
+  `;
 }
 
 function renderHouseRulesBox(rules: HouseRules | undefined, editable: boolean, turnTimerSec: number | null = null): string {
@@ -147,6 +186,26 @@ export function renderLobby(
     root.querySelector('#sel-turn-timer')?.addEventListener('change', (e) => {
       const val = Number((e.target as HTMLSelectElement).value);
       cb.onTurnTimerChange?.(val > 0 ? val : null);
+    });
+    root.querySelectorAll<HTMLInputElement>('[data-pro-rule]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const key = input.dataset.proRule as keyof HouseRules;
+        if (key) cb.onHouseRulesChange({ [key]: input.checked });
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-pro-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isAll = btn.dataset.proPreset === 'all';
+        cb.onHouseRulesChange({
+          luckyDie: isAll,
+          dealCards: isAll,
+          secretMissions: isAll,
+          characterPerks: isAll,
+          groupUpgrades: isAll,
+          modernBank: isAll,
+          valleyEvents: isAll,
+        });
+      });
     });
   };
 
@@ -409,6 +468,7 @@ export function renderLobby(
               <div><small>Cuánto dura</small><strong class="tabular">${esc(activePreview.duration)} · ${activePreview.preset.maxRounds ? `${activePreview.preset.maxRounds} rondas` : 'Sin límite'}</strong></div>
               <div><small>Cómo se gana</small><strong>${esc(activePreview.winCondition)}</strong></div>
             </div>
+            ${opts.tab === 'local' ? renderProFeaturesStrip(opts.houseRules, true, false) : ''}
             ${
               opts.tab === 'local'
                 ? `<button type="button" class="btn btn-primary btn-hero" id="btn-start-local">
@@ -617,6 +677,7 @@ export function renderModePickerModalHtml(opts: {
   selectedMode: GameMode;
   shared: boolean;
   map: MapId;
+  houseRules?: HouseRules;
 }): string {
   const availableModes = opts.shared
     ? MODE_DESCRIPTIONS.filter((m) => m.id !== 'solo_bots')
@@ -678,6 +739,7 @@ export function renderModePickerModalHtml(opts: {
           <div><small>Cuánto dura</small><strong class="tabular">${esc(active.duration)}${active.preset.maxRounds ? ` · ${active.preset.maxRounds} rondas` : ''}</strong></div>
           <div><small>Cómo se gana</small><strong>${esc(active.winCondition)}</strong></div>
         </div>
+        ${renderProFeaturesStrip(opts.houseRules, true, false)}
         <button type="button" class="btn btn-primary btn-hero msd-play-btn" id="btn-play-picked-mode" data-play-mode="${active.id}">
           ${pxIcon(active.isOnlineOnly ? 'globe' : 'wheat', 20)}
           <span>${active.isOnlineOnly ? `Abrir ${esc(active.name)}` : `Jugar así · ${esc(active.name)}`}</span>

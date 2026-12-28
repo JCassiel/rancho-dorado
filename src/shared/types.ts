@@ -50,6 +50,53 @@ export type AccessibleShape =
   | 'leaf'
   | 'drop';
 
+export type LuckyDieFace =
+  | 'steps_1'
+  | 'steps_2'
+  | 'steps_3'
+  | 'next_free'
+  | 'bonus'
+  | 'market';
+
+export type DealCardId =
+  | 'descuento_25'
+  | 'escudo_renta'
+  | 'bono_plaza'
+  | 'trueque_rapido';
+
+export type CharacterPerkId =
+  | 'start_bonus'
+  | 'rent_discount'
+  | 'card_bonus'
+  | 'build_discount'
+  | 'transport_bonus'
+  | 'jail_discount';
+
+export type SecretMissionId =
+  | 'complete_group'
+  | 'collect_rent_250'
+  | 'own_4_props'
+  | 'build_3_works'
+  | 'jail_escape'
+  | 'transport_pair';
+
+export interface SecretMissionState {
+  id: SecretMissionId;
+  title: string;
+  description: string;
+  target: number;
+  progress: number;
+  reward: number;
+  completed: boolean;
+  hidden?: boolean;
+}
+
+export interface MatchMoments {
+  biggestPurchase?: { playerName: string; tileName: string; amount: number; kind: 'buy' | 'auction' };
+  biggestRent?: { payerName: string; ownerName: string; tileName: string; amount: number };
+  biggestComeback?: { playerName: string; lowMoney: number; finalWorth: number; recovery: number };
+}
+
 export interface AvatarDef {
   id: AvatarId;
   name: string;
@@ -62,6 +109,7 @@ export interface AvatarDef {
   personality: string;
   quote: string;
   perk?: string;
+  perkId?: CharacterPerkId;
   unlockLevel?: number;
   unlockSeeds?: number;
   unlockHint?: string;
@@ -95,6 +143,12 @@ export interface HouseRules {
   buildingScarcity?: boolean;
   valleyEvents?: boolean;
   jailFine?: number;
+  luckyDie?: boolean;
+  dealCards?: boolean;
+  secretMissions?: boolean;
+  characterPerks?: boolean;
+  groupUpgrades?: boolean;
+  modernBank?: boolean;
 }
 
 export interface GameConfig {
@@ -192,12 +246,19 @@ export interface Player {
   farmerLevel?: number;
   joinedAt: number;
   stats: PlayerStats;
+  dealCards?: DealCardId[];
+  rentShield?: boolean;
+  rentInsurance?: boolean;
+  bankLoan?: number;
+  secretMission?: SecretMissionState;
+  minMoney?: number;
 }
 
 export interface PropertyState {
   ownerId: string | null;
   level: number; // 0 = parcela/semillas, 1 = cultivo, 2 = granero, 3 = granero+silo, 4 = casa rural, 5 = finca completa
   mortgaged: boolean;
+  specialty?: boolean;
 }
 
 export interface AuctionState {
@@ -346,6 +407,8 @@ export interface GameState {
   freeParkingPot?: number;
   spectatorCount?: number;
   rngState?: number;
+  lastLuckyDie?: { seq: number; face: LuckyDieFace; label: string; playerId: string } | null;
+  moments?: MatchMoments;
   seq: number;
   updatedAt: number;
 }
@@ -365,11 +428,16 @@ export type ClientMessage =
   | { type: 'PLACE_BID'; amount: number }
   | { type: 'PASS_AUCTION' }
   | { type: 'BUILD'; tileId: number }
+  | { type: 'BUILD_SPECIALTY'; tileId: number }
   | { type: 'SELL_IMPROVEMENT'; tileId: number }
   | { type: 'MORTGAGE'; tileId: number }
   | { type: 'UNMORTGAGE'; tileId: number }
   | { type: 'PAY_JAIL_FINE' }
   | { type: 'USE_JAIL_CARD' }
+  | { type: 'PLAY_DEAL_CARD'; cardId: DealCardId; giveTileId?: number; takeTileId?: number }
+  | { type: 'TAKE_LOAN' }
+  | { type: 'REPAY_LOAN' }
+  | { type: 'BUY_INSURANCE' }
   | { type: 'PROPOSE_TRADE'; offer: Omit<TradeOffer, 'id' | 'fromId' | 'createdAt'> }
   | { type: 'COUNTER_TRADE'; tradeId: string; offer: Omit<TradeOffer, 'id' | 'fromId' | 'createdAt'> }
   | { type: 'ACCEPT_TRADE'; tradeId: string }

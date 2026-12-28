@@ -12,15 +12,18 @@ import {
 } from '../../shared/board';
 import {
   acquisitionBonus, calculateNetWorth, harvestIncome, HARVEST_PER_LEVEL, calculateRent,
+  BANK_LOAN_INSTALLMENT, BANK_LOAN_PRINCIPAL, BANK_LOAN_TOTAL,
+  RENT_INSURANCE_COST, RENT_INSURANCE_THRESHOLD,
   getBuildingSupply,
   getJailFine,
+  getUpgradeCost,
   groupHasImprovements,
   groupHasMortgaged,
   ownsFullGroup,
 } from '../../shared/engine';
-import { MODE_DESCRIPTIONS } from '../../shared/content';
+import { DEAL_CARDS_META, GROUP_SPECIALTY_COST, GROUP_SPECIALTY_META, MODE_DESCRIPTIONS } from '../../shared/content';
 import { BOT_PERSONALITY_META, getBotPersonality } from '../../shared/bots';
-import type { ActiveEvent, CardEffect, GameState, LastCardDrawn, MapId } from '../../shared/types';
+import type { ActiveEvent, CardEffect, DealCardId, GameState, LastCardDrawn, MapId } from '../../shared/types';
 import { getModeIconName, getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
 
 function groupSeal(tile: ReturnType<typeof tilesFor>[number]) {
@@ -132,15 +135,47 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     if (state.pendingDebt.debtorId === myPlayerId) {
       const canPay = me.money >= state.pendingDebt.amount;
       const shortfall = Math.max(0, state.pendingDebt.amount - me.money);
+      const allTiles = tilesFor(state.config.map);
+      let rescueBtn = '';
+      if (!canPay) {
+        if (state.config.houseRules?.modernBank && !(me.bankLoan && me.bankLoan > 0)) {
+          rescueBtn = `<button type="button" class="btn btn-gold" id="btn-rescue-loan">Préstamo +$${BANK_LOAN_PRINCIPAL}</button>`;
+        } else {
+          const sellEntry = Object.entries(state.properties).find(([tidStr, pr]) => {
+            if (pr.ownerId !== myPlayerId || pr.level <= 0) return false;
+            const t = allTiles[Number(tidStr)];
+            if (!t?.group) return false;
+            const maxL = Math.max(...GROUP_META[t.group].tiles.map((id) => state.properties[id]?.level ?? 0));
+            return pr.level === maxL;
+          });
+          if (sellEntry) {
+            const tid = Number(sellEntry[0]);
+            const t = allTiles[tid];
+            rescueBtn = `<button type="button" class="btn btn-gold" data-rescue-sell="${tid}">Vender obra (+$${Math.floor((t.upgradeCost ?? 0) / 2)})</button>`;
+          } else {
+            const mortEntry = Object.entries(state.properties).find(([tidStr, pr]) => {
+              if (pr.ownerId !== myPlayerId || pr.mortgaged) return false;
+              const t = allTiles[Number(tidStr)];
+              return Boolean(t && (!t.group || !groupHasImprovements(state, t.group)));
+            });
+            if (mortEntry) {
+              const tid = Number(mortEntry[0]);
+              const t = allTiles[tid];
+              rescueBtn = `<button type="button" class="btn btn-gold" data-rescue-mortgage="${tid}">Hipotecar (+$${getMortgageValue(t)})</button>`;
+            }
+          }
+        }
+      }
       return `
         <div class="action-parchment accent-danger debt-compact">
           <div class="ap-header">
             <span class="ap-title"><span>${esc(state.pendingDebt.reason)}${creditor ? ` · ${esc(creditor.name)}` : ' · Banco'}</span></span>
             <span class="ap-price danger tabular">$${state.pendingDebt.amount}</span>
           </div>
-          ${canPay ? '' : `<div class="ap-sub"><strong>Faltan $${shortfall}</strong></div>`}
+          ${canPay ? '' : `<div class="ap-sub"><strong>Faltan $${shortfall}</strong>${rescueBtn ? ' · Rescate guiado:' : ''}</div>`}
           <div class="ap-buttons">
             <button type="button" class="btn btn-primary" id="btn-resolve-debt" ${canPay ? '' : 'disabled'}>Pagar $${state.pendingDebt.amount}</button>
+            ${rescueBtn}
             <button type="button" class="btn btn-parchment" id="btn-open-props-debt">Fincas</button>
             <button type="button" class="btn btn-danger" id="btn-bankrupt">Quiebra</button>
           </div>
@@ -164,6 +199,21 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
       </div>
     `;
   }
+
+  const renderDealHandBar = () => {
+    if (!state.config.houseRules?.dealCards || !me.dealCards?.length) return '';
+    const playable = me.dealCards.filter((id) => id !== 'descuento_25') as DealCardId[];
+    if (!playable.length) return '';
+    return `<div class="deal-hand-bar" role="group" aria-label="Cartas de trato">
+      ${playable.map((cid) => {
+        const meta = DEAL_CARDS_META[cid];
+        const disabled = cid === 'escudo_renta' && me.rentShield;
+        return `<button type="button" class="deal-chip-btn" data-play-deal="${cid}" title="${esc(meta.short)}" ${disabled ? 'disabled' : ''}>
+          ${pxIcon('card', 14)} <span>${esc(meta.title)}</span>
+        </button>`;
+      }).join('')}
+    </div>`;
+  };
 
   if (state.phase === 'rolling') {
     if (me.inJail) {
@@ -191,6 +241,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
       : '';
     return `
       ${visitNote}
+      ${renderDealHandBar()}
       <div class="dock-turn-cue">Tu turno · Tira los dados</div>
       <button type="button" class="btn btn-roll-hero" id="btn-roll">
         <span class="roll-icon-wrap">${pxIcon('dice', 26)}</span>
@@ -203,6 +254,9 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     const tile = tilesFor(state.config.map)[state.pendingTileId];
     const price = tile.price ?? 0;
     const canBuy = me.money >= price;
+    const hasCoupon = Boolean(state.config.houseRules?.dealCards && me.dealCards?.includes('descuento_25'));
+    const couponPrice = Math.max(10, Math.round(price * 0.75));
+    const canCoupon = hasCoupon && me.money >= couponPrice;
     const bonus = acquisitionBonus(state, me.stats.propertiesBought + 1);
     const balanceAfter = me.money - price + bonus;
     const after = { ...state, properties: { ...state.properties,
@@ -234,6 +288,9 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
           <button type="button" class="btn btn-primary" id="btn-buy" ${canBuy ? '' : 'disabled'}>
             <span>Comprar ($${price})</span>
           </button>
+          ${hasCoupon ? `<button type="button" class="btn btn-gold" data-play-deal="descuento_25" ${canCoupon ? '' : 'disabled'}>
+            <span>Cupón −25% ($${couponPrice})</span>
+          </button>` : ''}
           <button type="button" class="btn btn-gold" id="btn-decline">
             <span>${state.config.auctionEnabled ? 'Subastar' : 'Pasar'}</span>
           </button>
@@ -245,6 +302,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
   if (state.phase === 'turn_end') {
     const extraRoll = state.rolledDoubles && !me.inJail;
     return `
+      ${renderDealHandBar()}
       <div class="dock-turn-cue">${extraRoll ? '¡Sacaste dobles! Vuelve a tirar' : 'Tu turno · Mejora, negocia o termina'}</div>
       <button type="button" class="btn ${extraRoll ? 'btn-gold' : 'btn-primary'} btn-hero" id="btn-end-turn">
         ${pxIcon(extraRoll ? 'dice' : 'check', 22)}
@@ -448,15 +506,37 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
     const canMortgage =
       !prop.mortgaged && (!tile.group || !groupHasImprovements(state, tile.group));
 
+    const buildCost = getUpgradeCost(state, me, tile);
+    const canSpecialty = Boolean(
+      state.config.houseRules?.groupUpgrades &&
+      tile.type === 'property' &&
+      tile.group &&
+      hasFullGroup &&
+      !hasMortgagedInGroup &&
+      prop.level >= 1 &&
+      !prop.specialty &&
+      (me?.money ?? 0) >= GROUP_SPECIALTY_COST,
+    );
+    const specMeta = tile.group ? GROUP_SPECIALTY_META[tile.group] : null;
+
     actions = `
       ${tile.rents && prop.level<5 ? `<p class="harvest">Renta actual $${calculateRent(state,tileId,7,myPlayerId)} → $${calculateRent({...state,properties:{...state.properties,[tileId]:{...prop,level:prop.level+1}}},tileId,7,myPlayerId)} al mejorar${state.config.map!=='mexico' ? ' · +$'+HARVEST_PER_LEVEL+' de cosecha por vuelta' : ''}</p>` : ''}
+      ${prop.specialty && specMeta ? `<div class="ti-hint">★ <span>${esc(specMeta.name)} activa (+20% renta)</span></div>` : ''}
       ${buildHint ? `<div class="ti-hint">${pxIcon('lamp', 15)} <span>${esc(buildHint)}</span></div>` : ''}
       <div class="ap-buttons" style="margin-top:8px;">
         ${
           tile.type === 'property' && tile.upgradeCost
             ? `<button type="button" class="btn btn-primary" data-build="${tile.id}" ${canBuild ? '' : 'disabled'}>
                 ${pxIcon('arrowUp', 16)}
-                <span>${prop.level >= 5 ? 'Nivel Máximo' : `${stagesFor(state.config.map)[prop.level + 1]} ($${tile.upgradeCost})`}</span>
+                <span>${prop.level >= 5 ? 'Nivel Máximo' : `${stagesFor(state.config.map)[prop.level + 1]} ($${buildCost})`}</span>
+              </button>`
+            : ''
+        }
+        ${
+          state.config.houseRules?.groupUpgrades && tile.type === 'property' && specMeta && !prop.specialty
+            ? `<button type="button" class="btn btn-gold" data-build-specialty="${tile.id}" ${canSpecialty ? '' : 'disabled'}>
+                ${pxIcon('sparkle', 16)}
+                <span>${esc(specMeta.name)} ($${GROUP_SPECIALTY_COST})</span>
               </button>`
             : ''
         }
@@ -499,6 +579,12 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
           : '';
   const st = stagesFor(state.config.map);
   const canTradeMine = isMine && prop && prop.level === 0 && !prop.mortgaged && tile.price != null;
+  const ownedStations = owner
+    ? tilesFor(state.config.map).filter((t) => t.type === 'station' && state.properties[t.id]?.ownerId === owner.id && !state.properties[t.id]?.mortgaged).length
+    : 0;
+  const ownedUtilities = owner
+    ? tilesFor(state.config.map).filter((t) => t.type === 'utility' && state.properties[t.id]?.ownerId === owner.id && !state.properties[t.id]?.mortgaged).length
+    : 0;
   const rentGridHtml = tile.rents
     ? `<div class="rent-grid tabular">
         <div class="rent-cell ${owner && !prop?.mortgaged && (prop?.level ?? 0) === 0 ? 'is-active-lvl' : ''}"><span>Base</span><strong>$${tile.rents[0]}</strong></div>
@@ -513,16 +599,16 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       <p class="ti-mortgage-note tabular">Levantar hipoteca: <strong>$${getUnmortgageCost(tile)}</strong> (+10%) · $0 renta hipotecada.</p>`
     : tile.type === 'station'
       ? `<div class="rent-grid tabular">
-          <div class="rent-cell"><span>1 ruta</span><strong>$25</strong></div>
-          <div class="rent-cell"><span>2 rutas</span><strong>$50</strong></div>
-          <div class="rent-cell"><span>3 rutas</span><strong>$100</strong></div>
-          <div class="rent-cell"><span>4 rutas</span><strong>$200</strong></div>
-          <div class="rent-cell is-mort-cell" style="grid-column:span 2"><span>Hipoteca</span><strong>$${getMortgageValue(tile)} · Levantar $${getUnmortgageCost(tile)}</strong></div>
+          <div class="rent-cell ${ownedStations === 1 ? 'is-active-lvl' : ''}"><span>1 ruta</span><strong>$30</strong></div>
+          <div class="rent-cell ${ownedStations === 2 ? 'is-active-lvl' : ''}"><span>2 rutas</span><strong>$60</strong></div>
+          <div class="rent-cell ${ownedStations === 3 ? 'is-active-lvl' : ''}"><span>3 rutas</span><strong>$120</strong></div>
+          <div class="rent-cell ${ownedStations === 4 ? 'is-active-lvl' : ''}"><span>4 rutas</span><strong>$220</strong></div>
+          <div class="rent-cell is-mort-cell" style="grid-column:span 2"><span>Red ${owner ? `${ownedStations}/4` : 'de transporte'} · Hipoteca</span><strong>$${getMortgageValue(tile)} · Levantar $${getUnmortgageCost(tile)}</strong></div>
         </div>`
       : tile.type === 'utility'
         ? `<div class="rent-grid tabular">
-            <div class="rent-cell"><span>1 servicio</span><strong>Dados ×4</strong></div>
-            <div class="rent-cell"><span>2 servicios</span><strong>Dados ×10</strong></div>
+            <div class="rent-cell ${ownedUtilities === 1 ? 'is-active-lvl' : ''}"><span>1 servicio</span><strong>Dados ×5</strong></div>
+            <div class="rent-cell ${ownedUtilities === 2 ? 'is-active-lvl' : ''}"><span>2 servicios</span><strong>Dados ×12</strong></div>
             <div class="rent-cell is-mort-cell" style="grid-column:span 2"><span>Hipoteca</span><strong>$${getMortgageValue(tile)} · Levantar $${getUnmortgageCost(tile)}</strong></div>
           </div>`
         : '';
@@ -677,6 +763,40 @@ export function renderBankModalHtml(state: GameState, myPlayerId: string | null)
             : ''
         }
       </section>
+      ${
+        me?.secretMission && state.config.houseRules?.secretMissions
+          ? `<section class="bank-card is-mission">
+              <div class="bank-card-head">
+                <strong>${pxIcon('star', 16)} Misión secreta: ${esc(me.secretMission.title)}</strong>
+                <span class="pill-tag tabular">${me.secretMission.completed ? '✓ Cumplida' : `${me.secretMission.progress}/${me.secretMission.target}`}</span>
+              </div>
+              <p class="bank-hint">${esc(me.secretMission.description)} Premio: <strong>+$${me.secretMission.reward}</strong>.</p>
+            </section>`
+          : ''
+      }
+      ${
+        me && state.config.houseRules?.modernBank
+          ? `<section class="bank-card is-modern-bank">
+              <div class="bank-card-head">
+                <strong>${pxIcon('coin', 16)} Banca Moderna</strong>
+                ${me.bankLoan ? `<span class="pill-tag pill-warn tabular">Debe $${me.bankLoan}</span>` : '<span class="pill-tag">Sin deuda</span>'}
+              </div>
+              <p class="bank-hint">Préstamo claro: recibes $${BANK_LOAN_PRINCIPAL} y devuelves $${BANK_LOAN_TOTAL} en cuotas de $${BANK_LOAN_INSTALLMENT} al pasar Salida. Seguro: $${RENT_INSURANCE_COST} cubre 50% de 1 renta ≥ $${RENT_INSURANCE_THRESHOLD}.</p>
+              <div class="ap-buttons">
+                ${
+                  me.bankLoan && me.bankLoan > 0
+                    ? `<button type="button" class="btn btn-primary btn-compact" id="btn-repay-loan" ${me.money < Math.min(me.bankLoan, BANK_LOAN_INSTALLMENT) ? 'disabled' : ''}>Pagar préstamo ($${me.money >= me.bankLoan ? me.bankLoan : BANK_LOAN_INSTALLMENT})</button>`
+                    : `<button type="button" class="btn btn-gold btn-compact" id="btn-take-loan">Pedir préstamo (+$${BANK_LOAN_PRINCIPAL})</button>`
+                }
+                ${
+                  me.rentInsurance
+                    ? `<span class="pill-tag pill-mono">✓ Seguro de renta activo</span>`
+                    : `<button type="button" class="btn btn-parchment btn-compact" id="btn-buy-insurance" ${me.money < RENT_INSURANCE_COST ? 'disabled' : ''}>Comprar seguro ($${RENT_INSURANCE_COST})</button>`
+                }
+              </div>
+            </section>`
+          : ''
+      }
       <section class="bank-card">
         <div class="bank-card-head"><strong>Denominaciones oficiales</strong></div>
         <div class="turista-bills">
@@ -946,6 +1066,33 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
         <div>${pxIcon('house', 16)} <span>Propiedades</span><strong>${topProps ? `${esc(topProps.name)} · ${countPlayerProperties(state, topProps.id)}` : '—'}</strong></div>
         <div>${pxIcon('barn', 16)} <span>Obras</span><strong>${topBuild && topBuildCount > 0 ? `${esc(topBuild.name)} · ${topBuildCount}` : 'Sin obras'}</strong></div>
       </div>
+      ${(() => {
+        const m = state.moments;
+        if (!m?.biggestPurchase && !m?.biggestRent && !m?.biggestComeback) return '';
+        return `<section class="moments-card" aria-label="Momentos de la partida">
+          <div class="moments-head">
+            <strong>${pxIcon('sparkle', 16)} Momentos de la partida</strong>
+            <button type="button" class="btn btn-parchment btn-compact" id="btn-copy-moments">${pxIcon('copy', 13)} Copiar tarjeta</button>
+          </div>
+          <div class="moments-grid">
+            <div class="moment-item">
+              <small>Compra más cara</small>
+              <strong>${m.biggestPurchase ? `${esc(m.biggestPurchase.tileName)} · $${m.biggestPurchase.amount}` : 'Sin compras'}</strong>
+              <span>${m.biggestPurchase ? esc(m.biggestPurchase.playerName) : '—'}</span>
+            </div>
+            <div class="moment-item">
+              <small>Renta más grande</small>
+              <strong>${m.biggestRent ? `$${m.biggestRent.amount} · ${esc(m.biggestRent.tileName)}` : 'Sin rentas'}</strong>
+              <span>${m.biggestRent ? `${esc(m.biggestRent.payerName)} → ${esc(m.biggestRent.ownerName)}` : '—'}</span>
+            </div>
+            <div class="moment-item">
+              <small>Mayor remontada</small>
+              <strong>${m.biggestComeback ? `+$${Math.max(0, m.biggestComeback.recovery)}` : '—'}</strong>
+              <span>${m.biggestComeback ? `${esc(m.biggestComeback.playerName)} (mín. $${m.biggestComeback.lowMoney})` : '—'}</span>
+            </div>
+          </div>
+        </section>`;
+      })()}
       <div class="winner-table-wrap">
         <table class="winner-stats-table tabular">
           <thead>

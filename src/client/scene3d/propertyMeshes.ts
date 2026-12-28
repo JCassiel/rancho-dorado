@@ -751,10 +751,13 @@ export class PropertyVisualizer {
   private flagClothMat: T.MeshStandardMaterial;
   private lastFlagKey = '';
   private mortgageSign: T.Mesh;
+  private specialtyMesh: T.Group;
+  private specialtyPop = 0;
   private upgradeGroups: T.Mesh[] = [];
   private stagePops: number[] = [];
   private level = -1;
   private mortgaged = false;
+  private hadSpecialty = false;
   private pop = 0;
   private flagPop = 0;
   private flagPhase = 0;
@@ -801,6 +804,29 @@ export class PropertyVisualizer {
       this.level1Extra.visible = false;
       this.group.add(this.level1Extra);
     }
+
+    // Specialty upgrade (v3.10.0): glowing golden rooftop lantern/sign visible when specialty is built
+    const specGroup = new T.Group();
+    const specPost = new T.Mesh(
+      new T.CylinderGeometry(0.04, 0.05, 0.55, 6),
+      new T.MeshStandardMaterial({ color: '#6E4728', roughness: 0.7 }),
+    );
+    specPost.position.set(0.68, 1.55, 0.42);
+    const specLamp = new T.Mesh(
+      new T.OctahedronGeometry(0.18, 0),
+      new T.MeshStandardMaterial({
+        color: '#FFD54F',
+        emissive: '#FFA000',
+        emissiveIntensity: 0.65,
+        roughness: 0.25,
+        metalness: 0.35,
+      }),
+    );
+    specLamp.position.set(0.68, 1.92, 0.42);
+    specGroup.add(specPost, specLamp);
+    specGroup.visible = false;
+    this.specialtyMesh = specGroup;
+    this.group.add(specGroup);
 
     // Staged 3D upgrades (visible as level increases from 2 to 5)
     // Level 2: cozy wooden porch / awning annex
@@ -903,6 +929,7 @@ export class PropertyVisualizer {
     ownerInitial?: string | null,
     ownerSymbol?: string | null,
     colorblind = false,
+    specialty = false,
   ) {
     const prevLevel = this.level;
     if (prevLevel >= 0 && level > prevLevel) {
@@ -971,10 +998,27 @@ export class PropertyVisualizer {
       this.flagGroup.scale.setScalar(1);
     }
     this.mortgageSign.visible = mortgaged;
+    const showSpecialty = Boolean(specialty && !mortgaged);
+    if (showSpecialty && !this.hadSpecialty && prevLevel >= 0) {
+      this.specialtyPop = 0.65;
+    }
+    this.hadSpecialty = showSpecialty;
+    this.specialtyMesh.visible = showSpecialty;
     return newlyOwned;
   }
 
   update(dt: number, reduced: boolean) {
+    if (this.specialtyMesh.visible) {
+      if (this.specialtyPop > 0) {
+        this.specialtyPop = reduced ? 0 : Math.max(0, this.specialtyPop - dt);
+        const t = 1 - this.specialtyPop / 0.65;
+        const s = reduced ? 1 : Math.max(0.1, Math.sin(t * Math.PI * 0.85) * 1.2);
+        this.specialtyMesh.scale.setScalar(s);
+      } else if (!reduced) {
+        const pulse = 1 + Math.sin(this.flagPhase * 1.5) * 0.06;
+        this.specialtyMesh.scale.setScalar(pulse);
+      }
+    }
     if (this.flagPop > 0) {
       this.flagPop = reduced ? 0 : Math.max(0, this.flagPop - dt);
       const t = 1 - this.flagPop / 0.65;

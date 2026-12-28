@@ -1,4 +1,16 @@
-import type { ActiveEvent, ColorGroup, GameConfig, GameMode, Season, WeatherType } from './types';
+import type {
+  ActiveEvent,
+  CharacterPerkId,
+  ColorGroup,
+  DealCardId,
+  GameConfig,
+  GameMode,
+  HouseRules,
+  LuckyDieFace,
+  Season,
+  SecretMissionId,
+  WeatherType,
+} from './types';
 
 export interface VillagerDef {
   id: string;
@@ -581,3 +593,131 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     isOnlineOnly: true,
   },
 ];
+
+export type ProFeatureKey = Extract<
+  keyof HouseRules,
+  'luckyDie' | 'dealCards' | 'secretMissions' | 'characterPerks' | 'groupUpgrades' | 'modernBank' | 'valleyEvents'
+>;
+
+export const PRO_FEATURE_TOGGLES: Array<{ key: ProFeatureKey; label: string; short: string }> = [
+  { key: 'luckyDie', label: 'Dado de la suerte', short: 'Tercer dado ocasional: +pasos, negocio libre o bono.' },
+  { key: 'dealCards', label: 'Cartas de trato', short: 'Mano de hasta 3 cartas: descuento, escudo o bono.' },
+  { key: 'secretMissions', label: 'Misiones secretas', short: 'Objetivo oculto por jugador con premio de +$150.' },
+  { key: 'characterPerks', label: 'Habilidades', short: 'Ventaja pequeña y equilibrada según tu personaje.' },
+  { key: 'groupUpgrades', label: 'Mejoras 3D', short: 'Letrero, terraza o taller por grupo completo (+20% renta).' },
+  { key: 'modernBank', label: 'Banca moderna', short: 'Préstamo transparente (10%), seguro y rescate guiado.' },
+  { key: 'valleyEvents', label: 'Eventos', short: 'Ferias, lluvia y cosecha que cambian rentas 3 rondas.' },
+];
+
+export const LUCKY_DIE_META: Record<LuckyDieFace, { label: string; short: string; badge: string }> = {
+  steps_1: { label: '+1', short: 'Avanzas 1 casilla extra', badge: '+1' },
+  steps_2: { label: '+2', short: 'Avanzas 2 casillas extra', badge: '+2' },
+  steps_3: { label: '+3', short: 'Avanzas 3 casillas extra', badge: '+3' },
+  next_free: { label: 'Libre', short: 'Salta al próximo negocio libre', badge: '→' },
+  bonus: { label: '+$45', short: 'Cobras bono de $45', badge: '$' },
+  market: { label: 'Feria', short: 'Cobra $25 y activa evento', badge: '★' },
+};
+
+export const DEAL_CARDS_META: Record<DealCardId, { id: DealCardId; title: string; short: string; icon: string }> = {
+  descuento_25: {
+    id: 'descuento_25',
+    title: 'Cupón 25%',
+    short: 'Compra la propiedad actual con 25% de descuento.',
+    icon: 'coin',
+  },
+  escudo_renta: {
+    id: 'escudo_renta',
+    title: 'Escudo Vecinal',
+    short: 'Reduce 50% la próxima renta que pagues.',
+    icon: 'shield',
+  },
+  bono_plaza: {
+    id: 'bono_plaza',
+    title: 'Bono de Feria',
+    short: 'Cobra +$60 al instante de La Banca.',
+    icon: 'gift',
+  },
+  trueque_rapido: {
+    id: 'trueque_rapido',
+    title: 'Trato Relámpago',
+    short: 'Cambia una propiedad sin obras por una rival similar (o +$50).',
+    icon: 'trade',
+  },
+};
+
+export const DEAL_CARD_IDS: DealCardId[] = ['descuento_25', 'escudo_renta', 'bono_plaza', 'trueque_rapido'];
+
+export interface SecretMissionDef {
+  id: SecretMissionId;
+  title: string;
+  description: string;
+  target: number;
+  reward: number;
+}
+
+export const SECRET_MISSIONS_POOL: SecretMissionDef[] = [
+  {
+    id: 'complete_group',
+    title: 'Dueño de barrio',
+    description: 'Completa cualquier grupo de color completo.',
+    target: 1,
+    reward: 150,
+  },
+  {
+    id: 'collect_rent_250',
+    title: 'Buen cobrador',
+    description: 'Cobra $250 acumulados en rentas.',
+    target: 250,
+    reward: 150,
+  },
+  {
+    id: 'own_4_props',
+    title: 'Cartera firme',
+    description: 'Posee 4 propiedades o rutas al mismo tiempo.',
+    target: 4,
+    reward: 150,
+  },
+  {
+    id: 'build_3_works',
+    title: 'Obra maestra',
+    description: 'Construye 3 mejoras en tus propiedades.',
+    target: 3,
+    reward: 150,
+  },
+  {
+    id: 'jail_escape',
+    title: 'Libre como el viento',
+    description: 'Visita la Cárcel y logra salir una vez.',
+    target: 1,
+    reward: 150,
+  },
+  {
+    id: 'transport_pair',
+    title: 'Socio de rutas',
+    description: 'Controla 2 rutas de transporte al mismo tiempo.',
+    target: 2,
+    reward: 150,
+  },
+];
+
+export const GROUP_SPECIALTY_COST = 80;
+export const GROUP_SPECIALTY_META: Record<ColorGroup, { name: string; cost: number; short: string }> = {
+  huertos: { name: 'Letrero Luminoso', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+  ribera: { name: 'Terraza con Vista', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+  invernaderos: { name: 'Pérgola de Flores', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+  miel: { name: 'Taller Artesanal', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+  mercado: { name: 'Toldo de Feria', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+  bosque: { name: 'Mirador de Madera', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+  lago: { name: 'Faro de Cristales', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+  hacienda: { name: 'Arco del Cabildo', cost: GROUP_SPECIALTY_COST, short: '+20% renta visible en 3D' },
+};
+
+export const CHARACTER_PERKS_META: Record<CharacterPerkId, { label: string; short: string }> = {
+  start_bonus: { label: 'Salida +$20', short: 'Cobra $20 extra al pasar por Salida.' },
+  rent_discount: { label: 'Renta −10%', short: 'Paga 10% menos de renta (mínimo $1).' },
+  card_bonus: { label: 'Suerte +$15', short: 'Cobra $15 extra en cartas de suerte y correo.' },
+  build_discount: { label: 'Obra −10%', short: 'Descuento de 10% al mejorar propiedades.' },
+  transport_bonus: { label: 'Rutas +$15', short: 'Cobra $15 extra en tus casillas de transporte.' },
+  jail_discount: { label: 'Fianza −50%', short: 'Paga 50% menos de fianza y +$15 en Feria/Kiosco.' },
+};
+

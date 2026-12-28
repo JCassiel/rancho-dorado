@@ -5861,3 +5861,150 @@ html[data-contrast='high'] .hud-event-chip {
     background: rgba(0, 0, 0, 0.25);
   }
 }
+
+/* --- Monopolio Bravío v3.10.0: Paquete Pro --- */
+.pro-features-box {
+  margin-top: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--mode-color, #9b6a38) 38%, #d7c09a);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mode-color, #d48a1e) 7%, rgba(255, 250, 238, 0.92));
+  overflow: hidden;
+}
+.pro-features-box > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: #3d2814;
+}
+.pro-features-box > summary::-webkit-details-marker { display: none; }
+.pfb-sum-title { display: inline-flex; align-items: center; gap: 6px; }
+.pfb-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+.pfb-presets { display: flex; gap: 8px; flex-wrap: wrap; }
+.pfb-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+@media (min-width: 640px) { .pfb-grid { grid-template-columns: 1fr 1fr; } }
+.pro-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(110, 74, 34, 0.16);
+  cursor: pointer;
+}
+.pro-toggle-row input { margin-top: 3px; width: 17px; height: 17px; accent-color: #2f8a4c; flex-shrink: 0; }
+.ptr-copy { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.ptr-copy strong { font-size: 0.83rem; color: #2f1f10; }
+.ptr-copy small { font-size: 0.74rem; color: #674b2e; }
+
+.die-face.is-lucky {
+  background: linear-gradient(145deg, #ffe27a, #f2a922);
+  color: #3c2200;
+  border-color: #9e6200;
+  box-shadow: 0 2px 8px rgba(242, 169, 34, 0.45);
+  min-width: 30px;
+  font-size: 0.82rem;
+}
+
+.deal-hand-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+.deal-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #b57a1c;
+  background: linear-gradient(180deg, #fff6dc, #ffe39e);
+  color: #3e2706;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+  min-height: 34px;
+}
+.deal-chip-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.notice-mission {
+  border: 1px solid rgba(212, 148, 28, 0.45);
+  cursor: pointer;
+  font: inherit;
+}
+
+.bank-card.is-mission {
+  border-left: 4px solid #d4941c;
+}
+.bank-card.is-modern-bank {
+  border-left: 4px solid #2e7c99;
+}
+
+.moments-card {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(182, 134, 48, 0.38);
+  background: linear-gradient(180deg, rgba(255, 248, 224, 0.96), rgba(246, 232, 198, 0.94));
+}
+.moments-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #3c2610;
+}
+.moments-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .moments-grid { grid-template-columns: 1fr; }
+}
+.moment-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(110, 74, 34, 0.14);
+}
+.moment-item small { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; color: #7a5832; }
+.moment-item strong { font-size: 0.86rem; color: #2b1b0e; }
+.moment-item span { font-size: 0.76rem; color: #5b4024; }
+
+[data-theme='dark'] .pro-features-box {
+  background: rgba(34, 31, 46, 0.86);
+  border-color: rgba(226, 185, 110, 0.34);
+}
+[data-theme='dark'] .pro-features-box > summary,
+[data-theme='dark'] .ptr-copy strong,
+[data-theme='dark'] .moments-head,
+[data-theme='dark'] .moment-item strong { color: #f5ebd8; }
+[data-theme='dark'] .ptr-copy small,
+[data-theme='dark'] .moment-item span,
+[data-theme='dark'] .moment-item small { color: #c7b89f; }
+[data-theme='dark'] .pro-toggle-row,
+[data-theme='dark'] .moment-item {
+  background: rgba(22, 20, 32, 0.85);
+  border-color: rgba(255, 232, 185, 0.14);
+}
+[data-theme='dark'] .moments-card {
+  background: rgba(34, 31, 46, 0.94);
+  border-color: rgba(235, 190, 95, 0.32);
+}
+[data-theme='dark'] .deal-chip-btn {
+  background: linear-gradient(180deg, #523e18, #3d2c10);
+  color: #ffe9b3;
+  border-color: #c8942d;
+}
