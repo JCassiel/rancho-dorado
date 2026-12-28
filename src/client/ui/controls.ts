@@ -18,9 +18,10 @@ import {
   groupHasMortgaged,
   ownsFullGroup,
 } from '../../shared/engine';
+import { MODE_DESCRIPTIONS } from '../../shared/content';
 import { BOT_PERSONALITY_META, getBotPersonality } from '../../shared/bots';
 import type { ActiveEvent, CardEffect, GameState, LastCardDrawn, MapId } from '../../shared/types';
-import { getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
+import { getModeIconName, getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
 
 function groupSeal(tile: ReturnType<typeof tilesFor>[number]) {
   if (!tile.group) return '';
@@ -91,6 +92,9 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     const minBid = Math.max(10, state.auction.highestBid + 10);
     const secs = Math.max(0, Math.ceil((state.auction.endsAt - Date.now()) / 1000));
 
+    const baseRent = tile.rents ? tile.rents[0] : (tile.type === 'station' ? 25 : 0);
+    const lowCashBid = me.money - minBid < 100 && me.money >= minBid;
+
     return `
       <div class="action-parchment accent-gold">
         <div class="ap-header">
@@ -101,9 +105,11 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
           <span class="ap-timer tabular">${pxIcon('clock', 16)} <span data-auction-clock>${secs}s</span></span>
         </div>
         <div class="ap-sub">
-          Valor $${tile.price} · Mejor puja: <strong class="tabular">$${state.auction.highestBid}</strong>
+          Valor $${tile.price}${baseRent ? ` · Renta base $${baseRent}` : ''} · Tu saldo $${me.money}<br>
+          Mejor puja: <strong class="tabular">$${state.auction.highestBid}</strong>
           ${leader ? `por <strong>${esc(leader.name)}</strong>` : '(sin pujas aún)'}
         </div>
+        ${lowCashBid ? `<div class="cash-warn-chip">⚠ Efectivo bajo si pujas: te quedarían $${me.money - minBid}</div>` : ''}
         ${
           leader?.id === myPlayerId
             ? `<div class="dock-status-pill">Vas ganando · Te quedarían $${me.money - state.auction.highestBid}</div>`
@@ -162,12 +168,16 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
   if (state.phase === 'rolling') {
     if (me.inJail) {
       const fine = getJailFine(state, me);
+      const jailNote = me.jailTurns >= 2
+        ? `Último intento: si no sacas dobles, pagas $${fine} y avanzas.`
+        : `Dobles sales gratis · Fianza $${fine} · Carta te libera al instante.`;
       return `
         <div class="action-parchment accent-jail jail-compact">
           <div class="ap-header">
             <span class="ap-title">${pxIcon('jail', 18)} <span>En la Cárcel</span></span>
             <span class="ap-badge tabular">Intento ${me.jailTurns + 1}/3</span>
           </div>
+          <div class="ap-sub">${esc(jailNote)}</div>
           <div class="ap-buttons">
             <button type="button" class="btn btn-primary" id="btn-roll">Tirar dobles</button>
             <button type="button" class="btn btn-gold" id="btn-pay-jail" ${me.money < fine ? 'disabled' : ''}>Pagar $${fine}</button>
@@ -181,6 +191,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
       : '';
     return `
       ${visitNote}
+      <div class="dock-turn-cue">Tu turno · Tira los dados</div>
       <button type="button" class="btn btn-roll-hero" id="btn-roll">
         <span class="roll-icon-wrap">${pxIcon('dice', 26)}</span>
         <span class="roll-text">Tirar Dados</span>
@@ -193,14 +204,19 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     const price = tile.price ?? 0;
     const canBuy = me.money >= price;
     const bonus = acquisitionBonus(state, me.stats.propertiesBought + 1);
+    const balanceAfter = me.money - price + bonus;
     const after = { ...state, properties: { ...state.properties,
       [tile.id]: { ownerId: me.id, level: 0, mortgaged: false } } };
     const rent = (roll: number) => calculateRent(after, tile.id, roll);
     const rentLabel = tile.type === 'utility' ? `$${rent(2)}–$${rent(12)}` : '$' + rent(7);
-    const completes = tile.group && ownsFullGroup(after, me.id, tile.group);
+    const completes = Boolean(tile.group && ownsFullGroup(after, me.id, tile.group));
     const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
+    const groupTiles = tile.group ? GROUP_META[tile.group].tiles : null;
+    const ownedAfter = groupTiles ? groupTiles.filter((id) => id === tile.id || state.properties[id]?.ownerId === me.id).length : 0;
+    const lowCash = canBuy && balanceAfter < 150;
     return `
       <div class="action-parchment accent-meadow buy-compact" style="border-top:4px solid ${groupColor}">
+        <div class="dock-turn-cue">Tu turno · Decide compra o ${state.config.auctionEnabled ? 'subasta' : 'pasar'}</div>
         <div class="ap-header">
           <button type="button" class="ap-title buy-name-btn" data-inspect="${tile.id}" title="Ver ficha completa">
             <span>${esc(tile.name)}</span>
@@ -209,10 +225,11 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
         </div>
         <div class="ap-sub purchase-quote">
           <span>Renta ${rentLabel}</span>
-          <strong>${canBuy ? 'Saldo $' + (me.money - price + bonus) : 'Faltan $' + (price - me.money)}</strong>
+          <strong>${canBuy ? 'Saldo $' + balanceAfter : 'Faltan $' + (price - me.money)}</strong>
           ${canBuy && bonus ? `<span>+$${bonus}</span>` : ''}
-          ${completes ? '<strong>¡Completa!</strong>' : ''}
+          ${completes ? '<strong>¡Completa grupo! Renta ×2 y obras</strong>' : groupTiles ? `<span>Grupo ${ownedAfter}/${groupTiles.length}</span>` : ''}
         </div>
+        ${lowCash ? `<div class="cash-warn-chip">⚠ Te quedan $${balanceAfter} de efectivo</div>` : ''}
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-buy" ${canBuy ? '' : 'disabled'}>
             <span>Comprar ($${price})</span>
@@ -228,6 +245,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
   if (state.phase === 'turn_end') {
     const extraRoll = state.rolledDoubles && !me.inJail;
     return `
+      <div class="dock-turn-cue">${extraRoll ? '¡Sacaste dobles! Vuelve a tirar' : 'Tu turno · Mejora, negocia o termina'}</div>
       <button type="button" class="btn ${extraRoll ? 'btn-gold' : 'btn-primary'} btn-hero" id="btn-end-turn">
         ${pxIcon(extraRoll ? 'dice' : 'check', 22)}
         <span>${extraRoll ? 'Tirar de nuevo (Dobles)' : 'Terminar Turno'}</span>
@@ -310,7 +328,7 @@ function cardEffectBadge(effect: CardEffect, map?: MapId): { label: string; tone
   }
 }
 
-export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId): string {
+export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId, playerMoney?: number): string {
   const isChance = lastCard.card.deck === 'chance';
   const iconKey = (lastCard.card.icon || 'card') as PixelIconName;
   const badge = cardEffectBadge(lastCard.card.effect, map);
@@ -329,7 +347,7 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId): 
       </div>
       <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
       <p class="dc-body">${esc(lastCard.card.text)}</p>
-      <div class="dc-who">Carta para <strong>${esc(lastCard.playerName)}</strong></div>
+      <div class="dc-who">Carta para <strong>${esc(lastCard.playerName)}</strong>${playerMoney != null ? ` · Saldo actual: <strong class="tabular">$${playerMoney}</strong>` : ''}</div>
       <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
         ${pxIcon('check', 18)} <span>Continuar</span>
       </button>
@@ -340,8 +358,9 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId): 
 export function renderEventCardHtml(event: ActiveEvent): string {
   const iconKey = (event.icon || 'festival') as PixelIconName;
   const pct = Math.round((event.rentMultiplier - 1) * 100);
-  const effectLabel = pct === 0 ? 'Evento activo' : pct > 0 ? `Rentas +${pct}%` : `Rentas ${pct}%`;
+  const effectLabel = pct === 0 ? 'Rentas normales' : pct > 0 ? `Rentas +${pct}%` : `Rentas ${pct}%`;
   const tone = pct > 0 ? 'bad' : pct < 0 ? 'good' : 'info';
+  const bonusGroupName = event.bonusGroup ? GROUP_META[event.bonusGroup]?.name : null;
   return `
     <div class="drawn-card-showcase is-hero-card deck-event">
       <div class="dc-ribbon">
@@ -354,6 +373,11 @@ export function renderEventCardHtml(event: ActiveEvent): string {
       </div>
       <h3 class="dc-title">${esc(event.title)}</h3>
       <p class="dc-body">${esc(event.description)}</p>
+      <div class="event-effect-pills">
+        <span class="pill-tag">General: ${pct === 0 ? 'sin cambio' : `${pct > 0 ? '+' : ''}${pct}%`}</span>
+        ${bonusGroupName ? `<span class="pill-tag pill-mono">${esc(bonusGroupName)}: +25%</span>` : ''}
+        <span class="pill-tag">Hasta R${event.expiresRound}</span>
+      </div>
       <div class="dc-who">Afecta a todos los vecinos hasta el próximo evento</div>
       <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
         ${pxIcon('check', 18)} <span>Continuar</span>
@@ -524,6 +548,31 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
               <span><strong>${prop?.mortgaged ? 'Hip.' : tile.type === 'property' ? `N${prop?.level ?? 0}` : '—'}</strong><small>Nivel</small></span>
             </div>`
           : tile.description ? `<p class="ti-desc">${esc(tile.description)}</p>` : ''
+      }
+      ${
+        tile.group && groupMeta
+          ? (() => {
+              const allTiles = tilesFor(state.config.map);
+              const myOwned = groupMeta.tiles.filter((id) => state.properties[id]?.ownerId === myPlayerId).length;
+              const missing = groupMeta.tiles.length - myOwned;
+              return `<div class="group-progress-box" style="--g-color:${groupMeta.color}">
+                <div class="gpb-head">
+                  <strong>Progreso del grupo (${myOwned}/${groupMeta.tiles.length})</strong>
+                  <small>${missing === 0 ? '★ Grupo completo: renta ×2 y obras' : `Te falta${missing === 1 ? '' : 'n'} ${missing} para renta ×2 y obras`}</small>
+                </div>
+                <div class="gpb-tiles">
+                  ${groupMeta.tiles.map((gid) => {
+                    const gt = allTiles[gid];
+                    const gp = state.properties[gid];
+                    const gOwner = gp?.ownerId ? state.players.find((pl) => pl.id === gp.ownerId) : null;
+                    const cls = gp?.ownerId === myPlayerId ? 'is-mine' : gOwner ? 'is-rival' : 'is-free';
+                    const lbl = gp?.ownerId === myPlayerId ? 'Tuya' : gOwner ? gOwner.name.split(' ')[0] : 'Libre';
+                    return `<span class="gpb-chip ${cls}">${esc(gt.name)} · <b>${esc(lbl)}</b></span>`;
+                  }).join('')}
+                </div>
+              </div>`;
+            })()
+          : ''
       }
       ${rentGridHtml}
       ${actions}
@@ -791,16 +840,28 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
     ${supplyBar}
     ${state.config.map!=='mexico' ? `<p class="harvest">Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
     <div class="prop-list">
-      ${Array.from(buckets.values())
+      ${Array.from(buckets.entries())
         .map(
-          (b) => `
+          ([key, b]) => {
+            const missingNote = !b.full && key.startsWith('g:')
+              ? (() => {
+                  const gKey = key.slice(2) as keyof typeof GROUP_META;
+                  const names = GROUP_META[gKey].tiles
+                    .filter((id) => state.properties[id]?.ownerId !== myPlayerId)
+                    .map((id) => allTiles[id].name);
+                  return names.length ? `<small class="prop-group-missing">Falta: ${esc(names.join(', '))} → renta ×2 y obras</small>` : '';
+                })()
+              : '';
+            return `
           <div class="prop-group-block">
             <div class="prop-group-header" style="--g-color:${b.color}">
               <span><strong>${esc(b.label)}</strong> · ${b.owned}/${b.total}</span>
               ${b.full ? '<span class="pill-tag pill-mono">★ Región completa</span>' : ''}
             </div>
+            ${missingNote}
             ${b.ids.map(renderCard).join('')}
-          </div>`,
+          </div>`;
+          },
         )
         .join('')}
     </div>
@@ -856,12 +917,28 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
   const topBuild = [...state.players].sort((a, b) => b.stats.buildsDone - a.stats.buildsDone)[0];
   const topBuildCount = topBuild?.stats.buildsDone ?? 0;
 
+  const modeMeta = MODE_DESCRIPTIONS.find((m) => m.id === state.config.mode) ?? MODE_DESCRIPTIONS[0];
+  const modeGoalStatus = isCoop
+    ? (state.coopWon ? `✓ Meta cumplida ($${state.coopFund}/$${state.coopTarget})` : `✗ Meta no alcanzada ($${state.coopFund}/$${state.coopTarget})`)
+    : isTeams && state.winnerTeam
+      ? `✓ Equipo ${state.winnerTeam === 'sol' ? 'Sol' : 'Río'} domina la tabla`
+      : state.config.mode === 'daily'
+        ? `✓ Desafío Diario cerrado en R${state.roundNumber}`
+        : state.config.maxRounds
+          ? `✓ Líder en patrimonio al cierre de R${state.config.maxRounds}`
+          : '✓ Último vecino en pie';
+
   return `
     <div class="winner-showcase">
       <div class="winner-crest">
         ${winner && !isCoop && !isTeams ? pxPortrait(winner.avatar, 64) : pxIcon('trophy', 54)}
       </div>
       <h2 class="winner-heading">${heading}</h2>
+      <div class="winner-mode-banner" style="--mode-color:${modeMeta.color}">
+        ${pxIcon(getModeIconName(state.config.mode), 16)}
+        <strong>${esc(modeMeta.name)}</strong>
+        <span>· ${esc(modeGoalStatus)}</span>
+      </div>
       <p>Ronda ${state.roundNumber} · ${state.turnNumber} turnos</p>
       ${isCoop ? `<div class="winner-coop tabular">Fondo vecinal: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
       <div class="winner-highlights">
@@ -911,7 +988,7 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
         ${
           canRematch
             ? `<button type="button" class="btn btn-primary btn-hero" id="btn-rematch">
-                ${pxIcon('refresh', 18)} <span>Revancha rápida</span>
+                ${pxIcon('refresh', 18)} <span>Revancha · ${esc(modeMeta.name)}</span>
               </button>`
             : `<button type="button" class="btn btn-parchment btn-hero" id="btn-rematch-wait" disabled>
                 ${pxIcon('clock', 18)} <span>${opts.isSpectator ? 'Observando cierre' : 'Esperando al anfitrión'}</span>

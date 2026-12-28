@@ -17,6 +17,49 @@ function esc(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+export interface MonopolyTradeSuggestion {
+  partnerId: string;
+  partnerName: string;
+  tileId: number;
+  tileName: string;
+  groupName: string;
+  groupColor: string;
+  fairPrice: number;
+  suggestedCash: number;
+}
+
+export function findMonopolyTradeSuggestions(state: GameState, playerId: string): MonopolyTradeSuggestion[] {
+  const me = state.players.find((p) => p.id === playerId);
+  if (!me || me.bankrupt) return [];
+  const allTiles = tilesFor(state.config.map);
+  const out: MonopolyTradeSuggestion[] = [];
+  for (const meta of Object.values(GROUP_META)) {
+    const ownedByMe = meta.tiles.filter((id) => state.properties[id]?.ownerId === playerId);
+    if (ownedByMe.length !== meta.tiles.length - 1) continue;
+    const missingId = meta.tiles.find((id) => state.properties[id]?.ownerId !== playerId);
+    if (missingId == null) continue;
+    const ownerId = state.properties[missingId]?.ownerId;
+    if (!ownerId || ownerId === playerId) continue;
+    const partner = state.players.find((p) => p.id === ownerId && !p.bankrupt);
+    if (!partner) continue;
+    if (!canTradeTile(state, partner.id, missingId)) continue;
+    const tile = allTiles[missingId];
+    if (!tile?.price) continue;
+    const fairPrice = Math.round(tile.price * 1.25);
+    out.push({
+      partnerId: partner.id,
+      partnerName: partner.name,
+      tileId: missingId,
+      tileName: tile.name,
+      groupName: state.config.map === 'mexico' ? tile.zone : meta.name,
+      groupColor: meta.color,
+      fairPrice,
+      suggestedCash: Math.min(me.money, fairPrice),
+    });
+  }
+  return out;
+}
+
 export function renderTradeModalHtml(state: GameState, myPlayerId: string, selectedPartnerId?: string, counterId?: string): string {
   const me = state.players.find((p) => p.id === myPlayerId);
   if (!me) return '<div class="parchment-notice">No disponible.</div>';
@@ -75,9 +118,23 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
   const partnerTiles = Object.entries(state.properties)
     .filter(([id]) => canTradeTile(state, partner.id, Number(id)))
     .map(([id]) => Number(id));
+  const suggestions = !counter ? findMonopolyTradeSuggestions(state, myPlayerId) : [];
+  const initialOffer = counter?.requestMoney ?? 0;
+  const initialReq = counter?.offerMoney ?? 0;
+  const initialBalance = me.money - initialOffer + initialReq;
 
   return `
-    <form id="trade-form" class="trade-form" data-partner="${partner.id}" data-counter="${counter?.id ?? ''}">
+    ${suggestions.length > 0 ? `<div class="trade-suggestions">
+      ${suggestions.slice(0, 2).map((s) => `
+        <div class="trade-suggestion-card" style="border-left:5px solid ${s.groupColor}">
+          <div class="tsc-copy">
+            <strong>Te falta 1 para completar ${esc(s.groupName)}</strong>
+            <small>Pide <b>${esc(s.tileName)}</b> a ${esc(s.partnerName)}. Precio sugerido: $${s.fairPrice}${s.suggestedCash < s.fairPrice ? ` (tu saldo: $${me.money})` : ''}.</small>
+          </div>
+          <button type="button" class="btn btn-gold btn-compact" data-apply-suggestion="${s.partnerId}:${s.tileId}:${s.suggestedCash}">Rellenar oferta</button>
+        </div>`).join('')}
+    </div>` : ''}
+    <form id="trade-form" class="trade-form" data-partner="${partner.id}" data-counter="${counter?.id ?? ''}" data-my-money="${me.money}">
       <p class="deal-note">${counter ? 'Ajusta el trato y envía tu contraoferta.' : 'La oferta vence al continuar la jugada.'} Las hipotecas pasan al nuevo dueño.</p>
       <div class="field-group">
         <label class="field-label" for="trade-partner">Vecino</label>
@@ -89,12 +146,16 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
       <div class="two-col-fields">
         <div class="field-group">
           <label class="field-label" for="trade-offer-money">Ofreces ($)</label>
-          <input class="parchment-input tabular" id="trade-offer-money" type="number" min="0" max="${me.money}" step="1" value="${counter?.requestMoney ?? 0}" />
+          <input class="parchment-input tabular" id="trade-offer-money" type="number" min="0" max="${me.money}" step="1" value="${initialOffer}" />
         </div>
         <div class="field-group">
           <label class="field-label" for="trade-req-money">Pides ($)</label>
-          <input class="parchment-input tabular" id="trade-req-money" type="number" min="0" max="${partner.money}" step="1" value="${counter?.offerMoney ?? 0}" />
+          <input class="parchment-input tabular" id="trade-req-money" type="number" min="0" max="${partner.money}" step="1" value="${initialReq}" />
         </div>
+      </div>
+
+      <div class="trade-balance-preview tabular ${initialBalance < 150 ? 'is-low' : ''}" id="trade-balance-preview">
+        Tu saldo tras el trato: <strong>$${initialBalance}</strong>${initialBalance < 150 ? ' · ⚠ Efectivo bajo' : ''}
       </div>
 
       ${me.jailCards || partner.jailCards ? `<div class="two-col-fields">

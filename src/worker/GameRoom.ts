@@ -124,6 +124,20 @@ export class GameRoom extends DurableObject<Env> {
           if (res && !res.error) {
             state = res.state;
             changed = true;
+          } else if (res?.error) {
+            const fallback =
+              state.phase === 'auction' ? { type: 'PASS_AUCTION' as const } :
+              state.phase === 'awaiting_buy' ? { type: 'DECLINE_PROPERTY' as const } :
+              state.phase === 'turn_end' ? { type: 'END_TURN' as const } :
+              state.phase === 'resolving_debt' ? { type: 'DECLARE_BANKRUPTCY' as const } :
+              null;
+            if (fallback && fallback.type !== action.type) {
+              const fbRes = dispatchAction(state, botId, fallback);
+              if (fbRes && !fbRes.error) {
+                state = fbRes.state;
+                changed = true;
+              }
+            }
           }
         }
       }

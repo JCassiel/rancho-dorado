@@ -782,13 +782,16 @@ export function getModeIconName(mode: GameMode): PixelIconName {
       return 'bot';
     case 'classic':
       return 'sunflower';
-    case 'duel': return 'lightning';
+    case 'duel':
+      return 'sparkle';
     case 'boom':
-    case 'sprint': return 'coin';
+      return 'coin';
+    case 'sprint':
+      return 'clock';
     case 'quick':
       return 'lightning';
     case 'coop':
-      return 'trade';
+      return 'townhall';
     case 'teams':
       return 'flag';
     case 'fiesta':

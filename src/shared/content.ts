@@ -383,11 +383,21 @@ export function createActiveEvent(def: FestivalDef, currentRound: number): Activ
   };
 }
 
+export type ModePace = 'tranquilo' | 'equilibrado' | 'rapido' | 'caotico';
+
 export interface ModeDescription {
   id: GameMode;
   name: string;
   icon: string;
   short: string;
+  duration: string;
+  playersLabel: string;
+  winCondition: string;
+  twist: string;
+  pace: ModePace;
+  paceLabel: string;
+  color: string;
+  badge?: string;
   preset: Partial<GameConfig>;
   isOnlineOnly?: boolean;
 }
@@ -398,6 +408,14 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     name: 'Solo vs Vecinos IA',
     icon: 'bot',
     short: 'Juega al instante contra aldeanos del pueblo.',
+    duration: '~20 min',
+    playersLabel: '1 vs 1–5 IA',
+    winCondition: 'Último vecino en pie',
+    twist: 'Partida instantánea contra bots con personalidad',
+    pace: 'equilibrado',
+    paceLabel: 'Equilibrado',
+    color: '#3F8B4F',
+    badge: 'Recomendado',
     preset: { mode: 'solo_bots', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -405,6 +423,13 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     name: 'Clásico',
     icon: 'sunflower',
     short: 'Reglas completas sin límite de rondas.',
+    duration: '~30 min',
+    playersLabel: '2–6 jug.',
+    winCondition: 'Último vecino en pie',
+    twist: 'Reglas completas sin límite de rondas',
+    pace: 'tranquilo',
+    paceLabel: 'Tranquilo',
+    color: '#D48A1E',
     preset: { mode: 'classic', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -412,26 +437,69 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     name: 'Rápido',
     icon: 'lightning',
     short: '2 propiedades iniciales, 20 rondas y rentas +15%.',
+    duration: '~15 min',
+    playersLabel: '2–6 jug.',
+    winCondition: 'Mayor patrimonio en R20',
+    twist: '2 fincas iniciales, $1,200 y rentas +15%',
+    pace: 'rapido',
+    paceLabel: 'Rápido',
+    color: '#E06D2B',
     preset: { mode: 'quick', startingMoney: 1200, maxRounds: 20, weatherEvents: true, auctionEnabled: true },
   },
   {
-    id:'duel', name:'Relámpago', icon:'clock', short:'5 rondas, $800 y rentas dobles. Sin subastas.',
-    preset:{mode:'duel',startingMoney:800,maxRounds:5,weatherEvents:false,auctionEnabled:false},
-  },{
-    id:'boom', name:'Bonanza', icon:'coin', short:'12 rondas con $2000. La renta sube 10% por ronda.',
-    preset:{mode:'boom',startingMoney:2000,maxRounds:12,weatherEvents:true,auctionEnabled:true},
-  },{
+    id: 'duel',
+    name: 'Relámpago',
+    icon: 'sparkle',
+    short: '5 rondas, $800 y rentas dobles. Sin subastas.',
+    duration: '~5 min',
+    playersLabel: '2–6 jug.',
+    winCondition: 'Mayor patrimonio en R5',
+    twist: '5 rondas, $800, rentas ×2 y sin subastas',
+    pace: 'caotico',
+    paceLabel: 'Caótico',
+    color: '#C9443A',
+    preset: { mode: 'duel', startingMoney: 800, maxRounds: 5, weatherEvents: false, auctionEnabled: false },
+  },
+  {
+    id: 'boom',
+    name: 'Bonanza',
+    icon: 'coin',
+    short: '12 rondas con $2000. La renta sube 10% por ronda.',
+    duration: '~10 min',
+    playersLabel: '2–6 jug.',
+    winCondition: 'Mayor patrimonio en R12',
+    twist: '$2,000 iniciales y renta +10% cada ronda',
+    pace: 'rapido',
+    paceLabel: 'Rápido',
+    color: '#B87A14',
+    preset: { mode: 'boom', startingMoney: 2000, maxRounds: 12, weatherEvents: true, auctionEnabled: true },
+  },
+  {
     id: 'sprint',
     name: 'Hora pico',
     icon: 'clock',
     short: '8 rondas sin subastas. Renta doble desde la ronda 5.',
-    preset: { mode:'sprint', startingMoney:1000, maxRounds:8, weatherEvents:true, auctionEnabled:false },
+    duration: '~8 min',
+    playersLabel: '2–6 jug.',
+    winCondition: 'Mayor patrimonio en R8',
+    twist: '8 rondas sin subastas; renta ×2 desde R5',
+    pace: 'caotico',
+    paceLabel: 'Caótico',
+    color: '#B3477B',
+    preset: { mode: 'sprint', startingMoney: 1000, maxRounds: 8, weatherEvents: true, auctionEnabled: false },
   },
   {
     id: 'coop',
     name: 'Cooperativo',
-    icon: 'trade',
+    icon: 'townhall',
     short: 'Unidos para restaurar el Centro Comunitario.',
+    duration: '~18 min',
+    playersLabel: '2–6 juntos',
+    winCondition: 'Juntar $2,500 en 25 rondas',
+    twist: 'Unidos para restaurar el Centro Comunitario',
+    pace: 'tranquilo',
+    paceLabel: 'Tranquilo',
+    color: '#2E7C99',
     preset: { mode: 'coop', startingMoney: 1500, maxRounds: 25, weatherEvents: true, auctionEnabled: false, coopTarget: 2500 },
   },
   {
@@ -439,6 +507,13 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     name: 'Por Equipos',
     icon: 'flag',
     short: 'Equipo Sol vs Equipo Río. Rentas $0 entre aliados.',
+    duration: '~20 min',
+    playersLabel: '4 o 6 · 2 eq.',
+    winCondition: 'Equipo Sol o Río líder en R25',
+    twist: 'Rentas $0 entre aliados del mismo equipo',
+    pace: 'equilibrado',
+    paceLabel: 'Equilibrado',
+    color: '#3B65B0',
     preset: { mode: 'teams', startingMoney: 1500, maxRounds: 25, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -446,6 +521,13 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     name: 'Fiesta del Valle',
     icon: 'festival',
     short: 'Estaciones, clima y ferias agrícolas.',
+    duration: '~20 min',
+    playersLabel: '2–6 jug.',
+    winCondition: 'Mayor patrimonio en R24',
+    twist: 'Ferias, estaciones y eventos del clima',
+    pace: 'caotico',
+    paceLabel: 'Caótico',
+    color: '#7B4FA3',
     preset: { mode: 'fiesta', startingMoney: 1600, maxRounds: 24, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -453,6 +535,13 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     name: 'Desafío Diario',
     icon: 'calendar',
     short: 'Semilla única del día para superar tu récord.',
+    duration: '~15 min',
+    playersLabel: '1 vs IA · Hoy',
+    winCondition: 'Supera tu récord diario en R18',
+    twist: 'Misma semilla y cartas del día para todos',
+    pace: 'equilibrado',
+    paceLabel: 'Equilibrado',
+    color: '#2A7B6F',
     preset: { mode: 'daily', startingMoney: 1500, maxRounds: 18, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -460,6 +549,14 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     name: 'Multijugador',
     icon: 'globe',
     short: 'Crea o únete a una sala privada con código.',
+    duration: '12–30 rondas',
+    playersLabel: '2–6 online',
+    winCondition: 'Según rondas o último en pie',
+    twist: 'Sala privada con código, enlace y espectadores',
+    pace: 'equilibrado',
+    paceLabel: 'A tu ritmo',
+    color: '#2B6E8C',
+    badge: 'Para jugar con amigos',
     preset: { mode: 'online', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
     isOnlineOnly: true,
   },

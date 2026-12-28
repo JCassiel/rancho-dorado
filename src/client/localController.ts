@@ -198,6 +198,24 @@ export class LocalController {
     const res = dispatchAction(this.state, actorId, msg, this.rng);
     if (!res) return;
     if (res.error) {
+      const actor = this.state.players.find((p) => p.id === actorId);
+      if (actor?.isBot) {
+        const fallback: ClientMessage | null =
+          this.state.phase === 'auction' ? { type: 'PASS_AUCTION' } :
+          this.state.phase === 'awaiting_buy' ? { type: 'DECLINE_PROPERTY' } :
+          this.state.phase === 'turn_end' ? { type: 'END_TURN' } :
+          this.state.phase === 'resolving_debt' ? { type: 'DECLARE_BANKRUPTCY' } :
+          null;
+        if (fallback && fallback.type !== msg.type) {
+          const fbRes = dispatchAction(this.state, actorId, fallback, this.rng);
+          if (fbRes && !fbRes.error) {
+            this.state = fbRes.state;
+            this.emit();
+            this.scheduleTimers();
+            return;
+          }
+        }
+      }
       if (actorId === this.getPlayerId()) this.onError(res.error);
       return;
     }
