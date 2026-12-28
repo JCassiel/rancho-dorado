@@ -51,7 +51,7 @@ try {
   watchErrors(mPage, 'mobile');
 
   await mPage.goto(BASE);
-  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.5.0');
+  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.5.1');
   await mPage.waitForSelector('#btn-start-local');
 
   // Verify 3D rotating character preview renders in lobby
@@ -201,6 +201,9 @@ try {
   await mPage.waitForSelector('.winner-stats-table');
   await mPage.waitForSelector('#btn-rematch');
   assert.equal(await mPage.locator('.winner-highlights > div').count(), 3, 'Winner highlights should have 3 cards');
+  const tblFit = await mPage.locator('.winner-table-wrap').evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+  console.log('Mobile .winner-table-wrap fit:', tblFit);
+  assert(tblFit.scrollWidth <= tblFit.clientWidth + 1, `Winner table overflows horizontally on 390x844: ${JSON.stringify(tblFit)}`);
   await shot(mPage, 'mobile-winner');
   await mCtx.close();
 

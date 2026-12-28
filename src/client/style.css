@@ -4085,16 +4085,21 @@ button.hud-money-pill:hover { filter: brightness(1.06); }
 }
 .winner-stats-table tr.is-winner-row td { background: #fff4cc; }
 .winner-stats-table td small { display: block; font-size: 10.5px; color: #6c4a2b; }
+.wst-short { display: none; }
 .wst-name { display: flex; align-items: center; gap: 6px; min-width: 112px; }
 .wst-in { color: #1b6b45; font-weight: 800; }
 .wst-out { color: #a63420 !important; font-weight: 700; }
 @media (max-width: 440px) {
-  .winner-stats-table { font-size: 11px; }
+  .wst-full { display: none; }
+  .wst-short { display: inline; }
+  .winner-stats-table { font-size: 10.5px; table-layout: auto; }
   .winner-stats-table th,
-  .winner-stats-table td { padding: 5px 4px; }
-  .winner-stats-table th { font-size: 10px; }
-  .wst-name { min-width: 86px; gap: 4px; }
-  .winner-stats-table td small { font-size: 9.5px; }
+  .winner-stats-table td { padding: 4px 2.5px; }
+  .winner-stats-table th { font-size: 9.5px; }
+  .wst-name { min-width: 0; gap: 3px; }
+  .wst-name img, .wst-name svg { width: 20px; height: 20px; flex-shrink: 0; }
+  .wst-name .pill-tag { white-space: nowrap; font-size: 9px; padding: 1px 4px; }
+  .winner-stats-table td small { font-size: 9px; }
 }
 @media (min-width: 960px) {
   body:has(.lobby-viewport) #toast-layer {

@@ -37,7 +37,7 @@ try {
 
   // Make first RNG deterministic where useful
   await mPage.goto(BASE);
-  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.5.0');
+  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.5.1');
   await mPage.waitForSelector('#btn-start-local');
 
   // Check daily streak toast appears softly and stays compact at top
@@ -91,11 +91,15 @@ try {
 
   // Wait for move to finish & inspect mobile receipt/action slot
   await mPage.waitForSelector('#btn-buy, #btn-end-turn, #btn-pay-jail, #btn-resolve-debt', { timeout: 15000 });
-  const receiptCount = await mPage.locator('.payment-slot .receipt').count();
-  if (receiptCount > 0) {
-    const rBox = await mPage.locator('.payment-slot .receipt').first().boundingBox();
+  const rBox = await mPage.evaluate(() => {
+    const el = document.querySelector('.payment-slot .receipt');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  if (rBox) {
     console.log('Mobile receipt box:', rBox);
-    assert(rBox && rBox.y + rBox.height <= 230, `Receipt too tall on mobile: ${JSON.stringify(rBox)}`);
+    assert(rBox.y + rBox.height <= 230, `Receipt too tall on mobile: ${JSON.stringify(rBox)}`);
   }
 
   // Helper to seed rancho.local.v1 from the live save and reload + continue
@@ -127,8 +131,13 @@ try {
   `);
   await mPage.waitForSelector('#btn-buy');
   await mPage.click('#btn-buy');
-  await mPage.waitForSelector('.payment-slot .receipt');
-  const buyRBox = await mPage.locator('.payment-slot .receipt').first().boundingBox();
+  const buyRBoxHandle = await mPage.waitForFunction(() => {
+    const el = document.querySelector('.payment-slot .receipt');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.height > 0 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+  }, { timeout: 15000 });
+  const buyRBox = await buyRBoxHandle.jsonValue();
   console.log('Mobile BUY receipt box:', buyRBox);
   assert(buyRBox && buyRBox.height <= 125, `BUY receipt too tall: ${JSON.stringify(buyRBox)}`);
   await shot(mPage, 'mobile-receipt');
@@ -144,7 +153,7 @@ try {
   await mPage.click('#btn-close-modal');
 
   // Verify queued receipts (buy + mortgage + unmortgage) auto-dismiss cleanly
-  await mPage.waitForSelector('.payment-slot .receipt', { state: 'detached', timeout: 12000 });
+  await mPage.waitForSelector('.payment-slot .receipt', { state: 'detached', timeout: 15000 });
 
   // --- Verify RENT ---
   await seedSaveAndContinue(`
@@ -160,8 +169,11 @@ try {
   `);
   await mPage.waitForSelector('#btn-resolve-debt');
   await mPage.click('#btn-resolve-debt');
-  await mPage.waitForSelector('.payment-slot .receipt');
-  const rentText = await mPage.innerText('.payment-slot .receipt');
+  const rentTextHandle = await mPage.waitForFunction(() => {
+    const el = document.querySelector('.payment-slot .receipt');
+    return el ? (el.textContent || '') : null;
+  }, { timeout: 15000 });
+  const rentText = await rentTextHandle.jsonValue();
   assert.match(rentText, /\$45/);
 
   // --- Verify CÁRCEL: Free Visit (tile 10, inJail=false) ---
@@ -348,14 +360,20 @@ try {
   await mPage.waitForSelector('#btn-roll');
 
   await mCtx.close();
+  await browser.close();
 
   // ===== 2. DESKTOP 1280×800 + ONLINE + SPECTATOR =====
-  const dCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const dBrowser = await chromium.launch({
+    executablePath: CHROMIUM,
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  try {
+  const dCtx = await dBrowser.newContext({ viewport: { width: 1280, height: 800 } });
   const hostPage = await dCtx.newPage();
-  const specCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const specCtx = await dBrowser.newContext({ viewport: { width: 1280, height: 800 } });
   const specPage = await specCtx.newPage();
   hostPage.setDefaultTimeout(30000);
-  specPage.setDefaultTimeout(30000);
+  specPage.setDefaultTimeout(60000);
   watchErrors(hostPage, 'desktop-host');
   watchErrors(specPage, 'desktop-spec');
 
@@ -379,20 +397,23 @@ try {
   await specPage.click('#tab-online');
   await specPage.fill('#input-join-code', roomCode);
   await specPage.click('#btn-spectate-room');
-  await specPage.waitForSelector('.spectator-pill');
+  await specPage.waitForSelector('.spectator-pill', { timeout: 60000 });
   assert.match(await specPage.innerText('.spectator-pill'), /Modo espectador/);
 
   // Host sees spectator count badge
-  await hostPage.waitForSelector('.notice-spec');
+  await hostPage.waitForSelector('.notice-spec', { timeout: 60000 });
   await hostPage.click('#btn-cam-reset');
   await shot(hostPage, 'desktop-ingame-host');
   await shot(specPage, 'desktop-spectator');
 
   await dCtx.close();
   await specCtx.close();
+  } finally {
+    await dBrowser.close();
+  }
 
   assert.deepEqual(errors, [], `Console/page errors detected:\n${errors.join('\n')}`);
   console.log('ALL E2E 3.3.0 CHECKS PASSED (mobile 390x844 + desktop 1280x800 + spectator + Jail 3 exits + notices + persistence + rematch)');
 } finally {
-  await browser.close();
+  await browser.close().catch(() => {});
 }

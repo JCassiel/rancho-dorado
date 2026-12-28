@@ -835,10 +835,10 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
             <tr>
               <th>#</th>
               <th>Jugador</th>
-              <th>Patrimonio</th>
-              <th>Vueltas</th>
+              <th><span class="wst-full">Patrimonio</span><span class="wst-short">Pat.</span></th>
+              <th><span class="wst-full">Vueltas</span><span class="wst-short">Vta.</span></th>
               <th>Rentas</th>
-              <th>Fincas / Obras</th>
+              <th><span class="wst-full">Fincas / Obras</span><span class="wst-short">F/O</span></th>
               <th>Cárcel</th>
             </tr>
           </thead>

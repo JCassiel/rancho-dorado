@@ -2,6 +2,11 @@
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Correo de la Feria y el Pregón del Rancho. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
+## Versión 3.5.1 · Tabla final móvil sin scroll horizontal
+
+- La tabla final de estadísticas (`.winner-stats-table`) compacta encabezados y celdas en pantallas `≤440px` (`Pat.`, `Vta.`, `F/O`) para mostrar las 7 columnas incluyendo **Cárcel** sin desplazamiento horizontal en `390×844`.
+- Estabilizada la verificación E2E del recibo de compra en `e2e-330.mjs`.
+
 ## Versión 3.5.0 · IA con personalidades, eventos y Cempasúchil
 
 - **IA más lista con 4 personalidades** (`Ahorrador`, `Inversionista`, `Constructor`, `Negociador`): bloqueo de monopolios rivales, sinergia de transportes, levantamiento automático de hipotecas y estrategia de cárcel tardía, visibles junto a la etiqueta `IA` en **Vecinos**.

@@ -203,6 +203,7 @@ export class CharacterPreview3D {
     this.pedestalMat.dispose();
     this.trimGeo.dispose();
     this.trimMat.dispose();
+    this.renderer?.forceContextLoss();
     this.renderer?.dispose();
     this.renderer = null;
     this.canvas.remove();
