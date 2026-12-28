@@ -49,7 +49,7 @@ import {
   renderTuristaBillsHtml,
   renderWinnerHtml,
 } from './ui/controls';
-import { renderLobby } from './ui/lobby';
+import { renderCharactersModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
 import { renderAchievementsModalHtml, renderSettingsModalHtml, renderTradeModalHtml } from './ui/modals';
 import { BOT_PERSONALITY_META, getBotPersonality } from '../shared/bots';
 import { getModeIconName, getSeasonIconName, getWeatherIconName, pxIcon, pxPortrait, type PixelIconName } from './ui/pixelArt';
@@ -69,7 +69,9 @@ type ModalType =
   | 'bank'
   | 'achievements'
   | 'settings'
-  | 'tutorial';
+  | 'tutorial'
+  | 'modes'
+  | 'characters';
 
 const QUICK_EMOTES = ['👍', '😄', '🎉', '😅', '🤝', '😮'] as const;
 const DEFAULT_HOUSE_RULES: HouseRules = {
@@ -107,7 +109,11 @@ let avatar: AvatarId = (saved?.avatar as AvatarId) || (profile.preferredAvatar a
 if (!AVATARS.some((a) => a.id === avatar)) avatar = 'fox';
 let lobbyTab: 'local' | 'online' = urlCode ? 'online' : 'local';
 let selectedMap: 'mexico'|'valle' = roster('mexico').some(a=>a.id===avatar)?'mexico':'valle';
-let selectedMode: GameMode = 'solo_bots';
+const initialLastMode = profile.lastMode && MODE_DESCRIPTIONS.some((m) => m.id === profile.lastMode && !m.isOnlineOnly)
+  ? profile.lastMode
+  : 'solo_bots';
+let selectedMode: GameMode = initialLastMode;
+let pickedMode: GameMode = initialLastMode;
 let botCount = 2;
 let shared = false;
 let moving = false;
@@ -1141,6 +1147,23 @@ function renderModalHtml(): string {
     titleIcon = 'trophy';
     title = 'Vitrina y progreso';
     body = renderAchievementsModalHtml(profile, achFilter, avatar);
+  } else if (activeModal === 'modes') {
+    titleIcon = 'sparkle';
+    title = 'Elige un modo';
+    body = renderModePickerModalHtml({
+      selectedMode: pickedMode,
+      shared,
+      map: selectedMap,
+    });
+  } else if (activeModal === 'characters') {
+    titleIcon = 'users';
+    title = 'Personajes y mapa';
+    body = renderCharactersModalHtml({
+      map: selectedMap,
+      name,
+      avatar,
+      profile,
+    });
   } else if (activeModal === 'settings') {
     titleIcon = 'gear';
     title = localCtrl?'Pausa · Partida guardada':'Ajustes y menú';
@@ -1248,12 +1271,18 @@ function renderModalHtml(): string {
 
   const isCardModal = activeModal === 'card' || activeModal === 'event';
   const isTileModal = activeModal === 'tile';
+  const isModesModal = activeModal === 'modes';
+  const isCharsModal = activeModal === 'characters';
+  const showBackBtn = ['modes', 'characters', 'achievements', 'settings', 'rules', 'tutorial'].includes(activeModal ?? '');
   return `
-    <div class="modal-backdrop${isCardModal ? ' is-card-backdrop' : ''}" id="modal-backdrop">
-      <div class="modal-sheet${isCardModal ? ' is-card-sheet' : ''}${isTileModal ? ' is-tile-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="modal-backdrop${isCardModal ? ' is-card-backdrop' : ''}${isModesModal ? ' is-modes-backdrop' : ''}" id="modal-backdrop">
+      <div class="modal-sheet${isCardModal ? ' is-card-sheet' : ''}${isTileModal ? ' is-tile-sheet' : ''}${isModesModal ? ' is-modes-sheet' : ''}${isCharsModal ? ' is-characters-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <div class="sheet-handle"></div>
         <div class="modal-header">
-          <span class="modal-title">${pxIcon(titleIcon, 20)} <span>${esc(title)}</span></span>
+          <div class="modal-header-left">
+            ${showBackBtn ? `<button type="button" class="modal-back-btn" id="btn-modal-back" aria-label="Volver">← Volver</button>` : ''}
+            <span class="modal-title">${pxIcon(titleIcon, 20)} <span>${esc(title)}</span></span>
+          </div>
           <button type="button" class="wood-icon-btn" id="btn-close-modal" aria-label="Cerrar">${pxIcon('cross', 18)}</button>
         </div>
         <div class="modal-body">${body}</div>
@@ -1315,6 +1344,96 @@ function bindModalEvents(container: HTMLElement): void {
     catch { showToast('Código de sala: '+state.roomCode); }
   });
   container.querySelector('#resume')?.addEventListener('click', closeModal);
+  container.querySelector('#btn-modal-back')?.addEventListener('click', closeModal);
+  container.querySelectorAll<HTMLButtonElement>('[data-pick-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.pickMode as GameMode;
+      if (!m) return;
+      audio.unlock();
+      audio.playClick();
+      pickedMode = m;
+      if (m !== 'online') {
+        selectedMode = m;
+        profile.lastMode = m;
+        saveProfile(profile);
+        if (m === 'teams' && botCount !== 5) botCount = 3;
+      }
+      const ml = root.querySelector<HTMLElement>('#modal-layer');
+      if (ml) {
+        const scrollTop = ml.querySelector('.mp-groups-scroll')?.scrollTop ?? 0;
+        ml.innerHTML = renderModalHtml();
+        bindModalEvents(ml);
+        const nextScroll = ml.querySelector('.mp-groups-scroll');
+        if (nextScroll) nextScroll.scrollTop = scrollTop;
+      } else {
+        renderLobbyView();
+      }
+    });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-play-picked-mode')?.addEventListener('click', (e) => {
+    const m = (e.currentTarget as HTMLButtonElement).dataset.playMode as GameMode;
+    audio.unlock();
+    audio.playClick();
+    if (m === 'online') {
+      lobbyTab = 'online';
+      activeModal = null;
+      renderLobbyView();
+      return;
+    }
+    selectedMode = m;
+    pickedMode = m;
+    lobbyTab = 'local';
+    profile.lastMode = m;
+    saveProfile(profile);
+    if (m === 'teams' && botCount !== 5) botCount = 3;
+    activeModal = null;
+    requestNewGame();
+  });
+  if (activeModal === 'characters') {
+    container.querySelectorAll<HTMLButtonElement>('[data-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const map = btn.dataset.map as 'mexico' | 'valle';
+        if (map === selectedMap) return;
+        selectedMap = map;
+        const mapRoster = roster(map);
+        avatar = (mapRoster.find((a) => isAvatarUnlocked(a, profile)) ?? mapRoster[0]).id;
+        profile.preferredAvatar = avatar;
+        saveProfile(profile);
+        audio.unlock();
+        audio.playClick();
+        renderLobbyView();
+      });
+    });
+    container.querySelector<HTMLInputElement>('#modal-input-name')?.addEventListener('input', (e) => {
+      const v = (e.target as HTMLInputElement).value;
+      name = v;
+      profile.playerName = v.trim() || undefined;
+      saveProfile(profile);
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-avatar]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = btn.dataset.avatar as AvatarId;
+        const def = AVATARS.find((x) => x.id === a);
+        if (def && !isAvatarUnlocked(def, profile)) {
+          showToast(def.unlockHint ?? `Requiere ${def.unlockSeeds} semillas`, 'info', 'shield');
+          return;
+        }
+        audio.unlock();
+        audio.playClick();
+        avatar = a;
+        profile.preferredAvatar = a;
+        saveProfile(profile);
+        renderLobbyView();
+      });
+    });
+    const modalPreviewSlot = container.querySelector<HTMLElement>('.svb-stage-3d');
+    if (modalPreviewSlot && lobbyPreview3d?.supported) {
+      const def = AVATARS.find((a) => a.id === avatar) ?? AVATARS[0];
+      modalPreviewSlot.innerHTML = '';
+      modalPreviewSlot.appendChild(lobbyPreview3d.canvas);
+      lobbyPreview3d.setAvatar(avatar, def.color, def.accentColor);
+    }
+  }
   container.querySelector('#chk-vibrate')?.addEventListener('change', (e) => {
     profile.settings.vibrate = (e.target as HTMLInputElement).checked;
     saveProfile(profile);
@@ -1877,6 +1996,9 @@ function renderLobbyView(): void {
         } else {
           lobbyTab = 'local';
           selectedMode = m;
+          pickedMode = m;
+          profile.lastMode = m;
+          saveProfile(profile);
           if (m === 'teams' && botCount !== 5) botCount = 3;
         }
         renderLobbyView();
@@ -1899,7 +2021,11 @@ function renderLobbyView(): void {
           renderLobbyView();
         }
       },
-      onStartLocal: requestNewGame,
+      onStartLocal: () => {
+        profile.lastMode = selectedMode;
+        saveProfile(profile);
+        requestNewGame();
+      },
       onJoinCodeChange: (c) => (joinCode = c),
       onCreateRoom: handleCreateRoom,
       onJoinRoom: handleJoinRoom,
@@ -1938,6 +2064,19 @@ function renderLobbyView(): void {
       },
       onOpenSettings: () => {
         activeModal = 'settings';
+        renderLobbyView();
+      },
+      onOpenModes: () => {
+        pickedMode = lobbyTab === 'online' ? 'online' : selectedMode;
+        activeModal = 'modes';
+        renderLobbyView();
+      },
+      onOpenCharacters: () => {
+        activeModal = 'characters';
+        renderLobbyView();
+      },
+      onOpenNavHome: () => {
+        activeModal = null;
         renderLobbyView();
       },
       onToggleMute: () => {

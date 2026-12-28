@@ -1,5 +1,5 @@
 import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
-import { MODE_DESCRIPTIONS } from '../../shared/content';
+import { MODE_DESCRIPTIONS, MODE_GROUPS } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
 import { getDailyMissions, getLevelFromXp, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
@@ -92,6 +92,9 @@ export interface LobbyCallbacks {
   onOpenAchievements: () => void;
   onOpenTutorial: () => void;
   onOpenSettings?: () => void;
+  onOpenModes?: () => void;
+  onOpenCharacters?: () => void;
+  onOpenNavHome?: () => void;
   onToggleMute: () => void;
 }
 
@@ -366,38 +369,27 @@ export function renderLobby(
             </button>
           </div>
 
-          <div class="field-group modes-hero-section">
-            <div class="modes-header-row">
-              <span class="field-label">Elige cómo jugar</span>
-              <span class="mode-swipe-hint" aria-hidden="true">Desliza para ver todos →</span>
-            </div>
-            <div class="mode-picker-grid" role="group" aria-label="Modos de juego">
-              ${allModes
-                .map((m) => {
-                  const isSelected = opts.tab === 'online' ? m.id === 'online' : m.id === activePreview.id;
-                  return `
-                  <button
-                    type="button"
-                    class="mode-card mode-tile ${isSelected ? 'selected' : ''}"
-                    data-mode="${m.id}"
-                    style="--mode-color:${m.color}"
-                    aria-pressed="${isSelected}"
-                  >
-                    <span class="mc-top">
-                      ${m.badge ? `<span class="mode-badge">${esc(m.badge)}</span>` : '<span></span>'}
-                      <span class="pace-chip pace-${m.pace}">${esc(m.paceLabel)}</span>
-                    </span>
-                    <span class="mc-head mt-head">
-                      <span class="mc-ico mt-ico" style="background:color-mix(in srgb, ${m.color} 16%, #fff5dd);">${pxIcon(getModeIconName(m.id), 22)}</span>
-                      <span class="mc-name mt-name">${esc(m.name)}</span>
-                    </span>
-                    <span class="mc-meta tabular">${esc(m.duration)} · ${esc(m.playersLabel)}</span>
-                    <span class="mc-rule mt-desc">${esc(m.twist)}</span>
-                    <span class="mc-win">Meta: ${esc(m.winCondition)}</span>
-                  </button>`;
-                })
-                .join('')}
-            </div>
+          <div class="field-group modes-quick-trigger">
+            <button
+              type="button"
+              class="mode-selector-btn"
+              id="btn-open-modes"
+              style="--mode-color:${activePreview.color}"
+              aria-haspopup="dialog"
+              aria-label="Modo: ${esc(activePreview.name)}. Cambiar modo de juego"
+            >
+              <span class="msb-ico" style="background:color-mix(in srgb, ${activePreview.color} 18%, #fff5dd);">
+                ${pxIcon(getModeIconName(activePreview.id), 26)}
+              </span>
+              <span class="msb-copy">
+                <span class="msb-title">Modo: <strong>${esc(activePreview.name)}</strong></span>
+                <span class="msb-meta tabular">
+                  <span class="pace-chip pace-${activePreview.pace}">${esc(activePreview.paceLabel)}</span>
+                  <span>${esc(activePreview.duration)} · ${esc(activePreview.playersLabel)}</span>
+                </span>
+              </span>
+              <span class="msb-action">Cambiar</span>
+            </button>
           </div>
 
           <div class="mode-preview-card" style="--mode-color:${activePreview.color}" aria-live="polite">
@@ -545,11 +537,13 @@ export function renderLobby(
           </button>
         </section>
       </main>
+      ${renderLobbyNavHtml('home', claimableCount)}
     </div>
   `;
 
   root.querySelector('#tab-local')?.addEventListener('click', () => cb.onTabChange('local'));
   root.querySelector('#tab-online')?.addEventListener('click', () => cb.onTabChange('online'));
+  root.querySelector('#btn-open-modes')?.addEventListener('click', () => cb.onOpenModes?.());
   root.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(btn=>btn.onclick=()=>cb.onMapChange(btn.dataset.map as MapId));
   root.querySelector<HTMLInputElement>('#input-name')?.addEventListener('input', (e) => {
     cb.onNameChange((e.target as HTMLInputElement).value);
@@ -580,4 +574,186 @@ export function renderLobby(
   root.querySelector('#btn-open-achievements')?.addEventListener('click', cb.onOpenAchievements);
   root.querySelector('#btn-open-tutorial')?.addEventListener('click', cb.onOpenTutorial);
   root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);
+  root.querySelector('#nav-home')?.addEventListener('click', () => cb.onOpenNavHome?.());
+  root.querySelector('#nav-modes')?.addEventListener('click', () => cb.onOpenModes?.());
+  root.querySelector('#nav-characters')?.addEventListener('click', () => cb.onOpenCharacters?.());
+  root.querySelector('#nav-achievements')?.addEventListener('click', cb.onOpenAchievements);
+  root.querySelector('#nav-settings')?.addEventListener('click', () => cb.onOpenSettings?.());
+}
+
+export type LobbyNavTab = 'home' | 'modes' | 'characters' | 'achievements' | 'settings';
+
+export function renderLobbyNavHtml(active: LobbyNavTab, claimableCount = 0): string {
+  return `
+    <nav class="lobby-bottom-nav" aria-label="Navegación principal">
+      <button type="button" class="lbn-item ${active === 'home' ? 'active' : ''}" id="nav-home" aria-current="${active === 'home' ? 'page' : 'false'}">
+        ${pxIcon('gamepad', 20)}
+        <span>Jugar</span>
+      </button>
+      <button type="button" class="lbn-item ${active === 'modes' ? 'active' : ''}" id="nav-modes" aria-current="${active === 'modes' ? 'page' : 'false'}">
+        ${pxIcon('sparkle', 20)}
+        <span>Modos</span>
+      </button>
+      <button type="button" class="lbn-item ${active === 'characters' ? 'active' : ''}" id="nav-characters" aria-current="${active === 'characters' ? 'page' : 'false'}">
+        ${pxIcon('users', 20)}
+        <span>Personajes</span>
+      </button>
+      <button type="button" class="lbn-item ${active === 'achievements' ? 'active' : ''}" id="nav-achievements" aria-current="${active === 'achievements' ? 'page' : 'false'}">
+        <span class="lbn-ico-wrap">
+          ${pxIcon('trophy', 20)}
+          ${claimableCount > 0 ? `<em class="nav-badge tabular" aria-label="${claimableCount} misiones listas para reclamar">${claimableCount}</em>` : ''}
+        </span>
+        <span>Logros</span>
+      </button>
+      <button type="button" class="lbn-item ${active === 'settings' ? 'active' : ''}" id="nav-settings" aria-current="${active === 'settings' ? 'page' : 'false'}">
+        ${pxIcon('gear', 20)}
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  `;
+}
+
+export function renderModePickerModalHtml(opts: {
+  selectedMode: GameMode;
+  shared: boolean;
+  map: MapId;
+}): string {
+  const availableModes = opts.shared
+    ? MODE_DESCRIPTIONS.filter((m) => m.id !== 'solo_bots')
+    : MODE_DESCRIPTIONS;
+  const active = availableModes.find((m) => m.id === opts.selectedMode) ?? availableModes[0];
+  const mapLabel = opts.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave';
+
+  return `
+    <div class="mp-picker-root">
+      <div class="mp-groups-scroll">
+        ${MODE_GROUPS.map((group) => {
+          const modes = availableModes.filter((m) => m.group === group.id);
+          if (!modes.length) return '';
+          return `
+            <section class="mp-group" aria-labelledby="mode-group-${group.id}">
+              <h3 class="mp-group-title" id="mode-group-${group.id}">${esc(group.label)}</h3>
+              <div class="mp-quick-grid">
+                ${modes.map((m) => {
+                  const isSelected = m.id === active.id;
+                  return `
+                    <button
+                      type="button"
+                      class="mp-quick-btn ${isSelected ? 'selected' : ''}"
+                      data-pick-mode="${m.id}"
+                      style="--mode-color:${m.color}"
+                      aria-pressed="${isSelected}"
+                    >
+                      <span class="mqb-ico" style="background:color-mix(in srgb, ${m.color} 16%, #fff5dd);">
+                        ${pxIcon(getModeIconName(m.id), 22)}
+                      </span>
+                      <span class="mqb-text">
+                        <span class="mqb-name">${esc(m.name)}</span>
+                        <span class="mqb-meta tabular">${esc(m.paceLabel)} · ${esc(m.duration)}</span>
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="mp-selected-detail" id="mp-selected-detail" style="--mode-color:${active.color}" aria-live="polite">
+        <div class="msd-head">
+          <span class="msd-ico" style="background:color-mix(in srgb, ${active.color} 18%, #fff5dd);">
+            ${pxIcon(getModeIconName(active.id), 26)}
+          </span>
+          <div class="msd-title-wrap">
+            <div class="msd-title-row">
+              <strong>${esc(active.name)}</strong>
+              <span class="pace-chip pace-${active.pace}">${esc(active.paceLabel)}</span>
+            </div>
+            <span class="msd-sub">${esc(active.playersLabel)} · ${mapLabel}</span>
+          </div>
+        </div>
+        <div class="msd-facts">
+          <div><small>Qué cambia</small><strong>${esc(active.twist)}</strong></div>
+          <div><small>Cuánto dura</small><strong class="tabular">${esc(active.duration)}${active.preset.maxRounds ? ` · ${active.preset.maxRounds} rondas` : ''}</strong></div>
+          <div><small>Cómo se gana</small><strong>${esc(active.winCondition)}</strong></div>
+        </div>
+        <button type="button" class="btn btn-primary btn-hero msd-play-btn" id="btn-play-picked-mode" data-play-mode="${active.id}">
+          ${pxIcon(active.isOnlineOnly ? 'globe' : 'wheat', 20)}
+          <span>${active.isOnlineOnly ? `Abrir ${esc(active.name)}` : `Jugar así · ${esc(active.name)}`}</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export function renderCharactersModalHtml(opts: {
+  map: MapId;
+  name: string;
+  avatar: AvatarId;
+  profile: PlayerProfile;
+}): string {
+  const selectedAvatarDef = AVATARS.find((a) => a.id === opts.avatar) ?? AVATARS[0];
+  return `
+    <div class="chars-modal-body">
+      <div class="field-group">
+        <span class="field-label">Elige el mapa</span>
+        <div class="map-picker">
+          <button type="button" data-map="valle" aria-pressed="${opts.map === 'valle'}">${pxIcon('barn', 24)} Valle del Agave</button>
+          <button type="button" data-map="mexico" aria-pressed="${opts.map === 'mexico'}">${pxIcon('coin', 24)} Barrio del Comal</button>
+        </div>
+        ${opts.map === 'mexico'
+          ? '<p class="barrio-tip">Sorpresas en el buzón y el pregón. Cada 3 adquisiciones ganas $75.</p>'
+          : '<p class="barrio-tip">Reúne un grupo de color y mejora tus fincas. Cada nivel te da $10 extra por vuelta.</p>'}
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="modal-input-name">Tu nombre en el pueblo</label>
+        <input
+          id="modal-input-name"
+          class="parchment-input"
+          type="text"
+          maxlength="${MAX_PLAYER_NAME_LENGTH}"
+          placeholder="Ej. Mateo, Elena, Cassiel..."
+          value="${esc(opts.name)}"
+          autocomplete="nickname"
+        />
+      </div>
+
+      <div class="selected-villager-banner" style="--p-color:${selectedAvatarDef.color};">
+        <div class="svb-stage-wrap">
+          <div class="svb-stage-3d" data-preview-avatar="${selectedAvatarDef.id}">${pxPortrait(selectedAvatarDef.id, 64)}</div>
+          <span class="svb-drag-hint">Arrastra 3D</span>
+        </div>
+        <div class="svb-text">
+          <div class="svb-title">
+            <strong>${esc(selectedAvatarDef.name)}</strong>
+            <span class="svb-role">${esc(selectedAvatarDef.title)}</span>
+          </div>
+          <div class="svb-quote"><b>${esc(selectedAvatarDef.personality)}</b> · “${esc(selectedAvatarDef.quote)}”</div>
+          ${selectedAvatarDef.perk ? `<div class="svb-perk">${pxIcon('star', 14)} <b>Ventaja:</b> ${esc(selectedAvatarDef.perk)}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="avatar-picker-grid">
+        ${roster(opts.map).map((a) => {
+          const unlocked = isAvatarUnlocked(a, opts.profile);
+          return `
+          <button
+            type="button"
+            class="avatar-tile ${a.id === opts.avatar ? 'selected' : ''} ${unlocked ? '' : 'is-locked'}"
+            data-avatar="${a.id}"
+            style="--p-color:${a.color};"
+            aria-label="${esc(a.name)} — ${unlocked ? esc(a.title) : esc(a.unlockHint || 'Bloqueado')}"
+            aria-pressed="${a.id === opts.avatar}"
+            ${unlocked ? '' : `title="${esc(a.unlockHint || 'Desbloqueable jugando')}" disabled`}
+          >
+            <span class="at-portrait">${pxPortrait(a.id, 42)}${unlocked ? '' : '<em class="lock-chip" aria-hidden="true">★</em>'}</span>
+            <span class="at-name">${esc(a.name)}</span>
+            <span class="at-role">${unlocked ? esc(a.title.split(' ')[0]) : `${a.unlockSeeds} sem.`}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
 }

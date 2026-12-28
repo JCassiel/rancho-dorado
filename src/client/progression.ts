@@ -64,6 +64,7 @@ export interface ProfileSettings {
 export interface PlayerProfile {
   playerName?: string;
   preferredAvatar?: AvatarId;
+  lastMode?: GameMode;
   equippedTitle?: string;
   equippedEffect?: number;
   seeds: number;

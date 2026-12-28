@@ -384,6 +384,14 @@ export function createActiveEvent(def: FestivalDef, currentRound: number): Activ
 }
 
 export type ModePace = 'tranquilo' | 'equilibrado' | 'rapido' | 'caotico';
+export type ModeGroupId = 'start' | 'fast' | 'friends' | 'special';
+
+export const MODE_GROUPS: { id: ModeGroupId; label: string }[] = [
+  { id: 'start', label: 'Para empezar' },
+  { id: 'fast', label: 'Partidas rápidas' },
+  { id: 'friends', label: 'Con amigos' },
+  { id: 'special', label: 'Especiales' },
+];
 
 export interface ModeDescription {
   id: GameMode;
@@ -397,6 +405,7 @@ export interface ModeDescription {
   pace: ModePace;
   paceLabel: string;
   color: string;
+  group: ModeGroupId;
   badge?: string;
   preset: Partial<GameConfig>;
   isOnlineOnly?: boolean;
@@ -415,6 +424,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'equilibrado',
     paceLabel: 'Equilibrado',
     color: '#3F8B4F',
+    group: 'start',
     badge: 'Recomendado',
     preset: { mode: 'solo_bots', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
   },
@@ -430,6 +440,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'tranquilo',
     paceLabel: 'Tranquilo',
     color: '#D48A1E',
+    group: 'start',
     preset: { mode: 'classic', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -444,6 +455,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'rapido',
     paceLabel: 'Rápido',
     color: '#E06D2B',
+    group: 'fast',
     preset: { mode: 'quick', startingMoney: 1200, maxRounds: 20, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -458,6 +470,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'caotico',
     paceLabel: 'Caótico',
     color: '#C9443A',
+    group: 'fast',
     preset: { mode: 'duel', startingMoney: 800, maxRounds: 5, weatherEvents: false, auctionEnabled: false },
   },
   {
@@ -472,6 +485,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'rapido',
     paceLabel: 'Rápido',
     color: '#B87A14',
+    group: 'fast',
     preset: { mode: 'boom', startingMoney: 2000, maxRounds: 12, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -486,6 +500,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'caotico',
     paceLabel: 'Caótico',
     color: '#B3477B',
+    group: 'fast',
     preset: { mode: 'sprint', startingMoney: 1000, maxRounds: 8, weatherEvents: true, auctionEnabled: false },
   },
   {
@@ -500,6 +515,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'tranquilo',
     paceLabel: 'Tranquilo',
     color: '#2E7C99',
+    group: 'friends',
     preset: { mode: 'coop', startingMoney: 1500, maxRounds: 25, weatherEvents: true, auctionEnabled: false, coopTarget: 2500 },
   },
   {
@@ -514,6 +530,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'equilibrado',
     paceLabel: 'Equilibrado',
     color: '#3B65B0',
+    group: 'friends',
     preset: { mode: 'teams', startingMoney: 1500, maxRounds: 25, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -528,6 +545,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'caotico',
     paceLabel: 'Caótico',
     color: '#7B4FA3',
+    group: 'special',
     preset: { mode: 'fiesta', startingMoney: 1600, maxRounds: 24, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -542,6 +560,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'equilibrado',
     paceLabel: 'Equilibrado',
     color: '#2A7B6F',
+    group: 'special',
     preset: { mode: 'daily', startingMoney: 1500, maxRounds: 18, weatherEvents: true, auctionEnabled: true },
   },
   {
@@ -556,6 +575,7 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     pace: 'equilibrado',
     paceLabel: 'A tu ritmo',
     color: '#2B6E8C',
+    group: 'friends',
     badge: 'Para jugar con amigos',
     preset: { mode: 'online', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
     isOnlineOnly: true,
