@@ -51,7 +51,7 @@ try {
   watchErrors(mPage, 'mobile');
 
   await mPage.goto(BASE);
-  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.7.0');
+  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.7.1');
   await mPage.waitForSelector('#btn-start-local');
 
   // Verify 3D rotating character preview renders in lobby
@@ -143,7 +143,7 @@ try {
   await mPage.evaluate(() => window.__diceObs?.disconnect());
   console.log('Mobile DICE pill box:', diceCap.box, `${((diceCap.box.height / 844) * 100).toFixed(1)}%`, 'movingBarCount:', diceCap.movingBarCount);
   assert.equal(diceCap.movingBarCount, 0, '.moving-dice-bar must be removed');
-  assert(diceCap.box.y < 140, `Dice pill should be at top of screen: ${JSON.stringify(diceCap.box)}`);
+  assert(diceCap.box.y > 400, `Dice pill should sit cleanly above bottom dock: ${JSON.stringify(diceCap.box)}`);
   assert(diceCap.box.height <= 64, `Dice pill too tall: ${JSON.stringify(diceCap.box)}`);
   await mPage.screenshot({ path: `${CAP_DIR}/mobile-dice-roll.png` });
   await mPage.waitForSelector('#btn-buy, #btn-end-turn, #btn-pay-jail, #btn-resolve-debt', { timeout: 15000 });

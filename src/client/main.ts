@@ -153,6 +153,7 @@ let world3d: RanchoWorld3D | null = null;
 let gameShellMounted = false;
 let isAutoFollowing = true;
 let fxLayerEl: HTMLElement | null = null;
+let diceLayerEl: HTMLElement | null = null;
 let hudLayerEl: HTMLElement | null = null;
 let modalLayerEl: HTMLElement | null = null;
 let returnFocus = '';
@@ -438,8 +439,8 @@ function handleIncomingState(nextState: GameState): void {
     const roller = prev && state.lastDice
       ? state.players.find((p) => p.stats.turnsTaken > (prev.players.find((old) => old.id === p.id)?.stats.turnsTaken ?? p.stats.turnsTaken))
       : undefined;
-    if (roller && state.lastDice && fxLayerEl) {
-      showRoll(fxLayerEl, state.lastDice, {
+    if (roller && state.lastDice && diceLayerEl) {
+      showRoll(diceLayerEl, state.lastDice, {
         playerName: roller.name,
         persist: animate,
         fast: Boolean(profile.settings.fastAnimations),
@@ -555,7 +556,7 @@ function handleIncomingState(nextState: GameState): void {
             }
           }
           renderHudAndModal();
-          dismissRoll(fxLayerEl, profile.settings.fastAnimations ? 850 : 1350);
+          dismissRoll(diceLayerEl, profile.settings.fastAnimations ? 850 : 1350);
         },
       );
     }
@@ -674,10 +675,12 @@ function mountGameShell(): void {
       <div id="fx-overlay"></div>
       <div id="hud-layer"></div>
       <div id="modal-layer"></div>
+      <div id="dice-layer"></div>
     </div>
   `;
   const vp = root.querySelector<HTMLElement>('#viewport-3d')!;
   fxLayerEl = root.querySelector<HTMLElement>('#fx-overlay');
+  diceLayerEl = root.querySelector<HTMLElement>('#dice-layer');
   hudLayerEl = root.querySelector<HTMLElement>('#hud-layer');
   modalLayerEl = root.querySelector<HTMLElement>('#modal-layer');
   ensureToastLayer();
@@ -753,6 +756,7 @@ function unmountGameShell(): void {
   }
   gameShellMounted = false;
   fxLayerEl = null;
+  diceLayerEl = null;
   hudLayerEl = null;
   modalLayerEl = null;
   toastLayerEl = null;
@@ -2122,6 +2126,12 @@ function renderHudAndModal(): void {
       </nav>
     </footer>
   `;
+
+  const dockEl = hudLayerEl.querySelector<HTMLElement>('.hud-dock-wrap');
+  if (dockEl) {
+    const dockH = Math.ceil(dockEl.getBoundingClientRect().height);
+    if (dockH > 0) document.documentElement.style.setProperty('--dock-h', `${dockH}px`);
+  }
 
   if (focusId && !activeModal) document.getElementById(focusId)?.focus({preventScroll:true});
   const counter=hudLayerEl.querySelector<HTMLElement>('.hud-money-pill strong');

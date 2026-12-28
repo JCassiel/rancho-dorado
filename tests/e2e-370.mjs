@@ -40,7 +40,7 @@ try {
   watchErrors(p, 'mobile');
 
   await p.goto(BASE);
-  assert.equal(await p.getAttribute('meta[name=app-version]', 'content'), '3.7.0');
+  assert.equal(await p.getAttribute('meta[name=app-version]', 'content'), '3.7.1');
   await p.waitForSelector('#btn-start-local');
 
   // Verify initial menu music theme
@@ -179,9 +179,9 @@ try {
   await p.screenshot({ path: `${CAP_DIR}/mobile-dice-doubles.png` });
   await p.evaluate(() => window.__dObs?.disconnect());
   console.log('Persistent dice card (doubles):', dInfo);
-  assert.match(dInfo.txt, /Cassiel sacó \d+/, `Dice card should show player name + total: ${dInfo.txt}`);
+  assert.match(dInfo.txt, /Cassiel sacó\d+/, `Dice card should show player name + total: ${dInfo.txt}`);
   assert.match(dInfo.txt, /¡Dobles!/, `Doubles roll should celebrate ¡Dobles!: ${dInfo.txt}`);
-  assert(dInfo.y < 140 && dInfo.h <= 64, `Dice card should stay compact at top: ${JSON.stringify(dInfo)}`);
+  assert(dInfo.y > 400 && dInfo.h <= 64, `Dice card should sit cleanly above dock: ${JSON.stringify(dInfo)}`);
   // Wait for walk to finish and confirm dice card eventually auto-dismisses
   await p.waitForSelector('#btn-buy, #btn-end-turn, #btn-pay-jail, #btn-resolve-debt', { timeout: 15000 });
   await p.waitForSelector('.roll-result', { state: 'detached', timeout: 8000 });
@@ -292,4 +292,4 @@ try {
 }
 
 assert.deepEqual(errors, [], `Console/page errors detected:\n${errors.join('\n')}`);
-console.log('ALL E2E 3.7.0 CHECKS PASSED (mobile 390x844 + desktop 1280x800)');
+console.log('ALL E2E 3.7.1 CHECKS PASSED (mobile 390x844 + desktop 1280x800)');

@@ -4584,4 +4584,159 @@ html[data-contrast='high'] .hud-event-chip {
   opacity: 1 !important;
 }
 
+/* ============================================================
+   Rancho Bravío v3.7.1 · Zona dedicada #dice-layer sin solape
+   ============================================================ */
+#dice-layer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--dock-h, 112px) + 12px + var(--safe-bottom));
+  top: auto;
+  transform: translateX(-50%);
+  z-index: 98;
+  pointer-events: none;
+  max-width: calc(100vw - 16px);
+  display: flex;
+  justify-content: center;
+  transition: bottom 0.2s ease, top 0.2s ease;
+}
 
+/* On mobile, move dice pill into dimmed top space when a bottom-sheet modal is open */
+@media (max-width: 1023px) {
+  body:has(#modal-layer.open) #dice-layer {
+    bottom: auto;
+    top: calc(10px + var(--safe-top));
+  }
+  /* Keep top toasts cleanly below .game-notices chips (e.g. Barrio del Comal) */
+  body:has(.game-notices .hud-event-chip) #toast-layer {
+    top: calc(96px + var(--safe-top));
+  }
+}
+
+/* On desktop, anchor dice pill in bottom-left of #viewport-3d away from sidebar & top toasts */
+@media (min-width: 1024px) {
+  #dice-layer {
+    left: 18px;
+    bottom: 18px;
+    top: auto;
+    transform: none;
+    max-width: calc(100vw - 444px);
+    justify-content: flex-start;
+  }
+}
+
+#dice-layer .roll-result {
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 16px;
+  background: rgba(34, 22, 14, 0.90);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff8da;
+  border: 2px solid rgba(255, 218, 105, 0.72);
+  box-shadow: 0 6px 18px rgba(18, 9, 4, 0.42);
+  animation: dicePillInV2 .2s ease-out;
+  transition: opacity .26s ease, transform .26s ease;
+}
+#dice-layer .roll-result.is-fading {
+  opacity: 0;
+  transform: translateY(6px);
+}
+@keyframes dicePillInV2 {
+  from { opacity: 0; transform: translateY(10px) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#dice-layer .roll-result .rr-dice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  width: auto;
+  height: auto;
+  animation: none;
+}
+#dice-layer .roll-result .die-face {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #fffdf4 0%, #f5e6c4 100%);
+  color: #3c200f;
+  border: 1.5px solid #6b3f1d;
+  box-shadow: 0 2px 0 #c99748;
+  animation: diceDropBounce .55s cubic-bezier(.22, .9, .32, 1) both;
+}
+#dice-layer .roll-result .rr-plus {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  width: auto;
+  height: auto;
+  animation: none;
+  color: #f7d98b;
+  font: 800 14px/1 var(--font-display);
+  padding: 0;
+}
+#dice-layer .roll-result .rr-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+  overflow: visible;
+  padding: 0;
+}
+#dice-layer .roll-result .rr-who {
+  display: inline;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  width: auto;
+  height: auto;
+  animation: none;
+  color: #fff6d9;
+  font: 700 13px/1 var(--font-body);
+  max-width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#dice-layer .roll-result .rr-total {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: #ffd565;
+  color: #361b0c;
+  font: 800 18px/1 var(--font-display);
+  box-shadow: 0 2px 0 #b37817;
+}
+#dice-layer .roll-result b {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  margin-left: 2px;
+  background: #ffd565;
+  color: #492616;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(24, 12, 6, 0.25);
+  animation: tumble .35s .22s both;
+}

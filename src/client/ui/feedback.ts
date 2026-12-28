@@ -167,20 +167,33 @@ export function showRoll(
   result.role = 'status';
   result.setAttribute('aria-label', `${name ? `${name} sacó ` : 'Dados: '}${a} y ${b}, total ${total}${isDoubles ? ', dobles' : ''}`);
 
+  const diceGroup = document.createElement('span');
+  diceGroup.className = 'rr-dice';
   const d1 = document.createElement('span');
   d1.className = 'die-face';
   d1.textContent = String(a);
+  const plus = document.createElement('span');
+  plus.className = 'rr-plus';
+  plus.setAttribute('aria-hidden', 'true');
+  plus.textContent = '+';
   const d2 = document.createElement('span');
   d2.className = 'die-face';
   d2.textContent = String(b);
+  diceGroup.appendChild(d1);
+  diceGroup.appendChild(plus);
+  diceGroup.appendChild(d2);
+
   const label = document.createElement('span');
   label.className = 'rr-label';
-  if (name) label.append(`${name} sacó `);
+  const who = document.createElement('span');
+  who.className = 'rr-who';
+  who.textContent = name ? `${name} sacó` : 'Total';
   const strong = document.createElement('strong');
+  strong.className = 'rr-total';
   strong.textContent = String(total);
+  label.appendChild(who);
   label.appendChild(strong);
-  result.appendChild(d1);
-  result.appendChild(d2);
+  result.appendChild(diceGroup);
   result.appendChild(label);
 
   if (isDoubles) {
