@@ -2,6 +2,14 @@
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Correo de la Feria y el Pregón del Rancho. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
+## Versión 3.7.0 · Cartas coleccionables, dados persistentes, música original y tablero despejado
+
+- **Eliminada la franja superior `#route`** en celular y escritorio para que el tablero gane espacio.
+- **Tarjetas de propiedad coleccionables:** ilustraciones SVG originales distintas por cada uno de los 8 grupos, transportes y servicios ([`postcard.ts`](src/client/ui/postcard.ts)), cuadrícula de rentas completa de 2 columnas + hipoteca **sin scroll vertical en `390×844`**, estado visual (`Tuya`/`De X`/`Disponible`/`Hipotecada`), acciones directas y cierre deslizando hacia abajo (*swipe-down*).
+- **Cartas reales de Gaceta / Pregón / Correo y Eventos del Valle:** tarjeta protagonista con icono grande, efecto destacado (`+$`, `−$`, avance, cárcel), texto completo en letra legible y cierre con botón **Continuar** o tocando fuera.
+- **Tarjetita de dados persistente:** muestra «`<Nombre> sacó N`» con las dos caras (y `¡Dobles!`) arriba durante todo el recorrido y resolución de la casilla antes de desvanecerse sola.
+- **Música procedural 100 % original (sin pistas con copyright):** se amplió la partitura Web Audio original con 3 nuevas voces (`marimba`, `arpa`, `campana`), estado `event` (*Feria del Valle*) y temas diferenciados por mapa y fase (`valsecito_menu`, `son_del_valle`, `cumbia_del_barrio`, `feria_del_valle`, `trato_de_plaza`, `pulso_subasta`, `celda_menor`, `tension_deuda`, `recta_final`, `diana_victoria`, `despedida_suave`). Licencia: código y composición propios del proyecto Rancho Bravío, sin muestras externas.
+
 ## Versión 3.6.0 · Dados arriba y cuadros ultra-compactos
 
 - **Dados arriba estilo Monopoly:** se eliminó la barra inferior `.moving-dice-bar`; los dados aparecen brevemente arriba (`.roll-result`) con caída, giro y doble rebote, total compacto y desvanecimiento automático para no tapar el tablero ni tu ficha.

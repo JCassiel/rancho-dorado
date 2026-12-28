@@ -19,7 +19,7 @@ import {
   ownsFullGroup,
 } from '../../shared/engine';
 import { BOT_PERSONALITY_META, getBotPersonality } from '../../shared/bots';
-import type { CardEffect, GameState, LastCardDrawn, MapId } from '../../shared/types';
+import type { ActiveEvent, CardEffect, GameState, LastCardDrawn, MapId } from '../../shared/types';
 import { getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
 
 function groupSeal(tile: ReturnType<typeof tilesFor>[number]) {
@@ -314,18 +314,50 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId): 
   const isChance = lastCard.card.deck === 'chance';
   const iconKey = (lastCard.card.icon || 'card') as PixelIconName;
   const badge = cardEffectBadge(lastCard.card.effect, map);
+  const deckLabel = isChance
+    ? (map === 'mexico' ? 'Pregón del Barrio' : 'Pregón del Rancho')
+    : (map === 'mexico' ? 'Buzón de la Plaza' : 'Correo de la Feria');
   return `
-    <div class="drawn-card-showcase is-compact ${isChance ? 'deck-chance' : 'deck-community'}">
-      <div class="dc-compact-head">
-        <span class="dc-mini-ico">${pxIcon(iconKey, 24)}</span>
-        <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
+    <div class="drawn-card-showcase is-hero-card ${isChance ? 'deck-chance' : 'deck-community'}">
+      <div class="dc-ribbon">
+        ${pxIcon(isChance ? 'board' : 'mailbox', 16)}
+        <span>${deckLabel}</span>
+      </div>
+      <div class="dc-hero-effect tone-${badge.tone}">
+        <span class="dc-art-badge">${pxIcon(iconKey, 42)}</span>
         <span class="card-effect-pill tone-${badge.tone}">${esc(badge.label)}</span>
       </div>
+      <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
       <p class="dc-body">${esc(lastCard.card.text)}</p>
-      <div class="dc-compact-foot">
-        <span class="dc-who">${esc(lastCard.playerName)}</span>
-        <button type="button" class="btn btn-primary" id="btn-dismiss-card">Entendido</button>
+      <div class="dc-who">Carta para <strong>${esc(lastCard.playerName)}</strong></div>
+      <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
+        ${pxIcon('check', 18)} <span>Continuar</span>
+      </button>
+    </div>
+  `;
+}
+
+export function renderEventCardHtml(event: ActiveEvent): string {
+  const iconKey = (event.icon || 'festival') as PixelIconName;
+  const pct = Math.round((event.rentMultiplier - 1) * 100);
+  const effectLabel = pct === 0 ? 'Evento activo' : pct > 0 ? `Rentas +${pct}%` : `Rentas ${pct}%`;
+  const tone = pct > 0 ? 'bad' : pct < 0 ? 'good' : 'info';
+  return `
+    <div class="drawn-card-showcase is-hero-card deck-event">
+      <div class="dc-ribbon">
+        ${pxIcon('festival', 16)}
+        <span>Evento del Valle · hasta R${event.expiresRound}</span>
       </div>
+      <div class="dc-hero-effect tone-${tone}">
+        <span class="dc-art-badge">${pxIcon(iconKey, 42)}</span>
+        <span class="card-effect-pill tone-${tone}">${esc(effectLabel)}</span>
+      </div>
+      <h3 class="dc-title">${esc(event.title)}</h3>
+      <p class="dc-body">${esc(event.description)}</p>
+      <div class="dc-who">Afecta a todos los vecinos hasta el próximo evento</div>
+      <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
+        ${pxIcon('check', 18)} <span>Continuar</span>
+      </button>
     </div>
   `;
 }
@@ -340,7 +372,6 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
   const isMine = prop?.ownerId === myPlayerId;
   const isPendingBuyHere = isMyTurn && state.phase === 'awaiting_buy' && state.pendingTileId === tileId;
   const groupMeta = tile.group ? GROUP_META[tile.group] : undefined;
-  const stageName = prop ? stagesFor(state.config.map)[Math.min(5, Math.max(0, prop.level))] : '';
 
   let actions = '';
   let buildHint = '';
@@ -433,53 +464,75 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
     `;
   }
 
-  return `
-    <div class="tile-inspector">
-      <div class="ti-hero" style="border-top:14px solid ${groupMeta?.color ?? '#865138'}">
-        ${postcard(tile,state.config.map,prop?.level ?? 0)}
-        <div class="ti-zone">Zona: ${esc(tile.zone)}</div>
-        ${
-          groupMeta
-            ? `<div class="ti-group-pill" style="background:${groupMeta.color};">${groupSeal(tile)} Grupo ${esc(state.config.map==='mexico' ? tile.zone : groupMeta.name)}</div>`
-            : ''
-        }
+  const statusBadge = prop?.mortgaged
+    ? `<span class="deed-status-badge is-mortgaged">Hipotecada</span>`
+    : isMine
+      ? `<span class="deed-status-badge is-mine">Tuya</span>`
+      : owner
+        ? `<span class="deed-status-badge is-rival">De ${esc(owner.name)}</span>`
+        : tile.price
+          ? `<span class="deed-status-badge is-free">Disponible</span>`
+          : '';
+  const st = stagesFor(state.config.map);
+  const canTradeMine = isMine && prop && prop.level === 0 && !prop.mortgaged && tile.price != null;
+  const rentGridHtml = tile.rents
+    ? `<div class="rent-grid tabular">
+        <div class="rent-cell ${owner && !prop?.mortgaged && (prop?.level ?? 0) === 0 ? 'is-active-lvl' : ''}"><span>Base</span><strong>$${tile.rents[0]}</strong></div>
+        <div class="rent-cell"><span>Región ×2</span><strong>$${tile.rents[0] * 2}</strong></div>
+        <div class="rent-cell ${owner && !prop?.mortgaged && prop?.level === 1 ? 'is-active-lvl' : ''}"><span>1 · ${esc(st[1])}</span><strong>$${tile.rents[1]}</strong></div>
+        <div class="rent-cell ${owner && !prop?.mortgaged && prop?.level === 2 ? 'is-active-lvl' : ''}"><span>2 · ${esc(st[2])}</span><strong>$${tile.rents[2]}</strong></div>
+        <div class="rent-cell ${owner && !prop?.mortgaged && prop?.level === 3 ? 'is-active-lvl' : ''}"><span>3 · ${esc(st[3])}</span><strong>$${tile.rents[3]}</strong></div>
+        <div class="rent-cell ${owner && !prop?.mortgaged && prop?.level === 4 ? 'is-active-lvl' : ''}"><span>4 · ${esc(st[4])}</span><strong>$${tile.rents[4]}</strong></div>
+        <div class="rent-cell ${owner && !prop?.mortgaged && prop?.level === 5 ? 'is-active-lvl' : ''}"><span>5 · ${esc(st[5])}</span><strong>$${tile.rents[5]}</strong></div>
+        <div class="rent-cell is-mort-cell"><span>Hipoteca</span><strong>$${getMortgageValue(tile)}</strong></div>
       </div>
-      ${tile.description ? `<p class="ti-desc">${esc(tile.description)}</p>` : ''}
+      <p class="ti-mortgage-note tabular">Levantar hipoteca: <strong>$${getUnmortgageCost(tile)}</strong> (+10%) · $0 renta hipotecada.</p>`
+    : tile.type === 'station'
+      ? `<div class="rent-grid tabular">
+          <div class="rent-cell"><span>1 ruta</span><strong>$25</strong></div>
+          <div class="rent-cell"><span>2 rutas</span><strong>$50</strong></div>
+          <div class="rent-cell"><span>3 rutas</span><strong>$100</strong></div>
+          <div class="rent-cell"><span>4 rutas</span><strong>$200</strong></div>
+          <div class="rent-cell is-mort-cell" style="grid-column:span 2"><span>Hipoteca</span><strong>$${getMortgageValue(tile)} · Levantar $${getUnmortgageCost(tile)}</strong></div>
+        </div>`
+      : tile.type === 'utility'
+        ? `<div class="rent-grid tabular">
+            <div class="rent-cell"><span>1 servicio</span><strong>Dados ×4</strong></div>
+            <div class="rent-cell"><span>2 servicios</span><strong>Dados ×10</strong></div>
+            <div class="rent-cell is-mort-cell" style="grid-column:span 2"><span>Hipoteca</span><strong>$${getMortgageValue(tile)} · Levantar $${getUnmortgageCost(tile)}</strong></div>
+          </div>`
+        : '';
+
+  return `
+    <div class="tile-inspector deed-card ${prop?.mortgaged ? 'is-mortgaged' : ''}" style="--deed-color:${groupMeta?.color ?? '#865138'}">
+      <div class="ti-hero">
+        ${postcard(tile, state.config.map, prop?.level ?? 0)}
+        <div class="ti-hero-meta">
+          ${
+            groupMeta
+              ? `<span class="ti-group-pill" style="background:${groupMeta.color};">${groupSeal(tile)} ${esc(state.config.map === 'mexico' ? tile.zone : groupMeta.name)}</span>`
+              : `<span class="ti-group-pill" style="background:#865138;">${esc(tile.zone)}</span>`
+          }
+          ${statusBadge}
+        </div>
+      </div>
       ${
         tile.price
-          ? `<div class="kv-row"><span>Precio</span><strong class="tabular ti-price-big">$${tile.price}</strong></div>
-            <div class="kv-row">
-              <span>Dueño</span>
-              ${
-                owner
-                  ? `<strong class="owner-inline">
-                      <span class="owner-swatch" style="background:${owner.color};"></span>
-                      ${pxPortrait(owner.avatar, 22)}
-                      <span>${esc(owner.name)}${isMine ? ' (tú)' : ''}</span>
-                    </strong>`
-                  : `<span class="owner-available-pill">Sin dueño · Disponible</span>`
-              }
-            </div>
-            ${owner && tile.type === 'property' ? `<div class="kv-row"><span>Etapa 3D</span><strong>${prop?.mortgaged ? 'Hipotecada' : `${stageName} (Niv. ${prop?.level ?? 0})`}</strong></div>` : ''}`
-          : ''
+          ? `<div class="ti-summary-bar tabular">
+              <span><strong>$${tile.price}</strong><small>Precio</small></span>
+              <span><strong>${owner ? `${esc(owner.name)}` : 'Libre'}</strong><small>Dueño</small></span>
+              <span><strong>${prop?.mortgaged ? 'Hip.' : tile.type === 'property' ? `N${prop?.level ?? 0}` : '—'}</strong><small>Nivel</small></span>
+            </div>`
+          : tile.description ? `<p class="ti-desc">${esc(tile.description)}</p>` : ''
       }
-      ${
-        tile.rents
-          ? `<table class="rent-table">
-              <tr class="${owner && !prop?.mortgaged && (prop?.level ?? 0) === 0 ? 'is-active-lvl' : ''}"><td>Base (×2 con región completa)</td><td class="tabular">$${tile.rents[0]}</td></tr>
-              <tr class="${owner && !prop?.mortgaged && prop?.level === 1 ? 'is-active-lvl' : ''}"><td>${pxIcon('seed', 15)} 1 · ${stagesFor(state.config.map)[1]}</td><td class="tabular">$${tile.rents[1]}</td></tr>
-              <tr class="${owner && !prop?.mortgaged && prop?.level === 2 ? 'is-active-lvl' : ''}"><td>${pxIcon('barn', 15)} 2 · ${stagesFor(state.config.map)[2]}</td><td class="tabular">$${tile.rents[2]}</td></tr>
-              <tr class="${owner && !prop?.mortgaged && prop?.level === 3 ? 'is-active-lvl' : ''}"><td>${pxIcon('silo', 15)} 3 · ${stagesFor(state.config.map)[3]}</td><td class="tabular">$${tile.rents[3]}</td></tr>
-              <tr class="${owner && !prop?.mortgaged && prop?.level === 4 ? 'is-active-lvl' : ''}"><td>${pxIcon('house', 15)} 4 · ${stagesFor(state.config.map)[4]}</td><td class="tabular">$${tile.rents[4]}</td></tr>
-              <tr class="${owner && !prop?.mortgaged && prop?.level === 5 ? 'is-active-lvl' : ''}"><td>${pxIcon('estate', 15)} 5 · ${stagesFor(state.config.map)[5]}</td><td class="tabular">$${tile.rents[5]}</td></tr>
-            </table>
-            <p class="ti-mortgage-note tabular">Hipoteca: recibes <strong>$${getMortgageValue(tile)}</strong> ($0 renta) · Levantar cuesta <strong>$${getUnmortgageCost(tile)}</strong> (+10%).</p>`
-          : ''
-      }
+      ${rentGridHtml}
       ${actions}
-      <button type="button" class="btn btn-parchment btn-focus-tile" data-focus-tile="${tile.id}">
-        ${pxIcon('camera', 18)} <span>Enfocar en tablero</span>
-      </button>
+      <div class="deed-footer-row">
+        ${canTradeMine ? `<button type="button" class="btn btn-parchment btn-compact" data-trade-tile="${tile.id}">${pxIcon('trade', 15)} Negociar</button>` : ''}
+        <button type="button" class="btn btn-parchment btn-compact btn-focus-tile" data-focus-tile="${tile.id}">
+          ${pxIcon('camera', 15)} <span>Ver en tablero</span>
+        </button>
+      </div>
     </div>
   `;
 }

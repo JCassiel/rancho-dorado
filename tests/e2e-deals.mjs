@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 
 const base = process.env.E2E_HTTP || 'http://127.0.0.1:8787';
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-  args: ['--enable-unsafe-swiftshader'],
-});
 await mkdir('test-results', { recursive: true });
 const errors = [];
-try {
-  for (const width of [390, 1280]) {
+for (const width of [390, 1280]) {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  try {
     const page = await browser.newPage({
       viewport: { width, height: width === 390 ? 844 : 800 },
       isMobile: width === 390, hasTouch: width === 390,
@@ -43,7 +43,8 @@ try {
     await click('#btn-roll');
     await page.waitForSelector('#btn-buy');
     assert.deepEqual((await game()).lastDice, [4,1]);
-    assert.match(await page.innerText('#route [aria-current]'), /5 · Ruta Los Adobes/);
+    assert.equal(await page.locator('#route').count(), 0);
+    assert.match(await page.innerText('.action-parchment.buy-compact'), /Ruta Los Adobes/);
     assert.match(await page.innerText('.purchase-quote'), /1075/);
     assert.match(await page.innerText('.purchase-quote'), /35/);
     await page.screenshot({path: 'test-results/buy-'+width+'.png'});
@@ -85,5 +86,5 @@ try {
     assert.equal((await game()).roundNumber,2);
     assert.deepEqual(errors,[]);
     await page.close();
-  }
-} finally { await browser.close(); }
+  } finally { await browser.close(); }
+}

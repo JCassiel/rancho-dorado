@@ -6,7 +6,7 @@ import { GROUP_META } from '../src/shared/board';
 
 describe('partitura del rancho', () => {
   it('mantiene el pulso, el registro y los límites de cada compás', () => {
-    const scenes: Scene['mood'][] = ['menu', 'walk', 'offer', 'auction', 'debt', 'jail', 'finale', 'win', 'loss'];
+    const scenes: Scene['mood'][] = ['menu', 'walk', 'event', 'offer', 'auction', 'debt', 'jail', 'finale', 'win', 'loss'];
     for (const mood of scenes) {
       for (let i = 0; i < 96; i++) {
         const scene = { ...menu('fiesta', i % 2 === 0), mood, zone: i % 8 };
@@ -49,15 +49,26 @@ describe('partitura del rancho', () => {
         expect(sceneFor(state, p.id).zone).toBe(zone);
       }
     });
+    expect(sceneFor(state, p.id).themeId).toBe('son_del_valle');
+    state.config.map = 'mexico';
+    expect(sceneFor(state, p.id).themeId).toBe('cumbia_del_barrio');
+    state.config.map = 'valle';
+    state.activeEvent = { id: 'feria', title: 'Feria', description: 'D', icon: 'festival', rentMultiplier: 1.1, marketMultiplier: 1.1, bonusGroup: 'huertos', expiresRound: 4 };
+    expect(sceneFor(state, p.id).mood).toBe('event');
+    expect(sceneFor(state, p.id).themeId).toBe('feria_del_valle');
+    state.activeEvent = null;
     state.phase = 'rolling';
     state.config.maxRounds = 12;
     state.roundNumber = 11;
     expect(sceneFor(state, p.id).mood).toBe('finale');
+    expect(sceneFor(state, p.id).themeId).toBe('recta_final');
     state.roundNumber = 1;
     state.phase = 'auction';
     expect(sceneFor(state, p.id).mood).toBe('auction');
+    expect(sceneFor(state, p.id).themeId).toBe('pulso_subasta');
     state.phase = 'resolving_debt';
     expect(sceneFor(state, p.id).mood).toBe('debt');
+    expect(sceneFor(state, p.id).themeId).toBe('tension_deuda');
     state.phase = 'finished';
     state.winnerId = p.id;
     expect(sceneFor(state, p.id).mood).toBe('win');

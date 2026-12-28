@@ -132,15 +132,61 @@ export class ReceiptQueue {
   }
 }
 
-export function showRoll(layer: HTMLElement, dice: [number, number], fast = false) {
+const rollTimers = new WeakMap<HTMLElement, number[]>();
+
+function clearRollTimers(layer: HTMLElement) {
+  const prev = rollTimers.get(layer);
+  if (prev) prev.forEach((id) => window.clearTimeout(id));
+  rollTimers.set(layer, []);
+}
+
+export function dismissRoll(layer: HTMLElement | null, delayMs = 1200) {
+  if (!layer) return;
+  const result = layer.querySelector('.roll-result');
+  if (!result) return;
+  clearRollTimers(layer);
+  const fadeAt = Math.max(0, delayMs - 260);
+  const t1 = window.setTimeout(() => result.classList.add('is-fading'), fadeAt);
+  const t2 = window.setTimeout(() => result.remove(), delayMs);
+  rollTimers.set(layer, [t1, t2]);
+}
+
+export function showRoll(
+  layer: HTMLElement,
+  dice: [number, number],
+  opts: { playerName?: string; persist?: boolean; fast?: boolean } = {},
+) {
+  clearRollTimers(layer);
   layer.querySelector('.roll-result')?.remove();
   const result = document.createElement('div');
   const [a, b] = dice;
-  result.className = 'roll-result' + (a === b ? ' pair' : '');
+  const total = a + b;
+  const isDoubles = a === b;
+  const name = opts.playerName?.trim() || '';
+  result.className = 'roll-result' + (isDoubles ? ' pair' : '');
   result.role = 'status';
-  result.setAttribute('aria-label', `Dados: ${a} y ${b}, total ${a + b}${a === b ? ', dobles' : ''}`);
-  result.innerHTML = `<span class="die-face">${a}</span><span class="die-face">${b}</span><strong>= ${a + b}</strong>${a === b ? '<b>¡Dobles!</b>' : ''}`;
-  if (a === b) {
+  result.setAttribute('aria-label', `${name ? `${name} sacó ` : 'Dados: '}${a} y ${b}, total ${total}${isDoubles ? ', dobles' : ''}`);
+
+  const d1 = document.createElement('span');
+  d1.className = 'die-face';
+  d1.textContent = String(a);
+  const d2 = document.createElement('span');
+  d2.className = 'die-face';
+  d2.textContent = String(b);
+  const label = document.createElement('span');
+  label.className = 'rr-label';
+  if (name) label.append(`${name} sacó `);
+  const strong = document.createElement('strong');
+  strong.textContent = String(total);
+  label.appendChild(strong);
+  result.appendChild(d1);
+  result.appendChild(d2);
+  result.appendChild(label);
+
+  if (isDoubles) {
+    const badge = document.createElement('b');
+    badge.textContent = '¡Dobles!';
+    result.appendChild(badge);
     for (let i = 0; i < 8; i++) {
       const star = document.createElement('i');
       star.setAttribute('aria-hidden', 'true');
@@ -150,6 +196,7 @@ export function showRoll(layer: HTMLElement, dice: [number, number], fast = fals
     }
   }
   layer.appendChild(result);
-  window.setTimeout(() => result.classList.add('is-fading'), fast ? 720 : 1200);
-  window.setTimeout(() => result.remove(), fast ? 980 : 1480);
+  if (!opts.persist) {
+    dismissRoll(layer, opts.fast ? 980 : 1480);
+  }
 }

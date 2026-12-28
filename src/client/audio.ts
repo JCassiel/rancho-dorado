@@ -20,6 +20,9 @@ const spectra = {
   accordion: [1, 0.48, 0.13, 0.24, 0.08, 0.13],
   brass: [0.75, 1, 0.72, 0.54, 0.32, 0.15, 0.09],
   violin: [1, 0.57, 0.46, 0.21, 0.34, 0.19, 0.12, 0.14, 0.05],
+  marimba: [1, 0.14, 0.36, 0.08, 0.04],
+  harp: [1, 0.52, 0.22, 0.11, 0.05],
+  bell: [1, 0.28, 0.55, 0.18, 0.32, 0.1],
 };
 
 export class AudioEngine {
@@ -72,6 +75,10 @@ export class AudioEngine {
     return this.settings.muted;
   }
 
+  getScene(): Scene {
+    return this.scene;
+  }
+
   setScene(scene: Scene) {
     if (scene.mood !== this.scene.mood) {
       if (scene.mood === 'debt') this.playError();
@@ -82,6 +89,10 @@ export class AudioEngine {
       if (this.scene.mood === 'debt' && scene.mood === 'walk') this.playCoinGain();
     }
     this.scene = scene;
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.musicTheme = scene.themeId;
+      document.documentElement.dataset.musicMood = scene.mood;
+    }
   }
 
   private syncGains(initial = false) {
@@ -207,6 +218,7 @@ export class AudioEngine {
     if (
       !prev ||
       prev.mood !== s.mood ||
+      prev.themeId !== s.themeId ||
       prev.city !== s.city ||
       prev.zone !== s.zone ||
       prev.weather !== s.weather
@@ -248,11 +260,17 @@ export class AudioEngine {
     const filter = c.createBiquadFilter();
     const end = at + length;
     const held = ['brass', 'violin', 'accordion'].includes(voice);
-    const attack = held ? Math.min(0.055, length * 0.32) : 0.005;
+    const attack = held ? Math.min(0.055, length * 0.32) : voice === 'marimba' || voice === 'bell' ? 0.003 : 0.005;
     env.gain.setValueAtTime(0, at);
     env.gain.linearRampToValueAtTime(level, at + attack);
     if (held) {
       env.gain.linearRampToValueAtTime(level * 0.78, end - length * 0.25);
+    } else if (voice === 'marimba') {
+      env.gain.exponentialRampToValueAtTime(level * 0.14, at + Math.min(0.18, length * 0.55));
+    } else if (voice === 'bell') {
+      env.gain.exponentialRampToValueAtTime(level * 0.32, at + length * 0.45);
+    } else if (voice === 'harp') {
+      env.gain.exponentialRampToValueAtTime(level * 0.28, at + length * 0.62);
     } else {
       // Keep the wood resonance audible after the pick transient.
       env.gain.exponentialRampToValueAtTime(

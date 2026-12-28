@@ -1,7 +1,5 @@
 import './style.css';
-import { mountRoute } from './ui/route';
-let updateRoute: ReturnType<typeof mountRoute> | undefined;
-import { receipts, showRoll, ReceiptQueue } from './ui/feedback';
+import { dismissRoll, receipts, showRoll, ReceiptQueue } from './ui/feedback';
 import { AVATARS, tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions, getWeekKey, getWeeklyMissions } from '../shared/achievements';
 import { MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
@@ -43,6 +41,7 @@ import {
   renderActionDock,
   renderBankModalHtml,
   renderCardDrawnModalHtml,
+  renderEventCardHtml,
   renderMyPropertiesHtml,
   renderPlayersModalHtml,
   renderRulesHtml,
@@ -65,6 +64,7 @@ type ModalType =
   | 'chat'
   | 'tile'
   | 'card'
+  | 'event'
   | 'bank'
   | 'achievements'
   | 'settings'
@@ -378,7 +378,9 @@ function handleIncomingState(nextState: GameState): void {
   syncAuctionTimer();
   if (prev?.activeEvent?.id !== state.activeEvent?.id && state.activeEvent && state.phase !== 'lobby') {
     audio.playCard();
-    showToast(`¡Evento del rancho! ${state.activeEvent.title}`, 'good', 'festival');
+    if (prev && activeModal === null && state.phase !== 'finished') {
+      activeModal = 'event';
+    }
   }
 
   if (state.phase !== 'lobby') {
@@ -431,14 +433,19 @@ function handleIncomingState(nextState: GameState): void {
       }
     }
 
-    if(prev && state.lastDice && fxLayerEl && state.players.some(p=>
-      p.stats.turnsTaken > (prev.players.find(old=>old.id===p.id)?.stats.turnsTaken ?? p.stats.turnsTaken)
-    )) {
-      showRoll(fxLayerEl, state.lastDice, Boolean(profile.settings.fastAnimations));
-      if (state.lastDice[0] === state.lastDice[1]) audio.playDoubles();
-    }
     const move = state.lastMove;
     const animate = !!(move && move.seq > lastAnimatedMoveSeq && prev);
+    const roller = prev && state.lastDice
+      ? state.players.find((p) => p.stats.turnsTaken > (prev.players.find((old) => old.id === p.id)?.stats.turnsTaken ?? p.stats.turnsTaken))
+      : undefined;
+    if (roller && state.lastDice && fxLayerEl) {
+      showRoll(fxLayerEl, state.lastDice, {
+        playerName: roller.name,
+        persist: animate,
+        fast: Boolean(profile.settings.fastAnimations),
+      });
+      if (state.lastDice[0] === state.lastDice[1]) audio.playDoubles();
+    }
     world3d?.syncState(
       state,
       myPlayerId,
@@ -548,6 +555,7 @@ function handleIncomingState(nextState: GameState): void {
             }
           }
           renderHudAndModal();
+          dismissRoll(fxLayerEl, profile.settings.fastAnimations ? 850 : 1350);
         },
       );
     }
@@ -664,7 +672,6 @@ function mountGameShell(): void {
     <div class="game-shell">
       <div id="viewport-3d"></div>
       <div id="fx-overlay"></div>
-      <nav id="route" aria-label="Ruta desde la ficha activa. Usa las flechas y pulsa Enter para consultar"></nav>
       <div id="hud-layer"></div>
       <div id="modal-layer"></div>
     </div>
@@ -684,7 +691,6 @@ function mountGameShell(): void {
     world3d?.setSelectedTile(tileId);
     renderHudAndModal();
   };
-  updateRoute = mountRoute(root.querySelector('#route')!, state?.config.map, inspect);
   world3d = new RanchoWorld3D(vp, {
     map:state?.config.map,
     onStep:()=>audio.playStep(),
@@ -747,7 +753,6 @@ function unmountGameShell(): void {
   }
   gameShellMounted = false;
   fxLayerEl = null;
-  updateRoute = undefined;
   hudLayerEl = null;
   modalLayerEl = null;
   toastLayerEl = null;
@@ -1145,6 +1150,10 @@ function renderModalHtml(): string {
     titleIcon = state.lastCard.card.deck === 'chance' ? 'board' : 'mailbox';
     title = state.lastCard.card.deck === 'chance' ? 'Carta del Tablón' : 'Carta del Buzón';
     body = renderCardDrawnModalHtml(state.lastCard, state.config.map);
+  } else if (activeModal === 'event' && state?.activeEvent) {
+    titleIcon = 'festival';
+    title = 'Evento del Valle';
+    body = renderEventCardHtml(state.activeEvent);
   } else if (activeModal === 'log' && state) {
     titleIcon = 'scroll';
     title = 'Diario y Cartas';
@@ -1219,10 +1228,11 @@ function renderModalHtml(): string {
     `;
   }
 
-  const isCardModal = activeModal === 'card';
+  const isCardModal = activeModal === 'card' || activeModal === 'event';
+  const isTileModal = activeModal === 'tile';
   return `
     <div class="modal-backdrop${isCardModal ? ' is-card-backdrop' : ''}" id="modal-backdrop">
-      <div class="modal-sheet${isCardModal ? ' is-card-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="modal-sheet${isCardModal ? ' is-card-sheet' : ''}${isTileModal ? ' is-tile-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <div class="sheet-handle"></div>
         <div class="modal-header">
           <span class="modal-title">${pxIcon(titleIcon, 20)} <span>${esc(title)}</span></span>
@@ -1246,6 +1256,40 @@ function bindModalEvents(container: HTMLElement): void {
   container.onkeydown = event => {
     if (event.key === 'Escape' && !handoff && state?.phase !== 'finished') closeModal();
   };
+  const sheet = container.querySelector<HTMLElement>('.modal-sheet');
+  const dragTargets = container.querySelectorAll<HTMLElement>('.sheet-handle, .modal-header');
+  if (sheet && !handoff && state?.phase !== 'finished') {
+    let startY = 0;
+    let deltaY = 0;
+    let dragging = false;
+    dragTargets.forEach((el) => {
+      el.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        startY = e.clientY;
+        deltaY = 0;
+        dragging = true;
+        sheet.style.transition = 'none';
+        el.setPointerCapture?.(e.pointerId);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        deltaY = Math.max(0, e.clientY - startY);
+        sheet.style.transform = deltaY > 0 ? `translateY(${deltaY}px)` : '';
+      });
+      const finish = () => {
+        if (!dragging) return;
+        dragging = false;
+        sheet.style.transition = '';
+        if (deltaY > 60) {
+          closeModal();
+        } else {
+          sheet.style.transform = '';
+        }
+      };
+      el.addEventListener('pointerup', finish);
+      el.addEventListener('pointercancel', finish);
+    });
+  }
   container.querySelector('#invite-share')?.addEventListener('click',copyOrShareInvite);
   container.querySelector('#invite-copy')?.addEventListener('click',async ()=>{
     if(!state) return;
@@ -1932,7 +1976,6 @@ function renderHudAndModal(): void {
     isAutoFollowing = world3d.isAutoFollowing();
   }
 
-  if (!moving) updateRoute?.(state,currentPlayer?.position ?? 0);
   const focusId = hudLayerEl.contains(document.activeElement) ? document.activeElement?.id : '';
   const previousBalance=hudLayerEl.querySelector('.hud-money-pill strong')?.textContent;
   hudLayerEl.innerHTML = `
@@ -2300,13 +2343,12 @@ function renderHudAndModal(): void {
 
   const open = modalLayerEl.classList.contains('open');
   hudLayerEl.inert = open;
-  root.querySelector<HTMLElement>('#route')!.inert = open;
   if (open) {
     const previous = previousModalFocus && document.getElementById(previousModalFocus);
     const target = previous || modalLayerEl.querySelector<HTMLElement>('#ready, #btn-close-modal, button');
     target?.focus({preventScroll:true});
   } else if (wasOpen) {
-    const target = document.getElementById(returnFocus) ?? root.querySelector<HTMLElement>('#route [tabindex="0"]');
+    const target = document.getElementById(returnFocus) ?? document.getElementById('btn-roll') ?? document.getElementById('btn-hud-players');
     target?.focus({preventScroll:true});
   }
 }

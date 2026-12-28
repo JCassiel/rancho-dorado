@@ -1,7 +1,9 @@
 import type { GameState, GameMode, WeatherType, Season } from '../shared/types';
 
 export type Scene = {
-  mood: 'menu' | 'walk' | 'offer' | 'auction' | 'debt' | 'jail' | 'finale' | 'win' | 'loss';
+  mood: 'menu' | 'walk' | 'event' | 'offer' | 'auction' | 'debt' | 'jail' | 'finale' | 'win' | 'loss';
+  themeId: string;
+  themeLabel: string;
   city: boolean;
   mode: GameMode;
   zone: number;
@@ -9,12 +11,43 @@ export type Scene = {
   season: Season;
 };
 
+const THEME_LABELS: Record<string, string> = {
+  valsecito_menu: 'Valsecito del Valle',
+  son_del_valle: 'Son del Valle',
+  cumbia_del_barrio: 'Cumbia del Comal',
+  feria_del_valle: 'Feria del Valle',
+  trato_de_plaza: 'Trato en la Plaza',
+  pulso_subasta: 'Pulso de Subasta',
+  celda_menor: 'Celda en Menor',
+  tension_deuda: 'Tensión de Renta',
+  recta_final: 'Recta Final',
+  diana_victoria: 'Diana de Victoria',
+  despedida_suave: 'Despedida Suave',
+};
+
+function themeFor(mood: Scene['mood'], city: boolean): string {
+  switch (mood) {
+    case 'menu': return 'valsecito_menu';
+    case 'event': return 'feria_del_valle';
+    case 'offer': return 'trato_de_plaza';
+    case 'auction': return 'pulso_subasta';
+    case 'jail': return 'celda_menor';
+    case 'debt': return 'tension_deuda';
+    case 'finale': return 'recta_final';
+    case 'win': return 'diana_victoria';
+    case 'loss': return 'despedida_suave';
+    default: return city ? 'cumbia_del_barrio' : 'son_del_valle';
+  }
+}
+
 export function menu(mode: GameMode, city: boolean): Scene {
-  return { mood: 'menu', city, mode, zone: 0, weather: 'sol', season: 'primavera' };
+  const themeId = themeFor('menu', city);
+  return { mood: 'menu', themeId, themeLabel: THEME_LABELS[themeId], city, mode, zone: 0, weather: 'sol', season: 'primavera' };
 }
 
 export function sceneFor(state: GameState, id: string | null): Scene {
-  const scene = menu(state.config.mode, state.config.map === 'mexico');
+  const city = state.config.map === 'mexico';
+  const scene = menu(state.config.mode, city);
   if (state.phase === 'lobby') return scene;
   const active = state.players.find((p) => p.id === state.turnOrder[state.currentTurnIndex]);
   const team = state.players.find((p) => p.id === id)?.team;
@@ -26,7 +59,7 @@ export function sceneFor(state: GameState, id: string | null): Scene {
     state.config.maxRounds !== null &&
     state.config.maxRounds - state.roundNumber <= 2 &&
     state.roundNumber >= 2;
-  const mood =
+  const mood: Scene['mood'] =
     state.phase === 'finished'
       ? won
         ? 'win'
@@ -41,11 +74,16 @@ export function sceneFor(state: GameState, id: string | null): Scene {
               ? 'offer'
               : isFinale
                 ? 'finale'
-                : 'walk';
+                : state.activeEvent
+                  ? 'event'
+                  : 'walk';
+  const themeId = themeFor(mood, city);
   // Each stretch between stations/corners shares its colour group's arrangement.
   return {
     ...scene,
     mood,
+    themeId,
+    themeLabel: THEME_LABELS[themeId],
     zone: Math.floor((active?.position ?? 0) / 5),
     season: state.season,
     weather: state.weather,
@@ -60,6 +98,9 @@ export type Voice =
   | 'brass'
   | 'accordion'
   | 'piano'
+  | 'marimba'
+  | 'harp'
+  | 'bell'
   | 'brush';
 export type Note = { at: number; voice: Voice; midi: number; length: number; level: number };
 
@@ -154,15 +195,15 @@ export function bar(scene: Scene, index: number) {
   const dark = mood === 'debt' || mood === 'loss' || mood === 'jail';
   const urgent = mood === 'auction' || mood === 'debt' || mood === 'finale';
   const quiet = mood === 'offer' || mood === 'loss' || mood === 'jail' || weather === 'niebla';
-  const festive = mood === 'win' || mode === 'fiesta' || mood === 'finale';
+  const festive = mood === 'win' || mode === 'fiesta' || mood === 'finale' || mood === 'event';
   const pulse =
     20 /
-    ((city ? 86 : 76) +
-      (urgent ? 14 : quiet ? -9 : mode === 'duel' || mode === 'sprint' ? 10 : festive ? 7 : 0) +
+    ((city ? 88 : 77) +
+      (urgent ? 14 : mood === 'event' ? 9 : quiet ? -9 : mode === 'duel' || mode === 'sprint' ? 10 : festive ? 7 : 0) +
       { primavera: 0, verano: 3, otono: -2, invierno: -4 }[scene.season]);
   const phrase = Math.floor(index / 8);
   const beat = index % 8;
-  const verse = dark ? [2, 4, 2, 5, 3, 4, 5, 2] : verses[phrase % verses.length];
+  const verse = dark ? [2, 4, 2, 5, 3, 4, 5, 2] : mood === 'event' ? [0, 3, 1, 0, 2, 3, 4, 0] : verses[phrase % verses.length];
   const chord = chords[verse[beat]];
   const notes: Note[] = [];
   function add(at: number, voice: Voice, midi: number, length: number, level: number) {
@@ -170,12 +211,22 @@ export function bar(scene: Scene, index: number) {
     notes.push({ at: at * pulse, voice, midi: safeMidi, length: length * pulse, level });
   }
   add(0, 'bass', chord[0], 2.6, 0.25);
-  if (!quiet && mood !== 'menu') add(3, 'bass', chord[0] + 7, 1.7, 0.17);
+  if (!quiet && mood !== 'menu') add(3, 'bass', chord[0] + (city ? 12 : 7), 1.6, 0.16);
   const picked = quiet || mood === 'menu' || (!city && zone % 2 === 0 && !urgent);
   if (picked) {
-    [1, 2, 3, 2, 1].forEach((s, i) => add(i + 0.04, 'guitar', chord[s], 3, 0.105));
+    const arpVoice: Voice = mood === 'menu' || mood === 'offer' ? 'harp' : 'guitar';
+    [1, 2, 3, 2, 1].forEach((s, i) => add(i + 0.04, arpVoice, chord[s], 2.8, arpVoice === 'harp' ? 0.115 : 0.105));
+  } else if (mood === 'event' || city) {
+    // Syncopated marimba pulse for Barrio del Comal and Valley Events
+    [0.5, 2, 3.5, 5].forEach((t, i) =>
+      add(t, 'marimba', chord[1 + (i % 3)] + (i % 2 ? 12 : 0), 0.72, 0.11),
+    );
+    for (const t of [1, 2.6, 4, 5]) {
+      for (let s = 1; s <= 3; s++)
+        add(t + (t % 2 ? s : 4 - s) * 0.045, 'vihuela', chord[s], t % 2 ? 1.2 : 0.7, t % 2 ? 0.072 : 0.045);
+    }
   } else {
-    for (const t of city ? [1, 2.6, 4, 5] : [1, 2, 4, 5]) {
+    for (const t of [1, 2, 4, 5]) {
       for (let s = 1; s <= 3; s++)
         add(
           t + (t % 2 ? s : 4 - s) * 0.048,
@@ -190,19 +241,29 @@ export function bar(scene: Scene, index: number) {
     for (const t of urgent ? [0, 1, 2, 3, 4, 5] : [0, 2, 3, 5])
       add(t, 'brush', 0, 0.35, t % 3 ? 0.04 : 0.085);
   }
+  if (mood === 'auction' && beat % 2 === 0) {
+    add(0, 'bell', chord[3] + 12, 1.1, 0.075);
+    add(3, 'bell', chord[2] + 12, 0.9, 0.06);
+  } else if (mood === 'win' && beat % 2 === 0) {
+    add(0.5, 'bell', chord[3] + 12, 1.4, 0.085);
+  }
   const answer = beat % 4 >= 2;
-  const solo =
-    mood === 'win'
+  const solo: Voice =
+    mood === 'win' || mood === 'finale'
       ? 'brass'
       : mood === 'jail'
         ? 'accordion'
-        : dark || weather === 'atardecer'
-          ? 'violin'
-          : answer
-            ? city
-              ? 'accordion'
-              : 'guitar'
-            : colours[(zone + (phrase % 2)) % colours.length];
+        : mood === 'event'
+          ? (answer ? 'harp' : 'marimba')
+          : mood === 'offer'
+            ? 'harp'
+            : dark || weather === 'atardecer'
+              ? 'violin'
+              : answer
+                ? city
+                  ? 'accordion'
+                  : 'guitar'
+                : colours[(zone + (phrase % 2)) % colours.length];
   const high = (zone >= 4 || city || phrase % 3 === 1) && !dark;
   const pattern = calls[(phrase * 7 + zone + beat * 3) % calls.length];
   // Opening call from the plaza. Echo its contour in the relative minor.
@@ -214,7 +275,6 @@ export function bar(scene: Scene, index: number) {
     );
   } else if (beat === 7) add(0, solo, dark ? 69 : 72, 4, 0.16);
   else if (beat !== 3 && (!quiet || beat % 2 === 0)) {
-    // Occasional breath bar on odd phrases keeps long sessions airy and organic.
     const restBar = !urgent && !festive && beat === 5 && phrase % 5 === 2;
     if (!restBar) {
       pattern.forEach(([t, s], i) => {
@@ -226,7 +286,7 @@ export function bar(scene: Scene, index: number) {
   }
   if (beat === 3 || (festive && beat === 7)) {
     [3, 2, 1].forEach((s, i) =>
-      add(1 + i * 1.4, city ? 'piano' : 'violin', chord[s] + 12, 1.35, 0.12),
+      add(1 + i * 1.4, city ? 'piano' : mood === 'event' ? 'harp' : 'violin', chord[s] + 12, 1.35, 0.12),
     );
   }
   return { seconds: pulse * 6, notes: notes.sort((a, b) => a.at - b.at) };

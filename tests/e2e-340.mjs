@@ -51,7 +51,7 @@ try {
   watchErrors(mPage, 'mobile');
 
   await mPage.goto(BASE);
-  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.6.0');
+  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.7.0');
   await mPage.waitForSelector('#btn-start-local');
 
   // Verify 3D rotating character preview renders in lobby
