@@ -2785,17 +2785,68 @@ select:focus-visible {
 .ti-group-pill {background:var(--paper)!important}
 .tile-dot{width:14px;height:24px;flex:none;border-radius:5px}
 .roll-result {
-  position:absolute;top:clamp(115px,22dvh,240px);left:50%;transform:translateX(-50%);
-  border-radius:22px;background:#30241fed;color:#fff8da;padding:12px 16px;
-  box-shadow:0 6px 20px #35221544;font:600 17px/1.25 var(--font-display);
-  text-align:center;animation:arrive .28s ease-out;
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: rgba(34, 22, 14, 0.78);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #fff8da;
+  border: 1.5px solid rgba(255, 222, 130, 0.45);
+  box-shadow: 0 4px 14px rgba(24, 12, 6, 0.3);
+  font: 700 16px/1 var(--font-display);
+  pointer-events: none;
+  z-index: 35;
+  animation: dicePillIn .18s ease-out;
+  transition: opacity .26s ease, transform .26s ease;
 }
-.roll-result{display:flex;align-items:center;gap:10px;font-size:28px}
-.roll-result span {display:grid;place-items:center;background:#fff6de;color:#492c23;border-radius:15px;width:1.38em;height:1.38em;font-size:clamp(34px,10vw,52px);box-shadow:0 5px #dba95b;animation:tumble .44s ease-out}
-.roll-result span+span {animation-delay:.07s}
-.roll-result strong{white-space:nowrap;color:#ffda69;font-size:1.45em}
-.roll-result b {position:absolute;top:94%;left:10%;width:80%;background:#ffd565;color:#492616;border-radius:40px;padding:4px;animation:tumble .4s .18s both}
-.roll-result.pair {box-shadow:0 0 0 5px #ffda69,0 0 45px 16px #ffce48}
+.roll-result.is-fading { opacity: 0; transform: translate(-50%, -8px); }
+.roll-result span.die-face,
+.roll-result span {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #fffdf4 0%, #f5e6c4 100%);
+  color: #3c200f;
+  border: 1.5px solid #6b3f1d;
+  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #c99748;
+  animation: diceDropBounce .62s cubic-bezier(.22, .9, .32, 1) both;
+}
+.roll-result span + span { animation-delay: .08s; }
+.roll-result strong { white-space: nowrap; color: #ffda69; font-size: 17px; padding-left: 2px; }
+.roll-result b {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffd565;
+  color: #492616;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(24, 12, 6, 0.25);
+  animation: tumble .35s .22s both;
+}
+.roll-result.pair { border-color: #ffda69; box-shadow: 0 0 0 2px rgba(255, 218, 105, 0.5), 0 4px 18px rgba(255, 206, 72, 0.45); }
+@keyframes dicePillIn { from { opacity: 0; transform: translate(-50%, -12px) scale(.92); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes diceDropBounce {
+  0% { transform: translateY(-28px) rotate(-200deg) scale(.65); opacity: .2; }
+  45% { transform: translateY(3px) rotate(14deg) scale(1.06); opacity: 1; }
+  68% { transform: translateY(-7px) rotate(-8deg) scale(.98); }
+  85% { transform: translateY(1px) rotate(3deg) scale(1.01); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
 @keyframes tumble {from{transform:translateY(-30px) rotate(-65deg) scale(.6)}65%{transform:translateY(4px) rotate(9deg) scale(1.12)}}
 @keyframes arrive {from{opacity:0;transform:translate(-50%,-15px)}}
 @keyframes unfold {from{transform:perspective(650px) rotateY(-84deg) scale(.83)}}
@@ -3440,24 +3491,20 @@ body:has(.payment-slot .receipt) #toast-layer:not(:has([role=alert])) {visibilit
   }
   .roll-result {
     top: calc(62px + var(--safe-top));
-    padding: 5px 11px;
-    border-radius: 16px;
-    background: rgba(42, 29, 22, 0.80);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    font-size: 18px;
-    gap: 7px;
-    box-shadow: 0 4px 12px rgba(34, 18, 10, 0.26);
+    padding: 4px 10px;
+    border-radius: 14px;
+    font-size: 15px;
+    gap: 6px;
   }
+  .roll-result span.die-face,
   .roll-result span {
-    width: 1.3em;
-    height: 1.3em;
-    font-size: 22px;
-    border-radius: 9px;
-    box-shadow: 0 3px #dba95b;
+    width: 28px;
+    height: 28px;
+    font-size: 17px;
+    border-radius: 7px;
   }
-  .roll-result strong { font-size: 1.25em; }
-  .roll-result b { font-size: 11.5px; padding: 2px 6px; }
+  .roll-result strong { font-size: 16px; }
+  .roll-result b { font-size: 10px; padding: 1px 7px; }
   .game-notices .hud-event-chip {
     background: rgba(34, 22, 13, 0.72);
     color: #fff4da;
@@ -3858,27 +3905,130 @@ button.hud-money-pill:hover { filter: brightness(1.06); }
   margin-bottom: 4px;
 }
 
-/* Visible dice bar while pawn walks */
-.moving-dice-bar {
+/* v3.6.0 · Compact buy, jail, debt, and card popups */
+.buy-name-btn {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--wood-dark);
+  text-decoration: underline dotted rgba(92, 53, 27, 0.35);
+  text-underline-offset: 2px;
+}
+.buy-name-btn:hover { color: #1b5c3f; }
+.action-parchment.buy-compact,
+.action-parchment.jail-compact,
+.action-parchment.debt-compact {
+  padding: 7px 10px;
+  gap: 5px;
+  border-radius: 14px;
+}
+.buy-compact .ap-title { font-size: 14.5px; line-height: 1.15; }
+.buy-compact .ap-price { font-size: 16px; }
+.buy-compact .purchase-quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 10px;
+  font-size: 12px;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+}
+.buy-compact .ap-buttons,
+.jail-compact .ap-buttons,
+.debt-compact .ap-buttons {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.buy-compact .ap-buttons .btn,
+.jail-compact .ap-buttons .btn,
+.debt-compact .ap-buttons .btn {
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13.5px;
+  flex: 1 1 0;
+}
+.modal-backdrop.is-card-backdrop {
+  background: rgba(24, 15, 9, 0.34);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  align-items: center;
+  padding: 12px;
+}
+.modal-sheet.is-card-sheet {
+  max-width: 350px;
+  border-radius: 18px;
+  padding-bottom: 4px;
+}
+.modal-sheet.is-card-sheet .modal-header {
+  padding: 8px 12px;
+}
+.modal-sheet.is-card-sheet .modal-body {
+  padding: 8px 10px 10px;
+}
+.drawn-card-showcase.is-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  text-align: left;
+  align-items: stretch;
+}
+.dc-compact-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 12px !important;
+  gap: 7px;
 }
-.md-pip {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: #fffdf5;
-  color: #3c200f;
-  border: 2px solid #5c351b;
-  box-shadow: 0 2px 0 #4a2915;
+.dc-compact-head .dc-title {
+  margin: 0;
+  font-size: 15px;
+  flex: 1;
+  min-width: 0;
+}
+.dc-mini-ico {
   display: inline-grid;
   place-items: center;
-  font: 700 16px/1 var(--font-display);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 248, 224, 0.9);
+  border: 1.5px solid #c9a774;
+  flex-shrink: 0;
 }
-.md-plus { font-weight: 800; color: #5c351b; }
+.drawn-card-showcase.is-compact .dc-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.32;
+}
+.dc-compact-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dc-compact-foot .dc-who {
+  font-size: 11.5px;
+  margin: 0;
+  opacity: 0.78;
+}
+.dc-compact-foot .btn {
+  min-height: 44px;
+  padding: 6px 18px;
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .action-parchment { padding: 7px 10px; gap: 5px; border-radius: 15px; }
+  .ap-sub { font-size: 12.5px; }
+}
+@media (min-width: 960px) {
+  .roll-result { left: calc((100% - 408px) / 2); top: 14px; }
+}
 
 /* Turista-style banknote chips */
 .turista-bills {

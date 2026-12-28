@@ -1,6 +1,6 @@
 {
   "name": "rancho-relajo",
-  "version": "3.5.1",
+  "version": "3.6.0",
   "private": true,
   "type": "module",
   "packageManager": "npm@12.2.2",

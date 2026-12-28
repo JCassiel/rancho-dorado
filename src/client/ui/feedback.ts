@@ -132,23 +132,24 @@ export class ReceiptQueue {
   }
 }
 
-export function showRoll(layer: HTMLElement, dice: [number,number]) {
+export function showRoll(layer: HTMLElement, dice: [number, number], fast = false) {
   layer.querySelector('.roll-result')?.remove();
   const result = document.createElement('div');
-  const [a,b] = dice;
-  result.className = 'roll-result' + (a===b?' pair':'');
+  const [a, b] = dice;
+  result.className = 'roll-result' + (a === b ? ' pair' : '');
   result.role = 'status';
-  result.innerHTML = `<span>${a}</span> + <span>${b}</span> <strong>= ${a+b}</strong>
-    ${a===b?'<b>✦ ¡Dobles! ✦</b>':''}`;
-  if(a===b) {
-    for(let i=0;i<12;i++){
-      const star=document.createElement('i');
-      star.setAttribute('aria-hidden','true');
-      star.style.setProperty('--ray',i*30+'deg');
-      star.textContent='✦';
+  result.setAttribute('aria-label', `Dados: ${a} y ${b}, total ${a + b}${a === b ? ', dobles' : ''}`);
+  result.innerHTML = `<span class="die-face">${a}</span><span class="die-face">${b}</span><strong>= ${a + b}</strong>${a === b ? '<b>¡Dobles!</b>' : ''}`;
+  if (a === b) {
+    for (let i = 0; i < 8; i++) {
+      const star = document.createElement('i');
+      star.setAttribute('aria-hidden', 'true');
+      star.style.setProperty('--ray', i * 45 + 'deg');
+      star.textContent = '✦';
       result.appendChild(star);
     }
   }
   layer.appendChild(result);
-  window.setTimeout(()=>result.remove(),1650);
+  window.setTimeout(() => result.classList.add('is-fading'), fast ? 720 : 1200);
+  window.setTimeout(() => result.remove(), fast ? 980 : 1480);
 }

@@ -51,7 +51,7 @@ try {
   watchErrors(mPage, 'mobile');
 
   await mPage.goto(BASE);
-  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.5.1');
+  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.6.0');
   await mPage.waitForSelector('#btn-start-local');
 
   // Verify 3D rotating character preview renders in lobby
@@ -119,11 +119,36 @@ try {
   assert.notEqual(fastBefore, fastAfter, '#btn-fast-mode should toggle aria-pressed');
   await shot(mPage, 'mobile-ingame');
 
-  // Roll once
+  // Roll once and capture top Monopoly-style dice pill (no bottom .moving-dice-bar!)
+  await mPage.evaluate(() => {
+    window.__diceObs?.disconnect();
+    window.__diceCapture = null;
+    const grab = () => {
+      const el = document.querySelector('.roll-result');
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.height <= 0) return;
+      window.__diceCapture = {
+        box: { x: r.x, y: r.y, width: r.width, height: r.height },
+        movingBarCount: document.querySelectorAll('.moving-dice-bar').length,
+      };
+    };
+    window.__diceObs = new MutationObserver(grab);
+    window.__diceObs.observe(document.body, { childList: true, subtree: true });
+    grab();
+  });
   await mPage.click('#btn-roll');
+  const diceCapHandle = await mPage.waitForFunction(() => window.__diceCapture || null, null, { timeout: 15000 });
+  const diceCap = await diceCapHandle.jsonValue();
+  await mPage.evaluate(() => window.__diceObs?.disconnect());
+  console.log('Mobile DICE pill box:', diceCap.box, `${((diceCap.box.height / 844) * 100).toFixed(1)}%`, 'movingBarCount:', diceCap.movingBarCount);
+  assert.equal(diceCap.movingBarCount, 0, '.moving-dice-bar must be removed');
+  assert(diceCap.box.y < 140, `Dice pill should be at top of screen: ${JSON.stringify(diceCap.box)}`);
+  assert(diceCap.box.height <= 64, `Dice pill too tall: ${JSON.stringify(diceCap.box)}`);
+  await mPage.screenshot({ path: `${CAP_DIR}/mobile-dice-roll.png` });
   await mPage.waitForSelector('#btn-buy, #btn-end-turn, #btn-pay-jail, #btn-resolve-debt', { timeout: 15000 });
 
-  // Seed awaiting_buy on tile 9 -> verify deed shows region progress & mortgage info
+  // Seed awaiting_buy on tile 9 -> verify compact buy card (no Hip. or 0/3; tap name opens full sheet)
   await seedSaveAndContinue(mPage, `
     const p0 = save.state.players[0], p1 = save.state.players[1];
     save.state.turnOrder = [p0.id, p1.id];
@@ -137,13 +162,21 @@ try {
     save.state.properties[9].mortgaged = false;
     save.state.properties[9].level = 0;
   `);
-  await mPage.waitForSelector('#btn-buy');
-  const deedText = await mPage.innerText('.action-parchment, .buy-deed, #hud-layer');
-  assert.match(deedText, /hipoteca|hip\./i, 'Buy deed should show mortgage info');
-  assert.match(deedText, /renta/i, 'Buy deed should show rent info');
+  await mPage.waitForSelector('.action-parchment.buy-compact #btn-buy');
+  const buyBox = await mPage.locator('.action-parchment.buy-compact').boundingBox();
+  console.log('Mobile BUY card box:', buyBox, `${((buyBox.height / 844) * 100).toFixed(1)}%`);
+  assert(buyBox && buyBox.height <= 211, `Compact buy card exceeds 25% of 844px: ${JSON.stringify(buyBox)}`);
+  const deedText = await mPage.innerText('.action-parchment.buy-compact');
+  assert.match(deedText, /renta/i, 'Buy card should show rent info');
+  assert.doesNotMatch(deedText, /hip\.|hipoteca|0\/3/i, 'Compact buy card should omit Hip. and region 0/3');
   await shot(mPage, 'mobile-buy-deed');
+  // Tapping property name opens full inspector with mortgage info
+  await mPage.click('.buy-name-btn');
+  await mPage.waitForSelector('.modal-sheet');
+  assert.match(await mPage.innerText('.modal-sheet'), /hipoteca/i, 'Full deed sheet should show Hipoteca');
+  await mPage.click('#btn-close-modal');
   await mPage.click('#btn-buy');
-  await mPage.waitForSelector('.payment-slot .receipt');
+  await mPage.waitForFunction(() => !!document.querySelector('.payment-slot .receipt'), null, { timeout: 15000 });
 
   // Open #btn-hud-bank -> verify Turista bills breakdown & Patrimonio
   await mPage.click('#btn-hud-bank');
@@ -172,6 +205,73 @@ try {
   await mPage.waitForSelector('input[name="offerTiles"][value="9"]');
   assert.equal(await mPage.isChecked('input[name="offerTiles"][value="9"]'), true, 'Tile 9 should be pre-checked in trade modal');
   await mPage.click('#btn-close-modal');
+
+  // Compact RENT / DEBT card
+  await seedSaveAndContinue(mPage, `
+    const p0 = save.state.players[0], p1 = save.state.players[1];
+    save.state.turnOrder = [p0.id, p1.id];
+    save.state.currentTurnIndex = 0;
+    save.state.phase = 'resolving_debt';
+    p0.position = 9;
+    p0.money = 1200;
+    save.state.properties[9].ownerId = p1.id;
+    save.state.properties[9].mortgaged = false;
+    save.state.pendingDebt = { debtorId: p0.id, creditorId: p1.id, amount: 45, reason: 'Renta', kind: 'rent', tileId: 9 };
+  `);
+  await mPage.waitForSelector('.action-parchment.debt-compact');
+  const debtBox = await mPage.locator('.action-parchment.debt-compact').boundingBox();
+  console.log('Mobile RENT/DEBT card box:', debtBox, `${((debtBox.height / 844) * 100).toFixed(1)}%`);
+  await shot(mPage, 'mobile-rent');
+
+  // Compact CARD modal
+  await seedSaveAndContinue(mPage, `
+    const p0 = save.state.players[0];
+    save.state.phase = 'turn_end';
+    save.state.lastCard = {
+      seq: 99,
+      playerId: p0.id,
+      playerName: p0.name,
+      card: { id: 'ch_demo', deck: 'chance', title: 'Bono de Cosecha', text: 'Cobra $75 por tu buena siembra.', icon: 'sunflower', effect: { kind: 'cash', amount: 75 } },
+    };
+  `);
+  await mPage.waitForSelector('#btn-end-turn');
+  await mPage.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('rancho.local.v1'));
+    raw.state.lastCard = {
+      seq: 100,
+      playerId: raw.state.players[0].id,
+      playerName: raw.state.players[0].name,
+      card: { id: 'ch_demo2', deck: 'chance', title: 'Bono de Cosecha', text: 'Cobra $75 por tu buena siembra.', icon: 'sunflower', effect: { kind: 'cash', amount: 75 } },
+    };
+    raw.savedAt = Date.now();
+    localStorage.setItem('rancho.local.v1', JSON.stringify(raw));
+  });
+  await mPage.goto(BASE);
+  await mPage.waitForSelector('#continue-local');
+  await mPage.click('#continue-local');
+  // Open Diario -> verify lastCard mini-banner works even when resuming
+  await mPage.waitForSelector('#btn-end-turn');
+  await mPage.click('#tab-log');
+  await mPage.waitForSelector('.last-card-mini');
+  await mPage.click('#btn-close-modal');
+
+  // Compact JAIL card
+  await seedSaveAndContinue(mPage, `
+    const p0 = save.state.players[0], p1 = save.state.players[1];
+    save.state.turnOrder = [p0.id, p1.id];
+    save.state.currentTurnIndex = 0;
+    save.state.phase = 'rolling';
+    p0.position = 10;
+    p0.inJail = true;
+    p0.jailTurns = 0;
+    p0.jailCards = 1;
+    p0.money = 1000;
+  `);
+  await mPage.waitForSelector('.action-parchment.accent-jail');
+  const jailBox = await mPage.locator('.action-parchment.accent-jail').boundingBox();
+  console.log('Mobile JAIL card box:', jailBox, `${((jailBox.height / 844) * 100).toFixed(1)}%`);
+  assert(jailBox && jailBox.height <= 180, `Compact jail card too tall: ${JSON.stringify(jailBox)}`);
+  await shot(mPage, 'mobile-jail');
 
   // Verify tile 10 "Solo de visita" chip when not jailed
   await seedSaveAndContinue(mPage, `

@@ -434,7 +434,7 @@ function handleIncomingState(nextState: GameState): void {
     if(prev && state.lastDice && fxLayerEl && state.players.some(p=>
       p.stats.turnsTaken > (prev.players.find(old=>old.id===p.id)?.stats.turnsTaken ?? p.stats.turnsTaken)
     )) {
-      showRoll(fxLayerEl,state.lastDice);
+      showRoll(fxLayerEl, state.lastDice, Boolean(profile.settings.fastAnimations));
       if (state.lastDice[0] === state.lastDice[1]) audio.playDoubles();
     }
     const move = state.lastMove;
@@ -1219,12 +1219,13 @@ function renderModalHtml(): string {
     `;
   }
 
+  const isCardModal = activeModal === 'card';
   return `
-    <div class="modal-backdrop" id="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="modal-backdrop${isCardModal ? ' is-card-backdrop' : ''}" id="modal-backdrop">
+      <div class="modal-sheet${isCardModal ? ' is-card-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <div class="sheet-handle"></div>
         <div class="modal-header">
-          <span class="modal-title">${pxIcon(titleIcon, 22)} <span>${esc(title)}</span></span>
+          <span class="modal-title">${pxIcon(titleIcon, 20)} <span>${esc(title)}</span></span>
           <button type="button" class="wood-icon-btn" id="btn-close-modal" aria-label="Cerrar">${pxIcon('cross', 18)}</button>
         </div>
         <div class="modal-body">${body}</div>
@@ -2050,7 +2051,7 @@ function renderHudAndModal(): void {
       </div>
 
       <div class="dock-action-slot">
-        ${moving ? `<div class="action-parchment moving-dice-bar"><span class="md-pip">${state.lastDice?.[0] ?? '?'}</span><span class="md-plus">+</span><span class="md-pip">${state.lastDice?.[1] ?? '?'}</span><strong>= ${state.lastDice?.reduce((a,b)=>a+b)}</strong><span>En camino…</span></div>` : renderActionDock(state, myPlayerId ?? '', isSpectator)}
+        ${moving ? '' : renderActionDock(state, myPlayerId ?? '', isSpectator)}
       </div>
 
       <nav class="dock-nav-bar" aria-label="Paneles del pueblo">
@@ -2218,6 +2219,18 @@ function renderHudAndModal(): void {
     sendAction({ type: 'ROLL_DICE' });
   });
   hudLayerEl.querySelector('#btn-buy')?.addEventListener('click', () => sendAction({ type: 'BUY_PROPERTY' }));
+  hudLayerEl.querySelectorAll<HTMLElement>('[data-inspect]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tid = Number(btn.dataset.inspect);
+      if (Number.isFinite(tid)) {
+        audio.playClick();
+        inspectedTileId = tid;
+        activeModal = 'tile';
+        world3d?.setSelectedTile(tid);
+        renderHudAndModal();
+      }
+    });
+  });
   hudLayerEl.querySelector('#btn-decline')?.addEventListener('click', () => sendAction({ type: 'DECLINE_PROPERTY' }));
   hudLayerEl.querySelector('#btn-end-turn')?.addEventListener('click', () => sendAction({ type: 'END_TURN' }));
   hudLayerEl.querySelector('#btn-pay-jail')?.addEventListener('click', () => sendAction({ type: 'PAY_JAIL_FINE' }));

@@ -127,18 +127,16 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
       const canPay = me.money >= state.pendingDebt.amount;
       const shortfall = Math.max(0, state.pendingDebt.amount - me.money);
       return `
-        <div class="action-parchment accent-danger">
+        <div class="action-parchment accent-danger debt-compact">
           <div class="ap-header">
-            <span class="ap-title">${pxIcon('warning', 20)} <span>Deuda ${creditor ? `a ${esc(creditor.name)}` : 'al Banco'} (${esc(state.pendingDebt.reason)})</span></span>
+            <span class="ap-title"><span>${esc(state.pendingDebt.reason)}${creditor ? ` · ${esc(creditor.name)}` : ' · Banco'}</span></span>
             <span class="ap-price danger tabular">$${state.pendingDebt.amount}</span>
           </div>
-          <div class="ap-sub">
-            ${canPay ? '<strong>¡Ya puedes pagar!</strong>' : `<strong>Te faltan $${shortfall}.</strong> Vende mejoras o hipoteca propiedades.`}
-          </div>
+          ${canPay ? '' : `<div class="ap-sub"><strong>Faltan $${shortfall}</strong></div>`}
           <div class="ap-buttons">
             <button type="button" class="btn btn-primary" id="btn-resolve-debt" ${canPay ? '' : 'disabled'}>Pagar $${state.pendingDebt.amount}</button>
-            <button type="button" class="btn btn-parchment" id="btn-open-props-debt">Mis propiedades</button>
-            <button type="button" class="btn btn-danger" id="btn-bankrupt">Bancarrota</button>
+            <button type="button" class="btn btn-parchment" id="btn-open-props-debt">Fincas</button>
+            <button type="button" class="btn btn-danger" id="btn-bankrupt">Quiebra</button>
           </div>
         </div>
       `;
@@ -165,22 +163,21 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     if (me.inJail) {
       const fine = getJailFine(state, me);
       return `
-        <div class="action-parchment accent-jail">
+        <div class="action-parchment accent-jail jail-compact">
           <div class="ap-header">
-            <span class="ap-title">${pxIcon('jail', 20)} <span>En la Cárcel</span></span>
+            <span class="ap-title">${pxIcon('jail', 18)} <span>En la Cárcel</span></span>
             <span class="ap-badge tabular">Intento ${me.jailTurns + 1}/3</span>
           </div>
-          <div class="ap-sub">Sal con dobles, fianza ($${fine}) o Carta de Libertad.</div>
           <div class="ap-buttons">
-            <button type="button" class="btn btn-primary" id="btn-roll">${pxIcon('dice', 17)} Tirar dobles</button>
+            <button type="button" class="btn btn-primary" id="btn-roll">Tirar dobles</button>
             <button type="button" class="btn btn-gold" id="btn-pay-jail" ${me.money < fine ? 'disabled' : ''}>Pagar $${fine}</button>
-            <button type="button" class="btn btn-parchment" id="btn-use-jail-card" ${me.jailCards > 0 ? '' : 'disabled'}>${pxIcon('key', 16)} Carta (${me.jailCards})</button>
+            <button type="button" class="btn btn-parchment" id="btn-use-jail-card" ${me.jailCards > 0 ? '' : 'disabled'}>Carta (${me.jailCards})</button>
           </div>
         </div>
       `;
     }
     const visitNote = me.position === 10
-      ? `<div class="visit-chip">Casilla 10 · Solo de visita (sin castigo)</div>`
+      ? `<div class="visit-chip">Casilla 10 · Solo de visita</div>`
       : '';
     return `
       ${visitNote}
@@ -202,37 +199,25 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     const rentLabel = tile.type === 'utility' ? `$${rent(2)}–$${rent(12)}` : '$' + rent(7);
     const completes = tile.group && ownsFullGroup(after, me.id, tile.group);
     const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
-    const groupOwnedNow = tile.group
-      ? GROUP_META[tile.group].tiles.filter((id) => state.properties[id]?.ownerId === me.id).length
-      : 0;
-    const groupTotal = tile.group ? GROUP_META[tile.group].tiles.length : 0;
-    const regionLabel = tile.group
-      ? `${tile.zone} · ${groupOwnedNow}/${groupTotal}`
-      : tile.type === 'station' ? 'Camino' : 'Servicio';
     return `
-      <div class="action-parchment accent-meadow" style="border-top:8px solid ${groupColor}">
+      <div class="action-parchment accent-meadow buy-compact" style="border-top:4px solid ${groupColor}">
         <div class="ap-header">
-          <span class="ap-title">
-            ${groupSeal(tile)}
-            ${pxIcon(getTileIconName(tile.id, tile.type,state.config.map), 22)}
+          <button type="button" class="ap-title buy-name-btn" data-inspect="${tile.id}" title="Ver ficha completa">
             <span>${esc(tile.name)}</span>
-          </span>
+          </button>
           <span class="ap-price tabular">$${price}</span>
         </div>
         <div class="ap-sub purchase-quote">
-          <strong>${canBuy ? 'Saldo $' + (me.money - price + bonus) : 'Te faltan $' + (price - me.money)}</strong>
-          ${canBuy && bonus ? `<span>Incluye +$${bonus}</span>` : ''}
           <span>Renta ${rentLabel}</span>
-          <span>${esc(regionLabel)}</span>
-          <span>Hip. $${getMortgageValue(tile)}</span>
-          ${completes ? '<strong>¡Completas la zona!</strong>' : ''}
+          <strong>${canBuy ? 'Saldo $' + (me.money - price + bonus) : 'Faltan $' + (price - me.money)}</strong>
+          ${canBuy && bonus ? `<span>+$${bonus}</span>` : ''}
+          ${completes ? '<strong>¡Completa!</strong>' : ''}
         </div>
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-buy" ${canBuy ? '' : 'disabled'}>
-            ${pxIcon('coin', 18)} <span>Comprar ($${price})</span>
+            <span>Comprar ($${price})</span>
           </button>
           <button type="button" class="btn btn-gold" id="btn-decline">
-            ${pxIcon(state.config.auctionEnabled ? 'hammer' : 'arrowRight', 18)}
             <span>${state.config.auctionEnabled ? 'Subastar' : 'Pasar'}</span>
           </button>
         </div>
@@ -330,21 +315,17 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId): 
   const iconKey = (lastCard.card.icon || 'card') as PixelIconName;
   const badge = cardEffectBadge(lastCard.card.effect, map);
   return `
-    <div class="drawn-card-showcase ${isChance ? 'deck-chance' : 'deck-community'}">
-      <div class="dc-ribbon">
-        ${pxIcon(isChance ? 'board' : 'mailbox', 18)}
-        <span>${isChance ? 'Pregón del Rancho' : 'Correo de la Feria'}</span>
+    <div class="drawn-card-showcase is-compact ${isChance ? 'deck-chance' : 'deck-community'}">
+      <div class="dc-compact-head">
+        <span class="dc-mini-ico">${pxIcon(iconKey, 24)}</span>
+        <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
+        <span class="card-effect-pill tone-${badge.tone}">${esc(badge.label)}</span>
       </div>
-      <div class="dc-art-badge">
-        ${pxIcon(iconKey, 46)}
-      </div>
-      <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
-      <div class="card-effect-pill tone-${badge.tone}">${esc(badge.label)}</div>
       <p class="dc-body">${esc(lastCard.card.text)}</p>
-      <div class="dc-who">Carta sacada por <strong>${esc(lastCard.playerName)}</strong></div>
-      <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
-        ${pxIcon('check', 18)} <span>Entendido</span>
-      </button>
+      <div class="dc-compact-foot">
+        <span class="dc-who">${esc(lastCard.playerName)}</span>
+        <button type="button" class="btn btn-primary" id="btn-dismiss-card">Entendido</button>
+      </div>
     </div>
   `;
 }
