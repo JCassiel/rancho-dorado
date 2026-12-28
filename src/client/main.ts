@@ -305,8 +305,8 @@ function copyOrShareInvite(): void {
   if (navigator.share) {
     navigator
       .share({
-        title: 'Rancho Bravío',
-        text: `Únete a mi partida de Rancho Bravío. Código: ${code}`,
+        title: 'Monopolio Bravío',
+        text: `Únete a mi partida de Monopolio Bravío. Código: ${code}`,
         url,
       })
       .catch(error => {
@@ -1114,7 +1114,7 @@ function renderModalHtml(): string {
 
   if (activeModal === 'rules') {
     titleIcon = 'book';
-    title = 'Reglas de Rancho Bravío';
+    title = 'Reglas de Monopolio Bravío';
     body = renderRulesHtml(state?.config.map ?? selectedMap);
   } else if (activeModal === 'bank' && state) {
     titleIcon = 'townhall';

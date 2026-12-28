@@ -47,9 +47,13 @@ const wood = '#935037',
 function landmark(id: number) {
   const art = new Diorama();
   const box = art.box.bind(art),
-    ball = art.ball.bind(art);
-  const wet = [6, 8, 25, 27].includes(id);
-  box(wet ? water : '#9fcd54', 0, 0.055, 0, 1.84, 0.11, 1.22);
+    ball = art.ball.bind(art),
+    cyl = art.cyl.bind(art),
+    cone = art.cone.bind(art);
+  const wet = [6, 8, 9, 25].includes(id);
+  const sand = id === 6;
+  box(sand ? '#f0d494' : wet ? water : id === 29 || id === 34 ? '#9e9aa6' : '#9fcd54', 0, 0.055, 0, 1.84, 0.11, 1.22);
+  if (sand) box(water, 0, 0.06, -0.42, 1.84, 0.115, 0.42);
   const pair = [-1, 1];
   const tree = (x: number, z: number, s: number) => {
     box(wood, x, 0.35 * s, z, 0.13, 0.7 * s, 0.13);
@@ -73,165 +77,278 @@ function landmark(id: number) {
     art.add(new T.CylinderGeometry(r, r, 0.12, 12).rotateX(Math.PI / 2), dark, x, y, z);
     ball(honey, x, y, z + 0.08, 0.1);
   };
-  if (id === 1 || id === 21) {
-    for (const x of [-0.55, 0, 0.55]) {
-      box(wood, x, 0.13, 0, 0.43, 0.09, 1.12);
-      for (const z of [-0.33, 0.29]) {
-        const y = id === 1 ? 0.33 : 0.83 + x * 0.23 - z * 0.3;
-        box(leaf, x, y / 2 + 0.07, z, 0.06, y, 0.06);
-        ball(id === 1 ? '#ff7618' : honey, x, y, z, 0.25);
-        ball(id === 1 ? leaf : dark, x, y + 0.15, z + 0.08, 0.09);
-      }
+  const hen = (x: number, z: number) => {
+    ball('#fffaf0', x, 0.22, z, 0.11);
+    ball('#e4432f', x, 0.33, z + 0.04, 0.045);
+    ball('#f5b42a', x + 0.09, 0.24, z, 0.04);
+  };
+
+  if (id === 1) {
+    // Gallinero del Amanecer: wooden coop, ramp, straw and two hens
+    box('#c48850', -0.22, 0.46, -0.06, 0.96, 0.68, 0.72);
+    roof(red, -0.22, 0.94, 1.24, 0.92);
+    box(dark, -0.22, 0.36, 0.31, 0.28, 0.42, 0.05);
+    box('#d9a86c', -0.22, 0.18, 0.44, 0.26, 0.06, 0.32, 0, 0);
+    // Hay bale + two little hens
+    art.add(new T.CylinderGeometry(0.14, 0.14, 0.28, 8).rotateZ(Math.PI / 2), honey, 0.56, 0.23, -0.18);
+    hen(0.46, 0.26);
+    hen(0.68, 0.12);
+    ball('#fffaf0', 0.24, 0.22, 0.32, 0.09);
+  } else if (id === 3) {
+    // Invernadero de Cristal: arched glasshouse with white ribs and green beds inside
+    box('#a87246', 0, 0.22, 0, 1.44, 0.24, 0.96);
+    box('#8edcf0', 0, 0.62, 0, 1.36, 0.58, 0.88);
+    art.add(new T.CylinderGeometry(0.44, 0.44, 1.36, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), '#b8ecfa', 0, 0.9, 0);
+    // Visible green crop rows + pink blooms
+    for (const x of [-0.36, 0, 0.36]) {
+      box(leaf, x, 0.39, 0.12, 0.24, 0.18, 0.58);
+      ball('#ff85a2', x, 0.52, 0.22, 0.08);
     }
-  } else if (id === 12 || id === 28 || id === 31) {
-    const h = id === 28 ? 0.52 : 1.22;
-    art.add(new T.CylinderGeometry(0.39, 0.59, h, 10), id === 28 ? '#ad967e' : white, 0, h / 2, 0);
-    if (id === 28) {
-      for (const x of pair) box(wood, x * 0.42, 0.87, 0, 0.1, 0.8, 0.12);
-      art.add(new T.CylinderGeometry(0.4, 0.4, 0.03, 12), water, 0, h + 0.02, 0);
-      roof(red, 0, 1.25, 1.36, 1);
-    } else if (id === 12) {
-      art.add(new T.ConeGeometry(0.6, 0.55, 10), red, 0, h + 0.27, 0);
-      for (const r of [0.62, 0.62 + Math.PI / 2]) box(wood, 0, 1, 0.55, 0.14, 1.89, 0.08, r);
-      ball(honey, 0, 1, 0.65, 0.14);
-    } else {
-      ball(teal, 0, h, 0, 0.54);
-      art.add(new T.CylinderGeometry(0.14, 0.21, 0.97, 10), dark, 0.32, 1.61, 0.2, -0.95);
+    // White structural ribs
+    for (const x of [-0.66, -0.22, 0.22, 0.66]) box(white, x, 0.68, 0, 0.05, 0.88, 0.94);
+    box(wood, 0, 0.42, 0.46, 0.28, 0.5, 0.05);
+  } else if (id === 5) {
+    // Parada del Autobús: yellow village bus + sheltered stop sign
+    box('#f5c036', 0.12, 0.52, 0.06, 1.24, 0.58, 0.66);
+    box('#fff5d6', 0.12, 0.84, 0.06, 1.22, 0.12, 0.64);
+    for (const wx of [-0.32, 0.48]) for (const wz of [-0.32, 0.32]) wheel(0.12 + wx, 0.26, 0.06 + wz * 1.15, 0.2);
+    for (let i = -2; i <= 2; i++) box('#3a5d7c', 0.12 + i * 0.21, 0.6, 0.4, 0.16, 0.22, 0.04);
+    // Bus stop post
+    box(dark, -0.74, 0.56, -0.18, 0.07, 0.96, 0.07);
+    box('#2d7ec4', -0.74, 1.02, -0.18, 0.32, 0.26, 0.06);
+  } else if (id === 6) {
+    // Playa de las Conchas: sandy beach, umbrella, shells and starfish
+    box('#805432', -0.34, 0.54, 0.12, 0.06, 0.84, 0.06);
+    cone('#f25c54', -0.34, 0.96, 0.12, 0.52, 0.24, 8);
+    cone('#fff8e6', -0.34, 0.98, 0.12, 0.28, 0.16, 8);
+    for (const [cx, cz, cc] of [[0.34, 0.18, '#ff9aa2'], [0.6, 0.04, '#fff2c9'], [0.18, 0.34, '#ff7b54'], [0.54, 0.36, '#ffd166']] as const)
+      ball(cc, cx, 0.16, cz, 0.12);
+    for (let i = -2; i <= 2; i++) box(white, i * 0.34, 0.125, -0.22, 0.22, 0.025, 0.04);
+  } else if (id === 8) {
+    // Muelle del Pescador: plank pier + moored wooden boat with sail & lantern
+    for (let i = -3; i <= 3; i++) box('#cf8846', i * 0.23, 0.3, -0.14, 0.2, 0.1, 0.58);
+    for (const x of pair) for (const z of [-0.36, 0.08]) box(wood, x * 0.72, 0.24, z, 0.11, 0.42, 0.11);
+    // Boat beside pier
+    box('#a85d36', 0.28, 0.22, 0.34, 0.94, 0.22, 0.38);
+    box(dark, 0.22, 0.62, 0.34, 0.05, 0.72, 0.05);
+    box(white, 0.42, 0.68, 0.34, 0.34, 0.48, 0.05);
+    // Pier lantern
+    box(dark, -0.72, 0.62, -0.34, 0.06, 0.44, 0.06);
+    ball('#ffe37a', -0.72, 0.88, -0.34, 0.09);
+  } else if (id === 9) {
+    // Cabaña de Pesca: coastal shack over water, deck, rod & lifebuoy
+    box(teal, 0, 0.48, -0.12, 1.06, 0.68, 0.74);
+    roof('#5c3e32', 0, 0.94, 1.38, 0.94);
+    box(wood, 0, 0.34, 0.26, 0.28, 0.44, 0.05);
+    // Wooden deck & fishing rod
+    box('#cf8846', 0, 0.16, 0.42, 1.44, 0.08, 0.34);
+    box(dark, 0.56, 0.54, 0.46, 0.04, 0.84, 0.04, -0.52);
+    // Lifebuoy ring on front wall
+    art.add(new T.TorusGeometry(0.11, 0.035, 6, 12), red, -0.36, 0.54, 0.28);
+  } else if (id === 11) {
+    // Clínica del Valle: white village clinic, burgundy roof, green cross
+    box('#f8f9fa', 0, 0.5, 0, 1.18, 0.78, 0.84);
+    roof('#a63a50', 0, 1.02, 1.5, 1.08);
+    box(wood, 0, 0.38, 0.43, 0.28, 0.54, 0.05);
+    for (const k of pair) {
+      box('#7ec8e3', 0.36 * k, 0.58, 0.43, 0.22, 0.26, 0.04);
+      box(leaf, 0.36 * k, 0.34, 0.48, 0.28, 0.1, 0.12);
     }
-  } else if (wet) {
-    if (id === 8) {
-      for (let i = -3; i <= 3; i++) box('#cf8846', i * 0.23, 0.3, 0, 0.2, 0.12, 0.76);
-      for (const x of pair) for (const z of pair) box(wood, x * 0.72, 0.34, z * 0.31, 0.12, 0.62, 0.12);
-    } else if (id === 25) {
-      box(wood, 0, 0.26, 0, 1.46, 0.33, 0.62);
-      box(dark, 0, 0.82, 0, 0.07, 1.32, 0.08);
-      box(white, 0.27, 1, 0, 0.48, 0.74, 0.07);
-      box(red, -0.24, 0.85, 0, 0.39, 0.48, 0.08);
-    } else {
-      for (let i = 0; i < 5; i++)
-        ball(id === 6 ? white : '#818c93', i * 0.33 - 0.67, 0.17, Math.sin(i * 4) * 0.38, 0.22);
-      if (id === 27) tree(0.48, -0.18, 1);
-      else for (const x of pair) box('#ff8871', 0, 0.34, 0, 0.09, 0.87, 0.09, x * 0.8);
+    for (const a of [0, Math.PI / 2]) box('#2f9e66', 0, 0.96, 0.56, 0.12, 0.42, 0.06, a);
+  } else if (id === 12) {
+    // Molino de Viento: cream tower with red cone cap and wooden sails
+    cyl('#f2e2c4', 0, 0.64, 0, 0.38, 0.58, 1.24, 10);
+    cone(red, 0, 1.48, 0, 0.56, 0.52, 10);
+    for (const r of [0.62, 0.62 + Math.PI / 2]) box(wood, 0, 1.0, 0.55, 0.14, 1.82, 0.08, r);
+    ball(honey, 0, 1.0, 0.65, 0.14);
+  } else if (id === 13) {
+    // Tienda General del Valle: cozy general store with striped awning & seed crates
+    box('#fff0cf', 0, 0.5, -0.06, 1.38, 0.76, 0.8);
+    roof('#3d6fb6', 0, 1.02, 1.62, 1.04);
+    for (let i = -3; i <= 3; i++) box(i % 2 ? white : '#2f8a6b', i * 0.2, 0.68, 0.42, 0.2, 0.1, 0.28);
+    box(wood, 0, 0.36, 0.36, 0.28, 0.48, 0.05);
+    for (const sx of [-0.52, 0.52]) {
+      box('#a86e3b', sx, 0.22, 0.48, 0.32, 0.2, 0.22);
+      ball(leaf, sx - 0.06, 0.36, 0.48, 0.08);
+      ball(honey, sx + 0.07, 0.36, 0.48, 0.08);
     }
-  } else if ([26, 29, 32, 34].includes(id)) {
-    if (id === 26 || id === 32) {
-      for (const x of [-0.55, 0, 0.55]) tree(x, x === 0 ? -0.25 : 0.18, x === 0 ? 1.36 : 0.92);
-      if (id === 32) box(wood, 0, 0.39, 0.4, 1.61, 0.41, 0.24);
-    } else {
-      for (const x of [-0.54, 0, 0.54]) ball('#848193', x, x === 0 ? 0.77 : 0.37, 0, 0.53);
-      if (id === 34) ball(dark, 0, 0.36, 0.39, 0.37);
-      else for (const x of pair) box('#b3b4ac', x * 0.25, 0.29, 0.46, 0.46, 0.38, 0.31);
+  } else if (id === 14) {
+    // Taberna Estrella Dorada: timber saloon, barrels, chimney & golden star emblem
+    box('#7c4d30', 0, 0.5, -0.04, 1.32, 0.78, 0.84);
+    roof('#c94a38', 0, 1.02, 1.6, 1.08);
+    box('#5c3420', 0.48, 1.16, -0.18, 0.24, 0.68, 0.26);
+    box('#f2c14e', 0, 0.38, 0.4, 0.32, 0.52, 0.05);
+    for (const k of pair) {
+      box('#ffe699', 0.42 * k, 0.56, 0.4, 0.24, 0.26, 0.04);
+      cyl('#59331d', 0.58 * k, 0.24, 0.5, 0.13, 0.12, 0.28, 8);
     }
-  } else if ([5, 15, 35].includes(id)) {
-    box(id === 35 ? teal : wood, 0, 0.53, 0, 1.44, 0.48, 0.78);
+    ball('#ffd54f', 0, 0.92, 0.52, 0.14);
+  } else if (id === 15) {
+    // Vagoneta de la Mina: tracks & minecart heaped with glowing gems
+    for (const z of [-0.26, 0.26]) box(dark, 0, 0.14, z, 1.72, 0.06, 0.06);
+    for (let i = -3; i <= 3; i++) box(wood, i * 0.24, 0.12, 0, 0.08, 0.04, 0.64);
+    box('#5e6773', 0, 0.46, 0, 1.12, 0.46, 0.66);
+    for (const x of pair) for (const z of pair) wheel(x * 0.36, 0.25, z * 0.35, 0.16);
+    ball('#56cadd', -0.22, 0.76, 0, 0.18);
+    ball('#b388ff', 0.16, 0.78, 0.06, 0.17);
+    ball(honey, 0, 0.84, -0.08, 0.14);
+  } else if (id === 16) {
+    // Herrería del Yunque: stone forge, tall chimney & outside anvil
+    box('#8f8b85', -0.06, 0.48, -0.04, 1.2, 0.76, 0.82);
+    roof('#4d596b', -0.06, 1.0, 1.48, 1.06);
+    box(dark, 0.44, 1.12, -0.18, 0.28, 1.08, 0.3);
+    box('#2b2625', -0.12, 0.38, 0.39, 0.38, 0.5, 0.05);
+    // Anvil
+    box('#3c4452', -0.62, 0.2, 0.44, 0.28, 0.12, 0.22);
+    box('#2a303b', -0.62, 0.34, 0.44, 0.4, 0.14, 0.18);
+    ball('#ff6f3c', -0.12, 0.32, 0.42, 0.08);
+  } else if (id === 18) {
+    // Rancho de los Animales: red barn with white X door, silo and cow
+    box(red, -0.16, 0.52, -0.04, 1.16, 0.82, 0.82);
+    roof('#6b2d26', -0.16, 1.06, 1.48, 1.06);
+    box(dark, -0.16, 0.4, 0.38, 0.58, 0.56, 0.05);
+    for (const k of pair) box(white, -0.16, 0.4, 0.42, 0.06, 0.76, 0.04, k * 0.82);
+    cyl('#bfcac7', 0.64, 0.64, -0.18, 0.23, 0.24, 1.08, 9);
+    cone(red, 0.64, 1.32, -0.18, 0.28, 0.3, 9);
+    // Little spotted cow
+    box(white, -0.68, 0.24, 0.42, 0.3, 0.2, 0.18);
+    ball(dark, -0.66, 0.26, 0.5, 0.06);
+  } else if (id === 19) {
+    // Carpintería del Bosque: log cabin workshop & stacked lumber
+    box('#c8925a', -0.12, 0.48, -0.04, 1.18, 0.74, 0.8);
+    roof('#8f4f28', -0.12, 0.98, 1.48, 1.04);
+    box(wood, -0.12, 0.38, 0.38, 0.28, 0.5, 0.05);
+    for (let i = 0; i < 3; i++) box('#a66b38', 0.66, 0.18 + i * 0.14, 0.14, 0.2, 0.12, 0.72);
+    cyl('#d8dde3', -0.68, 0.48, 0.28, 0.2, 0.2, 0.05, 10);
+  } else if (id === 21) {
+    // Mercado Nocturno: twin glowing stalls with lanterns
+    for (const sx of [-0.46, 0.46]) {
+      box('#3a4a78', sx, 0.46, 0, 0.74, 0.58, 0.64);
+      roof(sx < 0 ? '#2b6cb0' : '#d69e2e', sx, 0.88, 0.94, 0.82);
+    }
+    for (let i = -2; i <= 2; i++) ball(i % 2 ? '#ffe37a' : '#ff85a2', i * 0.32, 0.96, 0.44, 0.09);
+    ball('#ffe88a', 0, 1.18, 0, 0.11);
+  } else if (id === 23) {
+    // Biblioteca y Museo: brick hall, white columns, dome & clock
+    box('#c47452', 0, 0.54, -0.04, 1.44, 0.84, 0.86);
+    for (const x of [-0.52, -0.2, 0.2, 0.52]) box(white, x, 0.48, 0.44, 0.1, 0.74, 0.1);
+    box(white, 0, 0.94, 0, 1.56, 0.14, 1.0);
+    ball('#3b8a75', 0, 1.12, -0.06, 0.42);
+    ball('#ffe37a', 0, 0.76, 0.45, 0.11);
+  } else if (id === 24) {
+    // Granja Rival MegaAgro: sleek steel-blue corporate warehouse
+    box('#d6e0ea', 0, 0.56, -0.04, 1.58, 0.86, 0.86);
+    box('#2b6cb0', 0, 0.98, -0.04, 1.66, 0.16, 0.94);
+    box('#1d4e89', 0, 0.4, 0.41, 0.58, 0.54, 0.05);
+    for (const k of pair) box('#63b3ed', 0.52 * k, 0.62, 0.41, 0.28, 0.24, 0.04);
+    // Generic geometric emblem on roof
+    box('#2b6cb0', 0, 1.24, -0.04, 0.46, 0.34, 0.2);
+    ball('#90cdf4', 0, 1.24, 0.08, 0.12);
+  } else if (id === 25) {
+    // Barca del Puerto: wooden sailboat with twin sails on water
+    box(wood, 0, 0.26, 0, 1.46, 0.33, 0.62);
+    box(dark, 0, 0.82, 0, 0.07, 1.32, 0.08);
+    box(white, 0.27, 1.0, 0, 0.48, 0.74, 0.07);
+    box(red, -0.24, 0.85, 0, 0.39, 0.48, 0.08);
+  } else if (id === 26) {
+    // Baños Termales del Spa: timber bathhouse + steaming turquoise spring pool
+    box('#b08968', -0.28, 0.48, -0.14, 0.96, 0.68, 0.68);
+    roof('#5a8f7b', -0.28, 0.94, 1.2, 0.9);
+    cyl('#808b96', 0.42, 0.16, 0.18, 0.46, 0.5, 0.22, 12);
+    cyl('#48cae4', 0.42, 0.26, 0.18, 0.36, 0.36, 0.08, 12);
+    // Steam puffs
+    ball('#ffffff', 0.32, 0.52, 0.18, 0.12);
+    ball('#f0f9ff', 0.54, 0.68, 0.14, 0.1);
+  } else if (id === 27) {
+    // Alcantarilla Misteriosa: mossy stone arch, iron bars & glowing green pool
+    box('#5b6b5c', 0, 0.46, -0.16, 1.24, 0.76, 0.54);
+    box('#1e2420', 0, 0.36, 0.12, 0.68, 0.54, 0.08);
+    for (let i = -2; i <= 2; i++) box('#8c9690', i * 0.14, 0.36, 0.18, 0.045, 0.52, 0.045);
+    cyl('#38b000', 0, 0.14, 0.38, 0.46, 0.46, 0.06, 10);
+    ball('#9ef01a', -0.18, 0.2, 0.4, 0.07);
+    ball('#70e000', 0.2, 0.22, 0.34, 0.06);
+  } else if (id === 28) {
+    // Pozo de la Montaña: stone well with shingled gable roof
+    cyl('#ad967e', 0, 0.26, 0, 0.39, 0.52, 0.52, 10);
+    for (const x of pair) box(wood, x * 0.42, 0.87, 0, 0.1, 0.8, 0.12);
+    cyl(water, 0, 0.54, 0, 0.38, 0.38, 0.03, 12);
+    roof(red, 0, 1.25, 1.36, 1);
+  } else if (id === 29) {
+    // Mina de la Sierra: rocky face, timber tunnel frame, rails & gem cart
+    for (const x of [-0.52, 0, 0.52]) ball('#7d7b8c', x, x === 0 ? 0.82 : 0.42, -0.16, 0.52);
+    box(wood, -0.26, 0.42, 0.26, 0.1, 0.62, 0.1);
+    box(wood, 0.26, 0.42, 0.26, 0.1, 0.62, 0.1);
+    box(wood, 0, 0.72, 0.26, 0.66, 0.12, 0.12);
+    box('#1f1d24', 0, 0.4, 0.2, 0.42, 0.56, 0.08);
+    // Little cart on rails
+    box('#5c6370', 0.22, 0.26, 0.46, 0.42, 0.24, 0.28);
+    ball('#56cadd', 0.22, 0.42, 0.46, 0.11);
+  } else if (id === 31) {
+    // Torre del Mago: lavender stone tower, glowing window & tall pointed starry roof
+    cyl('#9c89b8', 0, 0.72, 0, 0.38, 0.52, 1.34, 10);
+    cone('#2b3a67', 0, 1.76, 0, 0.62, 0.96, 10);
+    ball('#ffd54f', 0, 2.28, 0, 0.11);
+    box('#ffe066', 0, 0.92, 0.38, 0.16, 0.28, 0.06);
+    box(wood, 0, 0.34, 0.48, 0.24, 0.44, 0.05);
+    ball('#b388ff', -0.56, 0.26, 0.34, 0.14);
+    ball('#80d8ff', 0.58, 0.28, 0.32, 0.12);
+  } else if (id === 32) {
+    // Mirador de la Sierra: tall pines, wooden deck & brass telescope
+    for (const x of [-0.55, 0.55]) tree(x, -0.18, 1.12);
+    box(wood, 0, 0.38, 0.28, 1.32, 0.42, 0.36);
+    cyl('#d9a441', 0, 0.88, 0.28, 0.09, 0.12, 0.62, 8);
+    box(dark, 0, 0.66, 0.28, 0.08, 0.32, 0.08);
+  } else if (id === 34) {
+    // Cueva de los Cristales: dark rock cavern with tall violet & cyan crystals
+    for (const x of [-0.54, 0, 0.54]) ball('#6e6b7d', x, x === 0 ? 0.76 : 0.38, -0.1, 0.5);
+    ball('#22202a', 0, 0.36, 0.26, 0.36);
+    for (const k of pair)
+      art.add(new T.OctahedronGeometry(0.22).scale(0.7, 2.0, 1.0), k < 0 ? '#b388ff' : '#4cc9f0', k * 0.54, 0.62, 0.38, k * 0.22);
+    ball('#ff85a2', 0, 0.32, 0.46, 0.12);
+  } else if (id === 35) {
+    // Estación del Tren: classic locomotive on tracks
+    box(teal, 0, 0.53, 0, 1.44, 0.48, 0.78);
     for (const x of pair) for (const z of pair) wheel(x * 0.48, 0.33, z * 0.42, 0.27);
-    if (id === 5)
-      art.add(new T.CylinderGeometry(0.45, 0.45, 1.4, 10).rotateZ(Math.PI / 2), white, 0, 0.79, 0);
-    if (id === 15) for (let i = -1; i <= 1; i++) ball('#706976', i * 0.42, 0.84, 0, 0.29);
-    if (id === 35) {
-      box(red, -0.43, 0.94, 0, 0.58, 0.64, 0.81);
-      box(dark, -0.43, 1.32, 0, 0.8, 0.1, 1);
-      box(dark, 0.39, 1, 0, 0.21, 0.53, 0.26);
-    }
-  } else if (id === 24 || id === 13) {
-    for (const x of pair) box(wood, x * 0.68, 0.66, 0, 0.1, 1.22, 0.09);
-    box(wood, 0, 0.34, 0.24, 1.58, 0.48, 0.53);
-    for (let i = -3; i <= 3; i++) {
-      box(i % 2 ? white : id === 24 ? red : teal, i * 0.24, 1.22, 0, 0.24, 0.15, 1.1);
-      ball(i % 2 ? honey : leaf, i * 0.22, 0.64, 0.4, 0.14);
-    }
+    box(red, -0.43, 0.94, 0, 0.58, 0.64, 0.81);
+    box(dark, -0.43, 1.32, 0, 0.8, 0.1, 1);
+    box(dark, 0.39, 1.0, 0, 0.21, 0.53, 0.26);
+  } else if (id === 37) {
+    // Ayuntamiento del Valle: grand civic hall with clock tower & red flag
+    box(white, 0, 0.62, 0, 1.24, 1.02, 0.86);
+    roof('#356396', 0, 1.26, 1.56, 1.1);
+    box(wood, 0, 0.4, 0.44, 0.32, 0.58, 0.05);
+    box(white, 0, 1.5, 0, 0.48, 0.56, 0.48);
+    cone('#356396', 0, 1.98, 0, 0.46, 0.46, 4, Math.PI / 4);
+    ball(dark, 0, 1.56, 0.25, 0.11);
+    box(dark, 0, 2.34, 0, 0.05, 0.52, 0.05);
+    box(red, 0.2, 2.48, 0, 0.36, 0.2, 0.05);
   } else {
-    const c: Record<number, string> = {
-      3: red,
-      9: teal,
-      11: '#ad5489',
-      14: '#dc6441',
-      16: '#4d596b',
-      18: red,
-      19: '#b46334',
-      23: '#75dbe7',
-      37: '#4773a8',
-      39: honey,
-    };
-    const barn = id === 18,
-      glass = id === 23,
-      tall = id >= 37;
-    const h = tall ? 1.07 : 0.76;
-    box(barn ? red : glass ? '#a1e0eb' : id === 19 ? '#d29a62' : white, 0, h / 2 + 0.11, 0, 1.16, h, 0.84);
-    roof(c[id], 0, h + 0.25, 1.55, 1.11);
-    box(barn ? dark : wood, 0, 0.4, 0.43, barn ? 0.68 : 0.29, 0.59, 0.04);
-    for (const k of pair) {
-      if (barn) box(white, 0, 0.41, 0.47, 0.06, 0.83, 0.04, k * 0.86);
-      else {
-        box(dark, 0.39 * k, 0.57, 0.44, 0.24, 0.3, 0.05);
-        box(honey, 0.39 * k, 0.57, 0.47, 0.17, 0.23, 0.04);
-      }
-      if (glass) box(white, k * 0.33, 0.66, 0, 0.06, 1.14, 1);
-    }
-    if (id === 11) for (const a of [0, Math.PI / 2]) box(leaf, 0, 0.94, 0.6, 0.14, 0.49, 0.06, a);
-    if (id === 16 || id === 14)
-      box(id === 16 ? dark : red, 0.49, 1.16, -0.19, 0.26, id === 16 ? 1.1 : 0.68, 0.3);
-    if (id === 19) for (let i = 0; i < 3; i++) box(wood, 0.7, 0.18 + i * 0.14, 0.23, 0.18, 0.13, 0.68);
-    if (id === 3 || id === 9) tree(-0.7, 0.21, 0.83);
-    if (tall) {
-      box(white, 0, 1.49, 0, 0.48, 0.58, 0.48);
-      art.add(new T.ConeGeometry(0.46, 0.47, 4), c[id], 0, 1.98, 0, 0, Math.PI / 4);
-      ball(id === 39 ? red : dark, 0, 1.56, 0.25, 0.12);
-    }
-  }
-  // Detail the roofs and foreground of the valley lots.
-  if ([3,9,11,14,16,18,19,23,37,39].includes(id)) {
-    const ridge = id>=37 ? 1.32 : 1.01;
-    for (const k of pair) {
-      for(let i=-2;i<=2;i++)
-        box(id===23?white:'#5f3337', k*.365,ridge+.062,i*.21,.87,.025,.024,-k*.54);
-      box(wood,k*.39,.37,.52,.35,.09,.14);
-      for(let i=-1;i<=1;i++) ball(i===0?white:'#ff8070',k*.39+i*.11,.46,.55,.062);
-    }
-  }
-  if(id===3) {
-    for(const k of pair) art.add(new T.CylinderGeometry(.17,.17,.33,9),honey,k*.67,.29,.54);
-  } else if(id===9) {
-    box(water,0,.12,.65,1.59,.035,.3);
-    for(let i=-2;i<=2;i++) box(wood,i*.13,.17,.64,.11,.05,.34);
-  } else if(id===18) {
-    art.add(new T.CylinderGeometry(.23,.23,1.08,9),'#bfcac7',.69,.64,-.22);
-    art.add(new T.ConeGeometry(.28,.3,9),red,.69,1.32,-.22);
-  } else if(id===34) {
-    for(const k of pair) art.add(new T.OctahedronGeometry(.22).scale(.7,2,1),'#af8eee',k*.59,.58,.43,k*.25);
-  } else if(id===37) {
-    box(dark,0,2.33,0,.05,.57,.05);
-    box(red,.2,2.5,0,.37,.21,.05);
-  } else if(id===39) {
-    for(const k of pair) tree(k*.75,.37,.77);
-  }
-  if(wet) {
-    for(let i=-2;i<=2;i++) box(white,i*.31,.131,.53-.09*(i%2),.21,.026,.035);
-  } else {
-    for(let i=-2;i<=2;i++) box('#ffe6ac',i*.18,.129,.56,.16,.04,.16,0,.13*i);
-    // Low rustic wooden fence corners framing each land lot
-    for (const k of pair) {
-      box(dark, k * 0.88, 0.24, -0.54, 0.08, 0.28, 0.08);
-      box(dark, k * 0.88, 0.24, 0.54, 0.08, 0.28, 0.08);
-      box(wood, k * 0.88, 0.3, 0, 0.05, 0.06, 1.08);
-      box(wood, k * 0.88, 0.19, 0, 0.05, 0.06, 1.08);
-    }
-  }
-  // Thematic hay bales / tiny ranch animals on classic valley lots
-  if (id === 1 || id === 3 || id === 18) {
-    art.add(new T.CylinderGeometry(0.14, 0.14, 0.24, 8).rotateZ(Math.PI / 2), honey, -0.68, 0.22, 0.42);
-    // Little hen / sheep beside the barn or crops
-    ball(white, 0.55, 0.22, 0.48, 0.11);
-    ball(dark, 0.65, 0.24, 0.48, 0.06);
-  } else if (id === 19 || id === 14) {
-    art.cyl('#7A4424', -0.72, 0.24, 0.42, 0.12, 0.11, 0.26, 8);
-  } else if (id === 39 || id === 37) {
+    // 39: Centro Comunitario: warm wooden & cream pavilion, golden roof, stained glass & gardens
+    box('#fff3d6', 0, 0.62, 0, 1.48, 0.96, 0.9);
+    roof('#d99026', 0, 1.22, 1.78, 1.16);
+    box(wood, 0, 0.4, 0.46, 0.38, 0.58, 0.05);
+    // Stained-glass medallion above entrance
+    cyl('#4cc9f0', 0, 0.92, 0.46, 0.18, 0.18, 0.06, 10);
+    ball('#ffd54f', 0, 0.92, 0.5, 0.08);
+    // Cupola bell tower
+    box('#fff3d6', 0, 1.52, 0, 0.48, 0.52, 0.48);
+    cone('#c94a38', 0, 1.98, 0, 0.46, 0.46, 4, Math.PI / 4);
     for (const k of pair) {
       box(dark, k * 0.64, 0.28, 0.54, 0.08, 0.34, 0.08);
       ball('#FFE88A', k * 0.64, 0.48, 0.54, 0.075);
+      tree(k * 0.78, 0.34, 0.7);
     }
   }
-  for (const k of pair) ball(wet ? white : leaf, 0.75 * k, 0.17, 0.46, 0.14);
+
+  // Framing details
+  if (!wet && id !== 29 && id !== 34) {
+    for (const k of pair) {
+      box(dark, k * 0.88, 0.22, -0.54, 0.07, 0.24, 0.07);
+      box(dark, k * 0.88, 0.22, 0.54, 0.07, 0.24, 0.07);
+      box(wood, k * 0.88, 0.26, 0, 0.04, 0.05, 1.08);
+    }
+  }
+  for (const k of pair) ball(wet ? white : leaf, 0.75 * k, 0.17, 0.46, 0.13);
   return art.bake();
 }
 
@@ -246,122 +363,106 @@ function roofSign(art: Diorama, id: number) {
     art.add(new T.TorusGeometry(radius, .055, 6, 16).rotateX(-.95), color, x, y, -.12);
   const pair = [-1,1];
   switch(id) {
-    case 1: // Basket of groceries
-      box(wood,0,1.3,-.18,1.07,.24,.48);
-      for (let i=-2;i<=2;i++) ball([red,leaf,honey,red,mint][i+2],i*.19,1.49,-.14,.15);
+    case 1: // Tiendita 24h sign
+      box('#e53935',0,1.44,-.14,.92,.36,.16);
+      box(honey,0,1.44,-.04,.74,.22,.05);
       break;
-    case 3:
+    case 3: // Tortillería stack of tortillas
       for(let i=0;i<5;i++) drum(0,1.22+i*.08,.49,.078,i%2?honey:white);
       for(let i=-1;i<=1;i++) ball(wood,i*.24,1.62,i*.12-.14,.044);
       break;
-    case 6:
-      for(const k of pair) {
-        box(k<0?red:teal,k*.32,1.26,-.18,.62,.11,.72,k*.17);
-        for(let i=-1;i<=1;i++) box(white,k*.32,1.34,-.17+i*.16,.43,.035,.05,k*.17);
-      }
+    case 6: // Papelería giant pencil & notebook
+      box('#f7c948',0,1.42,-.18,1.28,.18,.18);
+      art.add(new T.ConeGeometry(.12,.28,6).rotateZ(-Math.PI/2),'#f5deb3',.76,1.42,-.18);
+      box('#e57373',-.7,1.42,-.18,.18,.18,.18);
       break;
-    case 8:
-      ball('#f77ab1',0,1.5,-.2,.36);
-      for(const k of pair) art.add(new T.ConeGeometry(.28,.44,6),mint,k*.5,1.5,-.2,k*1.57);
+    case 8: // Panadería giant concha
+      art.add(new T.SphereGeometry(.45,12,8).scale(1.35,.65,.85), '#ce712c',0,1.38,-.19);
+      for(let i=-1;i<=1;i++) box(white,i*.26,1.63,-.19,.085,.04,.43,0,.3);
       break;
-    case 9: // Open taco and chopped coriander
+    case 9: // Taquería open taco and chopped cilantro
       for(const k of pair) art.add(new T.CylinderGeometry(.48,.48,.09,16).rotateX(k*.98),honey,0,1.45,-.15+k*.2);
       for(let i=-2;i<=2;i++) ball(i%2?leaf:red,i*.18,1.67,-.15,.13);
       break;
-    case 11:
+    case 11: // Farmacia big green cross
       for (const a of [0,Math.PI/2]) box(mint,0,1.56,-.22,.24,.85,.3,a);
       break;
-    case 13:
+    case 12: // Gasolinera giant fuel drop
+      art.add(new T.ConeGeometry(.24,.52,8),honey,0,1.62,-.14);
+      ball(honey,0,1.36,-.14,.24);
+      break;
+    case 13: // Ferretería giant hammer
+      box(wood,0,1.31,0,1.28,.15,.16,.17);
+      box('#49586e',.46,1.41,0,.32,.26,.76,.17);
+      break;
+    case 14: // Mercado striped roof & fruit crest
+      for(let i=-3;i<=3;i++) box(i%2?white:red,i*.22,1.58,-.15,.22,.12,.84);
+      for(const k of pair) box(wood,k*.66,1.36,-.15,.08,.44,.08);
+      break;
+    case 16: // Refaccionaria spare tires & wrench
+      for(const k of pair) ring(k*.42,1.48,.25,dark);
+      box('#9aa5b1',0,1.48,-.12,.92,.14,.1);
+      break;
+    case 18: // Gimnasio giant dumbbell
+      box('#3a4452',0,1.46,-.14,1.12,.11,.11);
       for(const k of pair) {
-        drum(k*.29,1.41,.24,.48,k<0?porcelain:mint);
-        drum(k*.29,1.7,.19,.1,plum);
+        art.add(new T.CylinderGeometry(.26,.26,.14,12).rotateZ(Math.PI/2),red,k*.48,1.46,-.14);
+        art.add(new T.CylinderGeometry(.18,.18,.18,12).rotateZ(Math.PI/2),dark,k*.58,1.46,-.14);
       }
       break;
-    case 14:
-      art.add(new T.SphereGeometry(.45,12,8).scale(1.55,.65,.85), '#ce712c',0,1.36,-.19);
-      for(let i=-1;i<=1;i++) box(white,i*.29,1.63,-.19,.085,.04,.43,0,.3);
+    case 19: // Súper shopping basket
+      box('#2ea44f',0,1.4,-.16,1.18,.3,.54);
+      for (let i=-2;i<=2;i++) ball([red,leaf,honey,red,mint][i+2],i*.2,1.62,-.14,.14);
       break;
-    case 16:
-      box(wood,0,1.31,0,1.36,.15,.16,.17);
-      box('#49586e',.5,1.39,0,.32,.26,.8,.17);
-      break;
-    case 18:
-      for(const k of pair) {
-        ring(-.44,1.34+k*.13,.16,red);
-        box('#deeee7',.23,1.37,-.14,.97,.12,.1,-k*.32);
-      }
-      ball(honey,0,1.4,-.11,.09);
-      break;
-    case 19:
-      drum(0,1.34,.44,.37,'#b64d28');
-      drum(0,1.55,.47,.09,teal);
-      ball(wood,0,1.66,-.14,.13);
-      for(const k of pair) box(wood,k*.5,1.45,-.14,.28,.1,.16);
-      break;
-    case 21:
-      ball('#ff9335',0,1.52,-.2,.39);
-      box(leaf,.2,1.88,-.2,.43,.09,.23,.34);
-      break;
-    case 23:
+    case 21: // Nevería giant ice cream cone
       art.add(new T.ConeGeometry(.24,.48,8).rotateZ(Math.PI),honey,0,1.39,-.13);
       for(const k of pair) ball(k<0?mint:'#ff93b2',k*.18,1.68,-.13,.23);
       ball(white,0,1.95,-.13,.2);
       break;
-    case 24:
-      for(let i=-3;i<=3;i++) box(i%2?white:red,i*.22,1.63,-.15,.22,.12,.84);
-      for(const k of pair) box(wood,k*.66,1.4,-.15,.08,.5,.08);
+    case 23: // Cafetería steaming coffee cup
+      drum(0,1.42,.36,.44,porcelain);
+      ring(.38,1.44,.16,porcelain);
+      drum(0,1.65,.31,.04,dark);
       break;
-    case 26:
-      ring(0,1.49,.37,plum);
-      drum(0,1.42,.23,.2,'#a3acbd');
+    case 24: // Fonda cazuela pot
+      drum(0,1.34,.44,.37,'#b64d28');
+      drum(0,1.55,.47,.09,teal);
+      ball(wood,0,1.66,-.14,.13);
       break;
-    case 27:
-      for(const k of pair) {
-        ring(k*.4,1.47,.28,dark);
-        box(red,k*.18,1.49,-.13,.54,.08,.09,k*.61);
-      }
+    case 26: // Zapatería giant boot
+      box('#7c4d30',-.18,1.52,-.14,.42,.56,.34);
+      box('#7c4d30',.14,1.3,-.14,.74,.26,.34);
       break;
-    case 29:
-      box(teal,0,1.39,-.38,1.26,.48,.22);
-      for(const k of pair) {
-        box(mint,k*.3,1.26,-.02,.57,.21,.48);
-        box(teal,k*.64,1.37,-.12,.15,.32,.56);
-      }
+    case 27: // Mueblería armchair crest
+      box(teal,0,1.44,-.34,1.12,.46,.22);
+      for(const k of pair) box(mint,k*.26,1.28,-.06,.5,.2,.46);
       break;
-    case 31:
-      ring(.38,1.44,.19,porcelain);
-      drum(0,1.4,.36,.43,porcelain);
-      drum(0,1.62,.3,.03,dark);
-      break;
-    case 32:
-      for(let i=0;i<8;i++) ball('#ff789d',.29*Math.cos(i*.785),1.42,-.15+.29*Math.sin(i*.785),.16);
-      ball(honey,0,1.5,-.15,.2);
-      break;
-    case 34:
-      box(wood,-.22,1.51,-.18,.52,.66,.44);
-      box(wood,.13,1.32,-.18,1.02,.31,.45);
-      box(dark,.13,1.21,-.18,1.1,.09,.49);
-      break;
-    case 37:
-      drum(0,1.31,.48,.23,plum);
-      for(let i=0;i<5;i++) ball(white,.31*Math.cos(i*1.257),1.43,-.14+.31*Math.sin(i*1.257),.094);
-      break;
-    case 39:
-      for(const k of pair) {
-        ball(k<0?'#ad4830':teal,k*.32,1.44,-.14,.29);
-        drum(k*.32,1.71,.18,.14,honey);
-        drum(k*.32,1.79,.12,.02,dark);
-      }
-      break;
-    case 12:
-      drum(0,1.45,.47,.56,water);
-      drum(0,1.75,.5,.06,teal);
-      break;
-    case 28:
+    case 28: // Luz y Fuerza Solar lightning bolt
       for(const k of pair) box(honey,k*.08,1.57+k*.16,-.2,.19,.57,.18,-.55);
       break;
-    default: // Route stops
-      box(teal,0,1.38,-.17,1.43,.36,.52);
+    case 29: // Cine film reel
+      ring(0,1.54,.38,plum);
+      drum(0,1.46,.22,.2,'#a3acbd');
+      break;
+    case 31: // Almacenes crown-roof skylight
+      box('#81e6d9',0,1.44,-.14,.92,.28,.54);
+      box(honey,0,1.62,-.14,.96,.08,.58);
+      break;
+    case 32: // Banco golden coin crest
+      art.add(new T.CylinderGeometry(.38,.38,.12,16).rotateX(Math.PI/2),'#f5c43e',0,1.72,-.12);
+      break;
+    case 34: // Clínica Santa Rosa red cross
+      for (const a of [0,Math.PI/2]) box('#e53935',0,1.56,-.22,.22,.78,.26,a);
+      break;
+    case 37: // Gran Hotel golden crown
+      box('#f5c43e',0,2.04,-.12,.68,.18,.26);
+      for(const x of [-.24,0,.24]) art.cone('#ffd54f',x,2.24,-.12,.1,.22,4);
+      break;
+    case 39: // Torre Plaza Mayor spire
+      art.cone('#f5c43e',0,2.26,-.12,.3,.52,8);
+      break;
+    default: // Route stops (Combi / Metro / Trolebús / Tren)
+      box(id===15?'#f5c43e':id===25?'#2980b9':id===35?'#c0392b':teal,0,1.38,-.17,1.43,.36,.52);
       for(let i=-2;i<=2;i++) box(white,i*.24,1.42,.1,.17,.17,.04);
       for(const k of pair) ball(dark,k*.42,1.24,.1,.13);
   }
@@ -371,70 +472,140 @@ function storefront(id: number, label: string) {
   const art = new Diorama(),
     box = art.box.bind(art),
     ball = art.ball.bind(art);
-  const paint = ['#ee5544', '#008f83', '#a34588', '#3272ca', '#e38515', '#dd3970'][id % 6];
-  const wall = ['#ffb456', '#ffd97d', '#99dbce', '#ff9e82'][id % 4];
+  const paintMap: Record<number, string> = {
+    1: '#e53935', 3: '#e89d2c', 6: '#2d7ec4', 8: '#d97736', 9: '#c83e2b',
+    11: '#008f83', 12: '#d9534f', 13: '#e38515', 14: '#c0392b',
+    16: '#3d5a80', 18: '#2b2d42', 19: '#2ea44f', 21: '#dd3970',
+    23: '#6f4e37', 24: '#c84747', 26: '#8d5524', 27: '#2b7a78',
+    28: '#f5b42a', 29: '#6a1b9a', 31: '#1d4e89', 32: '#2c588c',
+    34: '#00897b', 37: '#b8860b', 39: '#1e3a5f',
+  };
+  const wallMap: Record<number, string> = {
+    1: '#ffe699', 11: '#f4fbf9', 16: '#d7dce2', 18: '#cfd8dc', 19: '#f7f9f7',
+    29: '#2c223c', 31: '#f3ece1', 32: '#f0ece1', 34: '#f8fafc', 37: '#f7ebd3', 39: '#e8eef5',
+  };
+  const paint = paintMap[id] ?? ['#ee5544', '#008f83', '#a34588', '#3272ca', '#e38515', '#dd3970'][id % 6];
+  const wall = wallMap[id] ?? ['#ffb456', '#ffd97d', '#99dbce', '#ff9e82'][id % 4];
   const night = '#263459';
-  box('#d5c4ae', 0, 0.05, 0, 2, 0.1, 1.35);
-  for (let i = -3; i <= 3; i++) box(i % 2 ? white : honey, i * 0.28, 0.09, 0.63, 0.28, 0.16, 0.09);
-  box(wall, 0, 0.59, -0.14, 1.66, 1, 0.84);
-  box(paint, 0, 1.11, -0.14, 1.8, 0.14, 0.96);
-  box(night, -0.46, 0.48, 0.3, 0.43, 0.76, 0.06);
-  box('#48969c', -0.46, 0.6, 0.34, 0.32, 0.42, 0.04);
-  ball(honey, -0.31, 0.41, 0.38, 0.045);
-  box(night, 0.31, 0.54, 0.3, 0.93, 0.63, 0.06);
-  for (const y of [0.29, 0.54]) {
-    box(white, 0.31, y, 0.39, 0.94, 0.045, 0.16);
-    for (let i = 0; i < 5; i++) {
-      const x = i * 0.165 - 0.02,
-        c = [honey, red, leaf, '#f592bd', white][(id + i) % 5];
-      if ([1, 8, 9, 14, 21, 24, 32].includes(id)) ball(c, x, y + 0.11, 0.41, 0.09);
-      else {
-        box(c, x, y + 0.11, 0.4, 0.12, 0.17, 0.09);
-        box(white, x, y + 0.13, 0.45, 0.12, 0.04, 0.02);
+  const isSuper = id === 19;
+  const isGas = id === 12;
+  const isBank = id === 32;
+  const isHotel = id === 37 || id === 39;
+  const isDept = id === 31;
+
+  // Base lot (supermarket gets wide parking apron)
+  box(isSuper || isGas ? '#6f7782' : '#d5c4ae', 0, 0.05, 0, 2, 0.1, 1.35);
+  if (isSuper) {
+    // Parking bay lines
+    for (let i = -2; i <= 2; i++) box('#fffdf5', i * 0.36, 0.105, 0.48, 0.04, 0.015, 0.34);
+  } else {
+    for (let i = -3; i <= 3; i++) box(i % 2 ? white : honey, i * 0.28, 0.09, 0.63, 0.28, 0.16, 0.09);
+  }
+
+  if (isGas) {
+    // Gasolinera canopy + 2 fuel pumps
+    box(paint, 0, 1.06, -0.06, 1.88, 0.18, 1.04);
+    for (const k of [-1, 1]) {
+      box(white, k * 0.72, 0.54, -0.06, 0.12, 0.92, 0.12);
+      box('#e53935', k * 0.34, 0.38, 0.08, 0.24, 0.56, 0.22);
+      box('#222831', k * 0.34, 0.48, 0.2, 0.18, 0.16, 0.03);
+    }
+  } else {
+    const bh = isHotel ? 1.56 : isDept ? 1.26 : 1.0;
+    const bw = isSuper ? 1.88 : 1.66;
+    box(wall, 0, bh / 2 + 0.09, -0.14, bw, bh, 0.84);
+    box(paint, 0, bh + 0.12, -0.14, bw + 0.14, 0.14, 0.96);
+
+    if (isBank) {
+      // Neoclassical columns + pediment
+      for (const x of [-0.62, -0.22, 0.22, 0.62]) box('#fffaf0', x, 0.58, 0.31, 0.11, 0.94, 0.11);
+      art.cone('#e5dec9', 0, 1.38, -0.04, 0.96, 0.34, 4, Math.PI / 4);
+    } else if (isHotel) {
+      // Multi-floor lit windows grid
+      for (let floor = 0; floor < 3; floor++) {
+        for (let col = -2; col <= 2; col++) {
+          box('#ffe699', col * 0.28, 0.52 + floor * 0.38, 0.3, 0.16, 0.2, 0.04);
+        }
+      }
+      box(id === 37 ? '#c9382b' : '#2c588c', 0, 0.26, 0.42, 0.54, 0.1, 0.38);
+    } else if (isDept) {
+      // Two-level grand department store
+      for (let col = -2; col <= 2; col++) {
+        box('#a8e6f0', col * 0.3, 0.96, 0.3, 0.2, 0.24, 0.04);
+        box('#48969c', col * 0.3, 0.46, 0.3, 0.22, 0.34, 0.04);
+      }
+    } else {
+      // Classic shopfront door + display window
+      box(night, -0.46, 0.48, 0.3, 0.43, 0.76, 0.06);
+      box('#48969c', -0.46, 0.6, 0.34, 0.32, 0.42, 0.04);
+      ball(honey, -0.31, 0.41, 0.38, 0.045);
+      box(night, 0.31, 0.54, 0.3, 0.93, 0.63, 0.06);
+      if (isSuper) {
+        // Sliding glass doors & mini cart
+        box('#90cdf4', -0.46, 0.44, 0.34, 0.56, 0.58, 0.04);
+        box('#a0aec0', 0.68, 0.24, 0.52, 0.22, 0.22, 0.16);
+      } else {
+        for (const y of [0.29, 0.54]) {
+          box(white, 0.31, y, 0.39, 0.94, 0.045, 0.16);
+          for (let i = 0; i < 5; i++) {
+            const x = i * 0.165 - 0.02,
+              c = [honey, red, leaf, '#f592bd', white][(id + i) % 5];
+            if ([1, 8, 9, 14, 21, 24].includes(id)) ball(c, x, y + 0.11, 0.41, 0.09);
+            else {
+              box(c, x, y + 0.11, 0.4, 0.12, 0.17, 0.09);
+              box(white, x, y + 0.13, 0.45, 0.12, 0.04, 0.02);
+            }
+          }
+        }
+      }
+      // Striped awning
+      for (let i = -4; i <= 4; i++) {
+        const color = i % 2 ? white : paint;
+        art.add(new T.BoxGeometry(0.193, 0.08, 0.48).rotateX(0.3), color, i * 0.19, 0.94, 0.44);
+        ball(color, i * 0.19, 0.84, 0.65, 0.098);
       }
     }
   }
-  for (let i = -4; i <= 4; i++) {
-    const color = i % 2 ? white : paint;
-    art.add(new T.BoxGeometry(0.193, 0.08, 0.48).rotateX(0.3), color, i * 0.19, 0.94, 0.44);
-    ball(color, i * 0.19, 0.84, 0.65, 0.098);
-  }
-  if (id === 11 || id === 13) {
-    for (const r of [0, Math.PI / 2]) box('#1acf9e', -0.46, 0.61, 0.38, 0.09, 0.31, 0.03, r);
-  } else if (id === 26 || id === 27) {
-    art.add(new T.TorusGeometry(0.22, 0.075, 6, 14), night, -0.76, 0.36, 0.52);
+
+  // Distinct sidewalk props
+  if (id === 11 || id === 34) {
+    for (const r of [0, Math.PI / 2]) box(id === 34 ? '#e53935' : '#1acf9e', -0.46, 0.61, 0.38, 0.09, 0.31, 0.03, r);
+  } else if (id === 16) {
+    // Stacked tires beside refaccionaria
+    for (let t = 0; t < 3; t++) art.add(new T.TorusGeometry(0.18, 0.07, 6, 12).rotateX(Math.PI / 2), '#1f242b', -0.76, 0.16 + t * 0.13, 0.48);
   } else if (id === 9) {
+    // Trompo de pastor
     art.add(new T.CylinderGeometry(0.16, 0.06, 0.41, 10), '#a52c19', -0.77, 0.44, 0.49);
     ball(honey, -0.77, 0.73, 0.49, 0.09);
-  } else {
+  } else if (id === 29) {
+    // Red carpet at cinema entrance
+    box('#c8322b', -0.46, 0.11, 0.56, 0.36, 0.03, 0.42);
+  } else if (!isSuper && !isGas) {
     box(wood, -0.82, 0.37, 0.44, 0.06, 0.55, 0.06);
     ball(leaf, -0.82, 0.64, 0.44, 0.22);
     ball('#9bd244', -0.86, 0.79, 0.42, 0.15);
   }
-  roofSign(art,id);
-  // Glazed cornice, brass fittings and a pair of planters at the entrance.
-  for(const k of [-1,1]){
-    box(white,k*.78,.64,.3,.08,.89,.09);
-    box(wood,k*.69,.23,.58,.25,.21,.24);
-    ball(leaf,k*.69,.39,.58,.14);
-    ball(k<0?honey:'#fa8293',k*.69,.5,.58,.082);
-  }
+
+  roofSign(art, id);
   const building = art.bake();
+
+  // High-resolution legible storefront sign board
   const canvas = document.createElement('canvas');
-  canvas.width = 384;
-  canvas.height = 88;
+  canvas.width = 512;
+  canvas.height = 112;
   const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = paint;
+  ctx.fillRect(0, 0, 512, 112);
+  ctx.fillStyle = '#fff9ec';
+  ctx.fillRect(6, 6, 500, 100);
   ctx.fillStyle = night;
-  ctx.fillRect(0, 0, 384, 88);
-  ctx.fillStyle = white;
-  ctx.fillRect(5, 5, 374, 78);
-  ctx.fillStyle = night;
-  drawFittedName(ctx, label, { x: 16, y: 9, width: 352, height: 70 }, 42, 2, 'sans-serif');
+  drawFittedName(ctx, label, { x: 18, y: 10, width: 476, height: 92 }, 46, 2, '"Fredoka", sans-serif');
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  const sign = new T.Mesh(new T.PlaneGeometry(1.74, 0.44), new T.MeshBasicMaterial({ map }));
-  sign.rotation.x = -0.78;
-  sign.position.set(0, 1.21, 0.53);
+  const signY = isHotel ? 1.76 : isDept ? 1.48 : 1.24;
+  const sign = new T.Mesh(new T.PlaneGeometry(1.82, 0.46), new T.MeshBasicMaterial({ map }));
+  sign.rotation.x = -0.72;
+  sign.position.set(0, signY, 0.56);
   sign.userData.tileId = id;
   building.add(sign);
   return building;

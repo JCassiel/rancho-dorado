@@ -38,7 +38,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'rich_farmer', title: 'Alcancía Llena', description: 'Acumula $2,500 en efectivo.', icon: 'coin', xp: 140, condition: '$2,500 en efectivo' },
   { id: 'barrio_bonus', title: 'Pilón del Comal', description: 'Compra 3 locales en Barrio del Comal.', icon: 'festival', xp: 100, condition: '3 compras en el Barrio' },
   { id: 'coop_hero', title: 'Espíritu de Pueblo', description: 'Gana una partida en modo Cooperativo.', icon: 'wheat', xp: 180, condition: 'Victoria cooperativa' },
-  { id: 'first_win', title: 'Campeón del Rancho', description: 'Gana tu primera partida de Rancho Bravío.', icon: 'trophy', xp: 200, condition: '1 victoria' },
+  { id: 'first_win', title: 'Campeón del Rancho', description: 'Gana tu primera partida de Monopolio Bravío.', icon: 'trophy', xp: 200, condition: '1 victoria' },
   { id: 'veteran_turn', title: 'Granjero Constante', description: 'Juega al menos 10 turnos en una partida.', icon: 'clock', xp: 60, condition: '10 turnos jugados' },
   { id: 'jail_bird', title: 'Tras las Rejas', description: 'Pisa la Cárcel por primera vez.', icon: 'jail', xp: 40, condition: '1 visita a la Cárcel' },
   { id: 'jail_doubles', title: 'Fuga con Dobles', description: 'Sal de la Cárcel sacando dobles.', icon: 'dice', xp: 100, condition: 'Escapa con dobles' },
@@ -74,7 +74,7 @@ export const PLAYER_TITLES: PlayerTitleDef[] = [
   { id: 'comerciante', label: 'Maestro del Trueque', requirement: 'Logro: Buen Trato', achievementId: 'first_trade' },
   { id: 'arquitecto', label: 'Arquitecto de Haciendas', requirement: 'Logro: Hacienda Dorada', achievementId: 'finca_completa' },
   { id: 'campeon', label: 'Campeón del Rancho', requirement: 'Logro: Campeón del Rancho', achievementId: 'first_win' },
-  { id: 'leyenda', label: 'Leyenda de Rancho Bravío', requirement: '3 victorias o 100 semillas', minWins: 3, minSeeds: 100 },
+  { id: 'leyenda', label: 'Leyenda de Monopolio Bravío', requirement: '3 victorias o 100 semillas', minWins: 3, minSeeds: 100 },
 ];
 
 export const FARMER_TITLES: { minLevel: number; title: string }[] = [
@@ -84,7 +84,7 @@ export const FARMER_TITLES: { minLevel: number; title: string }[] = [
   { minLevel: 8, title: 'Maestro de Graneros' },
   { minLevel: 12, title: 'Guardián de la Cosecha' },
   { minLevel: 16, title: 'Hacendado Dorado' },
-  { minLevel: 20, title: 'Leyenda de Rancho Bravío' },
+  { minLevel: 20, title: 'Leyenda de Monopolio Bravío' },
 ];
 
 export function getLevelFromXp(xp: number): {

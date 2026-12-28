@@ -705,7 +705,7 @@ function checkCoopVictory(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Rancho Bravío alcanzó su meta.', 'good');
+    addLog(state, '🎉 ¡Victoria cooperativa! El pueblo de Monopolio Bravío alcanzó su meta.', 'good');
     return true;
   }
   return false;
@@ -800,7 +800,7 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
   setTurnDeadline(state);
 
   const first = getCurrentPlayer(state)!;
-  addLog(state, `¡Comienza Rancho Bravío! Turno de ${first.name}.`, 'good');
+  addLog(state, `¡Comienza Monopolio Bravío! Turno de ${first.name}.`, 'good');
   return { state };
 }
 
@@ -1874,7 +1874,7 @@ function finalizeByNetWorth(state: GameState): void {
     state.phase = 'finished';
     state.winnerId = null;
     state.turnDeadlineAt = null;
-    addLog(state, 'Se acabó el plazo para restaurar la Casa del Cabildo.', 'warn');
+    addLog(state, 'Se acabó el plazo para restaurar el Centro Comunitario.', 'warn');
     return;
   }
 
@@ -1909,7 +1909,7 @@ function checkWinner(state: GameState): boolean {
       state.pendingDebt = null;
       state.auction = null;
       state.turnDeadlineAt = null;
-      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Rancho Bravío!`, 'good');
+      addLog(state, `🏆 ¡El Equipo ${winTeam === 'sol' ? 'Sol' : 'Río'} ganó Monopolio Bravío!`, 'good');
       return true;
     }
   }
@@ -1919,7 +1919,7 @@ function checkWinner(state: GameState): boolean {
     state.pendingDebt = null;
     state.auction = null;
     state.turnDeadlineAt = null;
-    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Rancho Bravío!`, 'good');
+    addLog(state, `🏆 ¡${alive[0].emoji} ${alive[0].name} ganó Monopolio Bravío!`, 'good');
     return true;
   }
   return false;

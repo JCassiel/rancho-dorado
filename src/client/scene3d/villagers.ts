@@ -141,7 +141,7 @@ export class VillageCenter {
 
     this.plaqueTex = createCenterEventTexture(
       {
-        tag: 'Rancho Bravío',
+        tag: 'Monopolio Bravío',
         title: 'Listo para empezar',
         detail: 'Toca una finca para ver su detalle',
         accentColor: '#8A5A32',
@@ -175,7 +175,7 @@ export class VillageCenter {
       return {
         tag: 'Partida terminada',
         title: state.coopWon
-          ? '¡Casa del Cabildo restaurada!'
+          ? '¡Centro Comunitario restaurado!'
           : winner
             ? `Gana ${winner.name}`
             : 'Fin de partida',
@@ -262,7 +262,7 @@ export class VillageCenter {
 
     return {
       tag: 'Turno actual',
-      title: current ? current.name : 'Rancho Bravío',
+      title: current ? current.name : 'Monopolio Bravío',
       detail: `${diceDetail}${potSuffix}`,
       accentColor: '#8A5A32',
       badgeColor: '#5C351B',

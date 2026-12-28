@@ -40,7 +40,7 @@ try {
   watchErrors(p, 'mobile');
 
   await p.goto(BASE);
-  assert.equal(await p.getAttribute('meta[name=app-version]', 'content'), '3.7.1');
+  assert.equal(await p.getAttribute('meta[name=app-version]', 'content'), '3.8.0');
   await p.waitForSelector('#btn-start-local');
 
   // Verify initial menu music theme
@@ -292,4 +292,4 @@ try {
 }
 
 assert.deepEqual(errors, [], `Console/page errors detected:\n${errors.join('\n')}`);
-console.log('ALL E2E 3.7.1 CHECKS PASSED (mobile 390x844 + desktop 1280x800)');
+console.log('ALL E2E 3.8.0 CHECKS PASSED (mobile 390x844 + desktop 1280x800)');

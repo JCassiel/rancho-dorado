@@ -696,18 +696,24 @@ export function pxPortrait(avatarId: AvatarId, size = 40, extraClass = ''): stri
 
 export function getTileIconName(tileId: number, tileType: TileType,map?:string): PixelIconName {
   if(map==='mexico'){
-    if(tileType==='station')return 'cart';
-    if(tileType==='utility')return tileId===12?'well':'coin';
+    if(tileType==='station')return tileId===15||tileId===35?'train':'cart';
+    if(tileType==='utility')return tileId===12?'coin':'lightning';
     if(tileType==='property') {
-      const storefronts:Record<number,PixelIconName>={6:'book',8:'gift',9:'inn',11:'clinic',13:'clinic',14:'inn',16:'hammer',19:'inn',21:'market',24:'market',26:'hammer',27:'cart',31:'inn',32:'sunflower',37:'star',39:'market'};
+      const storefronts:Record<number,PixelIconName>={
+        1:'store', 3:'wheat', 6:'book', 8:'inn', 9:'inn',
+        11:'clinic', 13:'hammer', 14:'market', 16:'anvil',
+        18:'trophy', 19:'market', 21:'gift', 23:'tea',
+        24:'inn', 26:'star', 27:'house', 29:'festival',
+        31:'crown', 32:'coin', 34:'clinic', 37:'estate', 39:'townhall',
+      };
       return storefronts[tileId]??'store';
     }
   }
   const byId: Record<number, PixelIconName> = {
     0: 'sun',
-    1: 'pumpkin',
+    1: 'barn',
     2: 'mailbox',
-    3: 'house',
+    3: 'leaf',
     4: 'coin',
     5: 'cart',
     6: 'shell',
@@ -725,18 +731,18 @@ export function getTileIconName(tileId: number, tileType: TileType,map?:string):
     18: 'cow',
     19: 'saw',
     20: 'festival',
-    21: 'sunflower',
+    21: 'lamp',
     22: 'board',
-    23: 'leaf',
+    23: 'book',
     24: 'market',
     25: 'ferry',
-    26: 'forest',
+    26: 'water',
     27: 'lake',
     28: 'well',
     29: 'pickaxe',
     30: 'handcuffs',
-    31: 'telescope',
-    32: 'tower',
+    31: 'tower',
+    32: 'telescope',
     33: 'mailbox',
     34: 'gem',
     35: 'train',

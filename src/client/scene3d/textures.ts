@@ -360,7 +360,7 @@ export function createTileTexture(
     const box = visual.occupied
       ? { x: 18, y: 148, width: 220, height: 52 }
       : { x: 18, y: 97, width: 220, height: 96 };
-    drawFittedName(ctx, tile.name, box, visual.occupied ? 31 : 40, 3);
+    drawFittedName(ctx, tile.name, box, visual.occupied ? 28 : 36, 3);
     ctx.fillStyle = visual.mortgaged ? '#8D2F22' : '#372114';
     ctx.font = '800 26px "Nunito", sans-serif';
     ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 224);

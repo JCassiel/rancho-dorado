@@ -40,7 +40,7 @@ try {
     const inspector = page.locator('.tile-inspector');
     await inspector.waitFor({timeout:15000});
     assert.match(await page.locator('#btn-close-modal').locator('..').innerText(),
-      width===390 ? /Ferretería El Tornillo/ : /Herrería del Yunque/);
+      width===390 ? /Refaccionaria La Bujía/ : /Herrería del Yunque/);
     console.log(width,'selección correcta');
     await page.click('#btn-close-modal');
     await page.click('#btn-cam-follow');

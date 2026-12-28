@@ -520,7 +520,7 @@ describe('Recibos', () => {
     const bought=buyProperty(state,p1.playerId).state;
     const pledged=mortgageProperty(bought,p1.playerId,9).state;
     const [sale, bonus, mortgage] = receipts(pledged);
-    expect(sale).toMatchObject({title:'Compra',concept:'Taquería El Comal Rojo',amount:120,balances:'Mateo $1380'});
+    expect(sale).toMatchObject({title:'Compra',concept:'Taquería El Pastorazo',amount:120,balances:'Mateo $1380'});
     expect(bonus.balances).toBe('Mateo $1455');
     expect(mortgage.route).toBe('Banco → Mateo');
     expect(mortgage.balances).toBe('Mateo $'+pledged.players[0].money);

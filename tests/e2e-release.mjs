@@ -27,7 +27,7 @@ try {
   await page.click('[data-map=mexico]');
   await page.click('[data-avatar=chile]');
   await page.fill('#input-name','Pico');
-  assert.match(await page.locator('.brand-copy h1').innerText(),/Rancho Bravío/);
+  assert.match(await page.locator('.brand-copy h1').innerText(),/Monopolio Bravío/);
   assert.match(await page.locator('.brand-copy h1').evaluate(h=>getComputedStyle(h).animationName),/destello/);
   await page.evaluate(()=>{document.activeElement.blur();document.querySelectorAll("*").forEach(el=>{if(el.scrollTop) el.scrollTop=0;});});
   await shot('titulo');
@@ -42,7 +42,7 @@ try {
   await shot('camara');
   await page.click('#btn-roll');
   await page.waitForSelector('#btn-buy');
-  assert.match(await page.innerText('.ap-title'),/Taquería El Comal Rojo/);
+  assert.match(await page.innerText('.ap-title'),/Taquería El Pastorazo/);
   assert.match(await page.innerText('.ap-sub'),/Saldo \$1155/);
   await shot('compra');
   await page.click('#btn-buy');

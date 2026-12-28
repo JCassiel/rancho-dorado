@@ -179,7 +179,7 @@ export function renderLobby(
             <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
             <div class="brand-emblem">${pxIcon('barn', 34)}</div>
             <div class="brand-copy">
-              <h1>Rancho Bravío</h1>
+              <h1>Monopolio Bravío</h1>
               <p>${state.config.map==='mexico'?'Barrio del Comal':'Valle del Agave'} · ${state.players.length}/${MAX_PLAYERS} vecinos${state.spectatorCount ? ` · ${state.spectatorCount} viendo` : ''}</p>
             </div>
           </header>
@@ -332,8 +332,8 @@ export function renderLobby(
           <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
           <div class="brand-emblem">${pxIcon('sunflower', 36)}</div>
           <div class="brand-copy">
-            <h1>Rancho Bravío</h1>
-            <p>Compra tierras. Haz tratos. Domina la feria.</p>
+            <h1>Monopolio Bravío</h1>
+            <p>Compra negocios. Haz tratos. Domina el valle.</p>
           </div>
         </header>
         <div class="two-col-fields">

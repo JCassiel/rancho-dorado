@@ -31,7 +31,7 @@ async function runViewport(label, viewport, isMobile, shotName) {
     });
 
     await p.goto(BASE);
-    assert.equal(await p.getAttribute('meta[name=app-version]', 'content'), '3.7.1');
+    assert.equal(await p.getAttribute('meta[name=app-version]', 'content'), '3.8.0');
     await p.waitForSelector('#btn-start-local');
     await p.click('[data-map=mexico]');
     await p.click('[data-avatar=chile]');
@@ -133,4 +133,4 @@ await runViewport('mobile-390x844', { width: 390, height: 844 }, true, 'mobile-d
 await runViewport('desktop-1280x800', { width: 1280, height: 800 }, false, 'desktop-dice-comal-overlap.png');
 
 assert.deepEqual(errors, [], `Console/page errors detected:\n${errors.join('\n')}`);
-console.log('ALL E2E 3.7.1 DICE NON-OVERLAP CHECKS PASSED!');
+console.log('ALL E2E 3.8.0 DICE NON-OVERLAP CHECKS PASSED!');

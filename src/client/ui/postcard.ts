@@ -24,28 +24,55 @@ export function postcard(tile: Tile, map: string | undefined, level: number): st
       ${blossoms}
     </svg>`;
 
+  if (town && tile.group === 'huertos') {
+    // Tiendita de esquina & tortillería street scene
+    return wrap(`
+      ${sky('#fce4b8', '#f5c784')}
+      <circle cx="${sunX}" cy="26" r="16" fill="#fff3a0"/>
+      <path fill="#c89f6f" d="M0 90H280V120H0Z"/>
+      <g stroke="#4e2e1b" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="44" y="42" width="110" height="58" rx="3" fill="#ffe699"/>
+        <path d="M36 42L48 26H150L162 42Z" fill="${groupColor}"/>
+        <rect x="58" y="62" width="28" height="38" fill="#48969c"/>
+        <rect x="98" y="60" width="44" height="24" fill="#fff8e1"/>
+        <rect x="174" y="54" width="64" height="46" rx="3" fill="#f7e2b8"/>
+        <ellipse cx="206" cy="54" rx="26" ry="7" fill="#e89d2c"/>
+      </g>`);
+  }
+
   if (tile.group === 'huertos') {
-    // Rows of sprouting crops, adobe silo, sunlit valley hills
+    // Cozy chicken coop + glass greenhouse hills
     return wrap(`
       ${sky('#b9e4f5', '#f7efc8')}
       <circle cx="${sunX}" cy="28" r="18" fill="#ffe680"/>
       <path fill="#84b86a" d="M0 78Q70 48 150 74Q220 46 280 72V120H0Z"/>
       <path fill="#c48a4e" d="M0 84Q120 70 280 86V120H0Z"/>
-      <g stroke="#6b4423" stroke-width="2">
-        <path d="M18 112Q90 92 175 110" fill="none"/><path d="M36 98Q110 82 195 96" fill="none"/>
-      </g>
-      <g stroke="#326b36" stroke-width="2.5" fill="#52b14f">
-        <circle cx="48" cy="99" r="6"/><circle cx="78" cy="93" r="6.5"/><circle cx="110" cy="90" r="6"/>
-        <circle cx="144" cy="92" r="6.5"/><circle cx="174" cy="97" r="6"/>
-      </g>
       <g stroke="#4e2e1b" stroke-width="2.5" stroke-linejoin="round">
-        <rect x="192" y="44" width="38" height="52" rx="4" fill="#f7e2b8"/>
-        <path d="M186 46L211 26L236 46Z" fill="${groupColor}"/>
-        <rect x="205" y="68" width="12" height="28" fill="#7c4727"/>
+        <rect x="42" y="58" width="70" height="40" rx="3" fill="#c48850"/>
+        <path d="M34 58L77 36L120 58Z" fill="#c94a38"/>
+        <rect x="68" y="74" width="18" height="24" fill="#5c351b"/>
+        <path fill="rgba(220,247,255,0.9)" d="M148 98V58Q194 26 240 58V98Z"/>
+        <path fill="none" stroke="#5b8b96" stroke-width="2" d="M178 98V44M210 98V44M148 72H240"/>
       </g>
-      <g fill="#f39c38" stroke="#613314" stroke-width="1.5">
-        <ellipse cx="96" cy="108" rx="9" ry="7"/><ellipse cx="122" cy="109" rx="8" ry="6"/>
-      </g>`);
+      <circle cx="132" cy="96" r="6" fill="#fffaf0" stroke="#4e2e1b" stroke-width="1.5"/>`);
+  }
+
+  if (town && tile.group === 'ribera') {
+    // Papelería, panadería & taquería awning strip
+    return wrap(`
+      ${sky('#b9e4f5', '#f9efd4')}
+      <circle cx="${sunX}" cy="24" r="15" fill="#fff0a6"/>
+      <path fill="#c4a782" d="M0 90H280V120H0Z"/>
+      <g stroke="#4e2e1b" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="28" y="46" width="66" height="54" fill="#d9ecff"/>
+        <rect x="106" y="38" width="68" height="62" fill="#ffe4b8"/>
+        <rect x="186" y="48" width="66" height="52" fill="#ffd2c4"/>
+        <rect x="24" y="36" width="74" height="12" fill="#2d7ec4"/>
+        <rect x="102" y="28" width="76" height="12" fill="#d97736"/>
+        <rect x="182" y="38" width="74" height="12" fill="#c83e2b"/>
+      </g>
+      <circle cx="140" cy="68" r="10" fill="#ce712c" stroke="#4e2e1b" stroke-width="1.5"/>
+      <path d="M204 72Q219 52 234 72Z" fill="#ffd166" stroke="#4e2e1b" stroke-width="1.8"/>`);
   }
 
   if (tile.group === 'ribera') {
@@ -67,8 +94,23 @@ export function postcard(tile: Tile, map: string | undefined, level: number): st
       <g fill="#7d4a26"><ellipse cx="36" cy="68" rx="3" ry="6"/><ellipse cx="52" cy="70" rx="3" ry="6"/></g>`);
   }
 
+  if (town && tile.group === 'invernaderos') {
+    // Farmacia, ferretería & mercado plaza
+    return wrap(`
+      ${sky('#c8ecf7', '#f7e9ce')}
+      <circle cx="${sunX}" cy="24" r="15" fill="#ffe98f"/>
+      <path fill="#b8a898" d="M0 90H280V120H0Z"/>
+      <g stroke="#4e2e1b" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="34" y="42" width="76" height="58" fill="#f4fbf9"/>
+        <rect x="30" y="34" width="84" height="10" fill="#008f83"/>
+        <rect x="128" y="48" width="114" height="52" fill="#f8d7a6"/>
+        <path d="M118 48L185 24L252 48Z" fill="${groupColor}"/>
+      </g>
+      <path d="M68 58V80M57 69H79" stroke="#1acf9e" stroke-width="6" stroke-linecap="round"/>`);
+  }
+
   if (tile.group === 'invernaderos') {
-    // Glass greenhouse arches, blooming flower pots, warm terrace
+    // Cozy town square clinic, general store & saloon
     return wrap(`
       ${sky('#c8ecf7', '#f9efd4')}
       <circle cx="${sunX}" cy="26" r="17" fill="#ffe98f"/>
@@ -86,6 +128,21 @@ export function postcard(tile: Tile, map: string | undefined, level: number): st
       <g>
         <circle cx="201" cy="70" r="8" fill="#f06292"/><circle cx="201" cy="70" r="3" fill="#ffeb3b"/>
         <circle cx="228" cy="74" r="7" fill="#ffb74d"/><circle cx="228" cy="74" r="2.5" fill="#fff3c4"/>
+      </g>`);
+  }
+
+  if (town && tile.group === 'miel') {
+    // Refaccionaria, gimnasio & supermarket parking lot
+    return wrap(`
+      ${sky('#ffefc2', '#f7d8a8')}
+      <path fill="#757d88" d="M0 86H280V120H0Z"/>
+      <g stroke="#fffdf5" stroke-width="3"><path d="M40 100H68M100 100H128M160 100H188"/></g>
+      <g stroke="#3e2618" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="44" y="42" width="166" height="50" fill="#eef2f3"/>
+        <rect x="38" y="34" width="178" height="12" fill="#2ea44f"/>
+        <rect x="70" y="58" width="44" height="34" fill="#90cdf4"/>
+        <circle cx="226" cy="78" r="14" fill="#2b2d42"/>
+        <circle cx="226" cy="78" r="6" fill="#cfd8dc"/>
       </g>`);
   }
 
@@ -135,8 +192,25 @@ export function postcard(tile: Tile, map: string | undefined, level: number): st
       </g>`);
   }
 
+  if (town && tile.group === 'bosque') {
+    // Cinema marquee & Alameda boulevard
+    return wrap(`
+      ${sky('#2d2240', '#5a4475')}
+      <circle cx="${sunX}" cy="24" r="14" fill="#fff2bf"/>
+      <path fill="#4a4054" d="M0 90H280V120H0Z"/>
+      <g stroke="#20162b" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="60" y="34" width="160" height="62" fill="#3c2d52"/>
+        <rect x="48" y="42" width="184" height="18" rx="4" fill="#f5c43e"/>
+        <rect x="114" y="68" width="52" height="32" fill="#c8322b"/>
+      </g>
+      <g fill="#fff8d6">
+        <circle cx="62" cy="51" r="3"/><circle cx="86" cy="51" r="3"/><circle cx="110" cy="51" r="3"/>
+        <circle cx="170" cy="51" r="3"/><circle cx="194" cy="51" r="3"/><circle cx="218" cy="51" r="3"/>
+      </g>`, '#f3e8ff');
+  }
+
   if (tile.group === 'bosque') {
-    // Layered pine sierra peaks, timber cabin, crisp misty light
+    // Layered pine sierra peaks, hot spring spa steam & mine entrance
     return wrap(`
       ${sky('#a8cfe0', '#dfece2')}
       <circle cx="${sunX}" cy="26" r="17" fill="#fff9d6"/>
@@ -154,25 +228,61 @@ export function postcard(tile: Tile, map: string | undefined, level: number): st
       </g>`);
   }
 
-  if (tile.group === 'lago') {
-    // Twilight mountain lake, glowing lanterns, wooden rowboat, stars
+  if (town && tile.group === 'lago') {
+    // Banco neoclassical facade & department store
     return wrap(`
       ${sky('#2d4a7d', '#86a5cc')}
+      <circle cx="${sunX}" cy="24" r="14" fill="#fff2bf"/>
+      <path fill="#b8c4d0" d="M0 90H280V120H0Z"/>
+      <g stroke="#223045" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="52" y="42" width="176" height="54" fill="#f0ece1"/>
+        <path d="M40 42L140 16L240 42Z" fill="#e5dec9"/>
+        <rect x="68" y="48" width="14" height="44" fill="#fffaf0"/>
+        <rect x="106" y="48" width="14" height="44" fill="#fffaf0"/>
+        <rect x="144" y="48" width="14" height="44" fill="#fffaf0"/>
+        <rect x="182" y="48" width="14" height="44" fill="#fffaf0"/>
+      </g>`, '#e6f0ff');
+  }
+
+  if (tile.group === 'lago') {
+    // Twilight wizard tower, glowing crystal & starry ridge
+    return wrap(`
+      ${sky('#2d4a7d', '#7b68a6')}
       <circle cx="${sunX}" cy="26" r="16" fill="#fff2bf"/>
       <circle cx="96" cy="20" r="2" fill="#fff"/><circle cx="136" cy="30" r="1.8" fill="#fff"/><circle cx="182" cy="18" r="2.2" fill="#fff"/>
-      <path fill="#385475" d="M0 72L68 38L142 74L204 42L280 72V120H0Z"/>
-      <path fill="#2c7fa8" d="M0 76H280V120H0Z"/>
-      <path fill="none" stroke="#9be3ff" stroke-width="2.5" stroke-linecap="round" d="M24 92H88M140 100H216M64 108H124"/>
-      <g stroke="#2c1a10" stroke-width="2.2" stroke-linejoin="round">
-        <path fill="#c47e45" d="M98 86H172L160 98H110Z"/>
-        <path d="M135 86V56" stroke="#4e2e1b" stroke-width="3"/>
-        <path fill="${groupColor}" d="M135 58L164 78H135Z"/>
-      </g>
-      <circle cx="52" cy="70" r="5" fill="#ffd966"/><circle cx="218" cy="68" r="5" fill="#ffd966"/>`, '#e6f0ff');
+      <path fill="#385475" d="M0 78L68 44L142 78L204 46L280 76V120H0Z"/>
+      <g stroke="#221a35" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="116" y="48" width="48" height="56" fill="#9c89b8"/>
+        <path d="M104 48L140 10L176 48Z" fill="#2b3a67"/>
+        <rect x="132" y="62" width="16" height="18" rx="4" fill="#ffe066"/>
+        <polygon points="72,102 82,70 92,102" fill="#4cc9f0"/>
+        <polygon points="190,104 202,68 214,104" fill="#b388ff"/>
+      </g>`, '#e6f0ff');
+  }
+
+  if (town && tile.group === 'hacienda') {
+    // Grand Hotel & Plaza Mayor skyline
+    return wrap(`
+      ${sky('#432e59', '#d88c6a')}
+      <circle cx="${sunX}" cy="28" r="18" fill="#ffe694"/>
+      <path fill="#5d7e4a" d="M0 94H280V120H0Z"/>
+      <g stroke="#2a1c30" stroke-width="2.5" stroke-linejoin="round">
+        <rect x="64" y="28" width="66" height="72" fill="#f7ebd3"/>
+        <rect x="148" y="18" width="68" height="82" fill="#e8eef5"/>
+        <path d="M148 18L182 4L216 18Z" fill="#f5c43e"/>
+        <rect x="78" y="42" width="12" height="12" fill="#ffe699"/>
+        <rect x="102" y="42" width="12" height="12" fill="#ffe699"/>
+        <rect x="78" y="64" width="12" height="12" fill="#ffe699"/>
+        <rect x="102" y="64" width="12" height="12" fill="#ffe699"/>
+        <rect x="164" y="34" width="12" height="14" fill="#ffe699"/>
+        <rect x="188" y="34" width="12" height="14" fill="#ffe699"/>
+        <rect x="164" y="58" width="12" height="14" fill="#ffe699"/>
+        <rect x="188" y="58" width="12" height="14" fill="#ffe699"/>
+      </g>`);
   }
 
   if (tile.group === 'hacienda') {
-    // Grand colonial hacienda arches, terracotta dome, palm silhouettes, sunset gold
+    // Centro Comunitario & Ayuntamiento pavilion
     return wrap(`
       ${sky('#5e3d75', '#e8a26d')}
       <circle cx="${sunX}" cy="30" r="19" fill="#ffe694"/>

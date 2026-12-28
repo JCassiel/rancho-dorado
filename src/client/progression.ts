@@ -485,7 +485,7 @@ export function getDisplayTitle(profile: PlayerProfile): string {
     [8, 'Maestro de Graneros'],
     [12, 'Guardián de la Cosecha'],
     [16, 'Hacendado Dorado'],
-    [20, 'Leyenda de Rancho Bravío'],
+    [20, 'Leyenda de Monopolio Bravío'],
   ] as const;
   let label = 'Semillero Novato';
   for (const [min, title] of fallback) {
