@@ -505,6 +505,7 @@ export const DICE = [
   { name: 'Talavera', color: '#2B6CB0', seeds: 80 },
   { name: 'Rubí', color: '#D6335C', seeds: 120 },
   { name: 'Oro Real', color: '#F5C443', seeds: 180 },
+  { name: 'Barro Negro', color: '#4A3F3A', seeds: 30 },
 ];
 
 export const FRAMES = [
@@ -659,8 +660,7 @@ export const BOARD_THEMES: BoardThemeDef[] = [
     nightGlow: false,
     ambientMode: 'clear',
   },
-  {
-    id: 'rainy_season',
+  { id: 'rainy_season',
     name: 'Temporada de Lluvias',
     seeds: 25,
     bg: '#617C8C',
@@ -678,6 +678,26 @@ export const BOARD_THEMES: BoardThemeDef[] = [
     sunIntensity: 1.08,
     nightGlow: false,
     ambientMode: 'rain',
+  },
+  {
+    id: 'cempasuchil',
+    name: 'Flor de Cempasúchil',
+    seeds: 45,
+    bg: '#4A2B26',
+    sun: '#FFCF86',
+    swatch: '#E57A1A',
+    desc: 'Crepúsculo cálido de cempasúchil, papel picado y luciérnagas.',
+    skyTop: '#2D1B3D',
+    skyMid: '#7A3D3E',
+    skyHorizon: '#E8924F',
+    fogColor: '#69363A',
+    fogDensity: 0.005,
+    hemiSky: '#FFD2A1',
+    hemiGround: '#5B3A29',
+    hemiIntensity: 1.2,
+    sunIntensity: 1.25,
+    nightGlow: true,
+    ambientMode: 'fireflies',
   },
 ];
 

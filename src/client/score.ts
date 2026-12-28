@@ -1,7 +1,7 @@
 import type { GameState, GameMode, WeatherType, Season } from '../shared/types';
 
 export type Scene = {
-  mood: 'menu' | 'walk' | 'offer' | 'auction' | 'debt' | 'jail' | 'win' | 'loss';
+  mood: 'menu' | 'walk' | 'offer' | 'auction' | 'debt' | 'jail' | 'finale' | 'win' | 'loss';
   city: boolean;
   mode: GameMode;
   zone: number;
@@ -22,6 +22,10 @@ export function sceneFor(state: GameState, id: string | null): Scene {
     state.coopWon ||
     (state.config.mode !== 'coop' &&
       ((id && state.winnerId === id) || (team && team === state.winnerTeam)));
+  const isFinale =
+    state.config.maxRounds !== null &&
+    state.config.maxRounds - state.roundNumber <= 2 &&
+    state.roundNumber >= 2;
   const mood =
     state.phase === 'finished'
       ? won
@@ -35,7 +39,9 @@ export function sceneFor(state: GameState, id: string | null): Scene {
             ? 'jail'
             : state.phase === 'awaiting_buy' || state.pendingTrade
               ? 'offer'
-              : 'walk';
+              : isFinale
+                ? 'finale'
+                : 'walk';
   // Each stretch between stations/corners shares its colour group's arrangement.
   return {
     ...scene,
@@ -146,9 +152,9 @@ const calls = [
 export function bar(scene: Scene, index: number) {
   const { mood, city, zone, weather, mode } = scene;
   const dark = mood === 'debt' || mood === 'loss' || mood === 'jail';
-  const urgent = mood === 'auction' || mood === 'debt';
+  const urgent = mood === 'auction' || mood === 'debt' || mood === 'finale';
   const quiet = mood === 'offer' || mood === 'loss' || mood === 'jail' || weather === 'niebla';
-  const festive = mood === 'win' || mode === 'fiesta';
+  const festive = mood === 'win' || mode === 'fiesta' || mood === 'finale';
   const pulse =
     20 /
     ((city ? 86 : 76) +

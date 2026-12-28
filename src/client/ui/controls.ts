@@ -18,6 +18,7 @@ import {
   groupHasMortgaged,
   ownsFullGroup,
 } from '../../shared/engine';
+import { BOT_PERSONALITY_META, getBotPersonality } from '../../shared/bots';
 import type { CardEffect, GameState, LastCardDrawn, MapId } from '../../shared/types';
 import { getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
 
@@ -264,6 +265,7 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
           const isTurn = p.id === currentId;
           const tile = tilesFor(state.config.map)[p.position];
           const monopolies = Object.values(GROUP_META).filter((g) => g.tiles.every((tid) => state.properties[tid]?.ownerId === p.id)).length;
+          const botMeta = p.isBot ? BOT_PERSONALITY_META[getBotPersonality(p)] : null;
           return `
           <div class="villager-card ${isTurn ? 'is-turn' : ''} ${p.id === myPlayerId ? 'is-me' : ''} ${p.bankrupt ? 'is-bankrupt' : ''}" style="--p-color:${p.color};" data-focus-player="${p.id}">
             <div class="vc-portrait-frame">
@@ -274,7 +276,7 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
                 <strong>${esc(p.name)}</strong>
                 ${isTurn ? '<span class="pill-tag pill-turn">Turno actual</span>' : ''}
                 ${p.id === myPlayerId ? '<span class="pill-tag pill-me">Tú</span>' : ''}
-                ${p.isBot ? `<span class="pill-tag pill-bot">${pxIcon('bot', 12)} IA</span>` : ''}
+                ${botMeta ? `<span class="pill-tag pill-bot" title="${esc(botMeta.trait)}">${pxIcon('bot', 12)} IA · ${esc(botMeta.label)}</span>` : ''}
                 ${p.inJail ? `<span class="pill-tag pill-warn">${pxIcon('jail', 12)} Cárcel</span>` : ''}
                 ${monopolies > 0 ? `<span class="pill-tag pill-mono">★ ${monopolies}</span>` : ''}
               </div>

@@ -6,7 +6,7 @@ import { GROUP_META } from '../src/shared/board';
 
 describe('partitura del rancho', () => {
   it('mantiene el pulso, el registro y los límites de cada compás', () => {
-    const scenes: Scene['mood'][] = ['menu', 'walk', 'offer', 'auction', 'debt', 'win', 'loss'];
+    const scenes: Scene['mood'][] = ['menu', 'walk', 'offer', 'auction', 'debt', 'jail', 'finale', 'win', 'loss'];
     for (const mood of scenes) {
       for (let i = 0; i < 96; i++) {
         const scene = { ...menu('fiesta', i % 2 === 0), mood, zone: i % 8 };
@@ -49,6 +49,11 @@ describe('partitura del rancho', () => {
         expect(sceneFor(state, p.id).zone).toBe(zone);
       }
     });
+    state.phase = 'rolling';
+    state.config.maxRounds = 12;
+    state.roundNumber = 11;
+    expect(sceneFor(state, p.id).mood).toBe('finale');
+    state.roundNumber = 1;
     state.phase = 'auction';
     expect(sceneFor(state, p.id).mood).toBe('auction');
     state.phase = 'resolving_debt';

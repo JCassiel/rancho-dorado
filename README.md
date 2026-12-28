@@ -2,6 +2,15 @@
 
 Juego de mesa en español para móvil y escritorio. El tablero de Three.js reúne 40 casillas, 8 zonas de color, 4 transportes, 2 servicios, el Correo de la Feria y el Pregón del Rancho. Los edificios y personajes están modelados con geometría propia. Las fuentes Fredoka y Nunito se sirven localmente desde los paquetes de Fontsource.
 
+## Versión 3.5.0 · IA con personalidades, eventos y Cempasúchil
+
+- **IA más lista con 4 personalidades** (`Ahorrador`, `Inversionista`, `Constructor`, `Negociador`): bloqueo de monopolios rivales, sinergia de transportes, levantamiento automático de hipotecas y estrategia de cárcel tardía, visibles junto a la etiqueta `IA` en **Vecinos**.
+- **3 nuevos eventos del valle:** *Caravana de Viajeros*, *Tormenta de Temporal* y *Tianguis Dominical*.
+- **Nuevos cosméticos ganables:** dado **Barro Negro** (30 semillas) y tema 3D **Flor de Cempasúchil** (45 semillas, 8 temas en total).
+- **Música dinámica con estado `finale`:** en las últimas rondas de partidas con límite la partitura entra en modo festivo/urgente.
+- **Pruebas de balance económico simuladas** (`tests/balance.test.ts`) en ambos mapas y modos `classic`, `quick` y `fiesta`.
+- **Pulido visual detectado en v3.4.0:** tabla final compacta en móvil `390×844` (sin recorte de columnas) y toast de racha diaria en escritorio centrado bajo la barra superior.
+
 ## Versión 3.4.0 · Banca, Turista y 3D vivo
 
 Edición con estética inspirada en el Turista mexicano y Monopoly clásico sin marcas registradas: **La Banca** visible con desglose de billetes ($1 a $500) y patrimonio siempre a la vista (`Pat. $X`), **selección de personaje con vista 3D giratoria**, código de sala grande con copiar/compartir, **panel de propiedades agrupado por región** con renta actual, hipoteca clara y botón directo **Negociar**, **animaciones rápidas ×2**, **eventos del valle opcionales**, **Temporada de Lluvias** (7 temas visuales de tablero) y **tabla final de estadísticas por jugador** con revancha.

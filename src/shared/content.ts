@@ -322,6 +322,36 @@ export const FESTIVAL_EVENTS: FestivalDef[] = [
     bonusGroup: 'hacienda',
     weather: 'lluvia',
   },
+  {
+    id: 'caravana_viajeros',
+    title: 'Caravana de Viajeros',
+    description: 'Mercaderes y familias cruzan el valle. La Ribera recibe +25 % extra.',
+    icon: 'shell',
+    rentMultiplier: 1.15,
+    marketMultiplier: 1.15,
+    bonusGroup: 'ribera',
+    weather: 'sol',
+  },
+  {
+    id: 'tormenta_temporal',
+    title: 'Tormenta de Temporal',
+    description: 'Aguacero pasajero: rentas al 85 % y empuje a Sierra de Pinos (+25 %).',
+    icon: 'rain',
+    rentMultiplier: 0.85,
+    marketMultiplier: 0.95,
+    bonusGroup: 'bosque',
+    weather: 'lluvia',
+  },
+  {
+    id: 'tianguis_dominical',
+    title: 'Tianguis Dominical',
+    description: 'Puestos llenos de color en la Plaza del Pueblo (+25 % extra).',
+    icon: 'festival',
+    rentMultiplier: 1.12,
+    marketMultiplier: 1.2,
+    bonusGroup: 'invernaderos',
+    weather: 'sol',
+  },
 ];
 
 export const SEASON_ORDER: Season[] = ['primavera', 'verano', 'otono', 'invierno'];

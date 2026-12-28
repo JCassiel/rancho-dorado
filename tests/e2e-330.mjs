@@ -37,7 +37,7 @@ try {
 
   // Make first RNG deterministic where useful
   await mPage.goto(BASE);
-  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.4.0');
+  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.5.0');
   await mPage.waitForSelector('#btn-start-local');
 
   // Check daily streak toast appears softly and stays compact at top

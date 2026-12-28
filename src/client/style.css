@@ -4085,9 +4085,25 @@ button.hud-money-pill:hover { filter: brightness(1.06); }
 }
 .winner-stats-table tr.is-winner-row td { background: #fff4cc; }
 .winner-stats-table td small { display: block; font-size: 10.5px; color: #6c4a2b; }
-.wst-name { display: flex; align-items: center; gap: 6px; min-width: 120px; }
+.wst-name { display: flex; align-items: center; gap: 6px; min-width: 112px; }
 .wst-in { color: #1b6b45; font-weight: 800; }
 .wst-out { color: #a63420 !important; font-weight: 700; }
+@media (max-width: 440px) {
+  .winner-stats-table { font-size: 11px; }
+  .winner-stats-table th,
+  .winner-stats-table td { padding: 5px 4px; }
+  .winner-stats-table th { font-size: 10px; }
+  .wst-name { min-width: 86px; gap: 4px; }
+  .winner-stats-table td small { font-size: 9.5px; }
+}
+@media (min-width: 960px) {
+  body:has(.lobby-viewport) #toast-layer {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(420px, calc(100% - 48px));
+    top: 76px;
+  }
+}
 
 /* Fix invite code button reset */
 button.invite-code {

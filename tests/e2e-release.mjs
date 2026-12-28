@@ -23,7 +23,7 @@ try {
     console.log(name);
   };
   await page.goto(process.env.E2E_HTTP || 'http://127.0.0.1:8787');
-  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.4.0');
+  assert.equal(await page.getAttribute('meta[name=app-version]','content'),'3.5.0');
   await page.click('[data-map=mexico]');
   await page.click('[data-avatar=chile]');
   await page.fill('#input-name','Pico');

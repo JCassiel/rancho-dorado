@@ -51,7 +51,7 @@ try {
   watchErrors(mPage, 'mobile');
 
   await mPage.goto(BASE);
-  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.4.0');
+  assert.equal(await mPage.getAttribute('meta[name=app-version]', 'content'), '3.5.0');
   await mPage.waitForSelector('#btn-start-local');
 
   // Verify 3D rotating character preview renders in lobby
@@ -98,8 +98,9 @@ try {
   await mPage.waitForSelector('#sel-text-scale');
   await mPage.waitForSelector('#chk-contrast');
   const themeLabels = await mPage.locator('#sel-board-theme option').evaluateAll((els) => els.map((e) => e.textContent?.trim() || ''));
-  assert(themeLabels.length === 7, `Expected 7 board themes, got ${themeLabels.length}`);
+  assert(themeLabels.length === 8, `Expected 8 board themes, got ${themeLabels.length}`);
   assert(themeLabels.some((t) => /lluvias/i.test(t)), `Expected Temporada de Lluvias in board themes: ${themeLabels.join(', ')}`);
+  assert(themeLabels.some((t) => /cempasúchil/i.test(t)), `Expected Flor de Cempasúchil in board themes: ${themeLabels.join(', ')}`);
   await shot(mPage, 'mobile-settings');
   await mPage.click('#btn-close-modal');
 
