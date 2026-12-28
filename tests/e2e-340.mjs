@@ -206,9 +206,15 @@ try {
   assert(tblFit.scrollWidth <= tblFit.clientWidth + 1, `Winner table overflows horizontally on 390x844: ${JSON.stringify(tblFit)}`);
   await shot(mPage, 'mobile-winner');
   await mCtx.close();
+  await browser.close();
 
   // ===== 2. DESKTOP 1280×800 =====
-  const dCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const dBrowser = await chromium.launch({
+    executablePath: CHROMIUM,
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  try {
+  const dCtx = await dBrowser.newContext({ viewport: { width: 1280, height: 800 } });
   const dPage = await dCtx.newPage();
   dPage.setDefaultTimeout(30000);
   watchErrors(dPage, 'desktop');
@@ -248,10 +254,32 @@ try {
     save.state.properties[9].ownerId = null;
   `);
   await dPage.waitForSelector('#btn-buy');
+  await dPage.evaluate(() => {
+    window.__buyReceiptObs?.disconnect();
+    window.__buyCapture = null;
+    const grab = () => {
+      const rec = document.querySelector('.payment-slot .receipt');
+      const rail = document.querySelector('.desktop-villagers-rail');
+      if (!rec || !rail) return;
+      const rr = rec.getBoundingClientRect();
+      const rl = rail.getBoundingClientRect();
+      if (rr.height <= 0 || rl.height <= 0) return;
+      window.__buyCapture = {
+        receipt: { x: rr.x, y: rr.y, width: rr.width, height: rr.height },
+        rail: { x: rl.x, y: rl.y, width: rl.width, height: rl.height },
+      };
+    };
+    window.__buyReceiptObs = new MutationObserver(grab);
+    window.__buyReceiptObs.observe(document.body, { childList: true, subtree: true });
+    grab();
+  });
   await dPage.click('#btn-buy');
-  await dPage.waitForSelector('.payment-slot .receipt');
-  const railBox = await dPage.locator('.desktop-villagers-rail').boundingBox();
+  const deskBoxesHandle = await dPage.waitForFunction(() => window.__buyCapture || null, null, { timeout: 15000 });
+  const { receipt: dReceiptBox, rail: railBox } = await deskBoxesHandle.jsonValue();
+  await dPage.evaluate(() => window.__buyReceiptObs?.disconnect());
+  console.log('Desktop BUY receipt box:', dReceiptBox);
   console.log('Desktop .desktop-villagers-rail box during receipt:', railBox);
+  assert(dReceiptBox && dReceiptBox.height > 0, `Desktop receipt missing/empty: ${JSON.stringify(dReceiptBox)}`);
   assert(railBox && railBox.height >= 120, `.desktop-villagers-rail squished during receipt: ${JSON.stringify(railBox)}`);
   await shot(dPage, 'desktop-ingame-receipt');
 
@@ -272,9 +300,12 @@ try {
   await shot(dPage, 'desktop-board');
 
   await dCtx.close();
+  } finally {
+    await dBrowser.close();
+  }
 
   assert.deepEqual(errors, [], `Console/page errors detected:\n${errors.join('\n')}`);
   console.log('ALL E2E 3.4.0 CHECKS PASSED (mobile 390x844 + desktop 1280x800)');
 } finally {
-  await browser.close();
+  await browser.close().catch(() => {});
 }
