@@ -1386,12 +1386,17 @@ function bindModalEvents(container: HTMLElement): void {
       houseRules = { ...houseRules, [key]: input.checked };
       const ml = root.querySelector<HTMLElement>('#modal-layer');
       if (ml) {
-        const scrollTop = ml.querySelector('.mp-groups-scroll')?.scrollTop ?? 0;
+        const scrollTop =
+          ml.querySelector('.is-modes-sheet .modal-body')?.scrollTop ??
+          ml.querySelector('.mp-groups-scroll')?.scrollTop ??
+          0;
         const wasOpen = Boolean(ml.querySelector('.pro-features-box')?.hasAttribute('open'));
         ml.innerHTML = renderModalHtml();
         if (wasOpen) ml.querySelector('.pro-features-box')?.setAttribute('open', '');
         bindModalEvents(ml);
-        const nextScroll = ml.querySelector('.mp-groups-scroll');
+        const nextScroll =
+          ml.querySelector('.is-modes-sheet .modal-body') ??
+          ml.querySelector('.mp-groups-scroll');
         if (nextScroll) nextScroll.scrollTop = scrollTop;
       }
     });
@@ -1411,11 +1416,16 @@ function bindModalEvents(container: HTMLElement): void {
       };
       const ml = root.querySelector<HTMLElement>('#modal-layer');
       if (ml) {
-        const scrollTop = ml.querySelector('.mp-groups-scroll')?.scrollTop ?? 0;
+        const scrollTop =
+          ml.querySelector('.is-modes-sheet .modal-body')?.scrollTop ??
+          ml.querySelector('.mp-groups-scroll')?.scrollTop ??
+          0;
         ml.innerHTML = renderModalHtml();
         ml.querySelector('.pro-features-box')?.setAttribute('open', '');
         bindModalEvents(ml);
-        const nextScroll = ml.querySelector('.mp-groups-scroll');
+        const nextScroll =
+          ml.querySelector('.is-modes-sheet .modal-body') ??
+          ml.querySelector('.mp-groups-scroll');
         if (nextScroll) nextScroll.scrollTop = scrollTop;
       }
     });
