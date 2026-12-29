@@ -212,6 +212,46 @@ export function drawFittedName(
   }
 }
 
+/** Draw "<Familia>" smaller on top and "<Apodo>" larger below when space permits. */
+function drawFamilyName(
+  ctx: CanvasRenderingContext2D,
+  name: string,
+  box: { x: number; y: number; width: number; height: number },
+  maxNickSize: number,
+  maxNickLines: number,
+): void {
+  const space = name.indexOf(' ');
+  if (space <= 0 || box.height < 44) {
+    drawFittedName(ctx, name, box, maxNickSize, maxNickLines + 1);
+    return;
+  }
+  const familyWord = name.slice(0, space);
+  const nickname = name.slice(space + 1).trim();
+  if (!nickname) {
+    drawFittedName(ctx, name, box, maxNickSize, maxNickLines + 1);
+    return;
+  }
+  const famH = Math.max(18, Math.round(box.height * 0.28));
+  const gap = 2;
+  const nickH = box.height - famH - gap;
+  drawFittedName(
+    ctx,
+    familyWord,
+    { x: box.x, y: box.y, width: box.width, height: famH },
+    Math.min(20, famH),
+    1,
+    '"Nunito", sans-serif',
+  );
+  drawFittedName(
+    ctx,
+    nickname,
+    { x: box.x, y: box.y + famH + gap, width: box.width, height: nickH },
+    maxNickSize,
+    maxNickLines,
+    '"Fredoka", sans-serif',
+  );
+}
+
 interface SpecialTileTheme {
   bg: string;
   innerBg: string;
@@ -797,7 +837,7 @@ export function createTileTexture(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (tile.price != null) {
-      drawFittedName(ctx, tileLabel, { x: 24, y: 152, width: 208, height: 48 }, 28, 2);
+      drawFamilyName(ctx, tileLabel, { x: 24, y: 150, width: 208, height: 52 }, 28, 2);
       ctx.fillStyle = visual.mortgaged ? '#8D2F22' : special.pillBg;
       ctx.font = '800 28px "Nunito", sans-serif';
       ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 218);
@@ -903,9 +943,9 @@ export function createTileTexture(
     ctx.fillStyle = '#372114';
     // Keep the text cleanly above the price tag and below the pawn footprint while visited.
     const box = visual.occupied
-      ? { x: 16, y: 146, width: 224, height: 54 }
+      ? { x: 16, y: 144, width: 224, height: 58 }
       : { x: 16, y: 97, width: 224, height: 96 };
-    drawFittedName(ctx, tileLabel, box, visual.occupied ? 30 : 40, 3);
+    drawFamilyName(ctx, tileLabel, box, visual.occupied ? 30 : 40, 2);
     ctx.fillStyle = visual.mortgaged ? '#8D2F22' : '#372114';
     ctx.font = '800 30px "Nunito", sans-serif';
     ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 226);

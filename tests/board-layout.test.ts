@@ -116,7 +116,10 @@ describe('Board layout & readable card geometry', () => {
         ownerName:'Lola', ownerSymbol:'●', ownerColor:'#ad391b', level:2,
         mortgaged:false, colorblind:true, orientation:'vertical',
       }).dispose();
-      expect(ink.get(tile.shortName ?? tile.name)).toBe('#372114');
+      const full = tile.shortName ?? tile.name;
+      const space = full.indexOf(' ');
+      expect(ink.get(full.slice(0, space))).toBe('#372114');
+      expect(ink.get(full.slice(space + 1))).toBe('#372114');
       expect(ink.get('$'+tile.price)).toBe('#372114');
       expect(ink.get('N2')).not.toBe('#372114');
     } finally {

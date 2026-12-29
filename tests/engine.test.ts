@@ -456,7 +456,7 @@ describe('Barrio del Comal',()=>{
       const {state,p1}=setupTwoPlayerGame({map,mode:'classic'});
       state.communityDeck=['co15'];
       const next=rollDice(state,p1.playerId,()=>0).state;
-      expect(next.lastCard?.card.title).toBe(map==='mexico'?'Corte de estreno':'Herradura Nueva');
+      expect(next.lastCard?.card.title).toBe(map==='mexico'?'Corte de estreno':'Ajuste en la Quesería');
       expect(next.players[0].money).toBe(STARTING_MONEY-45);
     }
   });
@@ -520,7 +520,7 @@ describe('Recibos', () => {
     const bought=buyProperty(state,p1.playerId).state;
     const pledged=mortgageProperty(bought,p1.playerId,9).state;
     const [sale, bonus, mortgage] = receipts(pledged);
-    expect(sale).toMatchObject({title:'Compra',concept:'Taquería “El Pastorazo”',amount:120,balances:'Mateo $1380'});
+    expect(sale).toMatchObject({title:'Compra',concept:'Papelería Domingo Noche',amount:120,balances:'Mateo $1380'});
     expect(bonus.balances).toBe('Mateo $1455');
     expect(mortgage.route).toBe('Banco → Mateo');
     expect(mortgage.balances).toBe('Mateo $'+pledged.players[0].money);
