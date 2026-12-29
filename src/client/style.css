@@ -6825,3 +6825,298 @@ html[data-contrast='high'] .hud-event-chip {
   color: #ffe2a8;
   border-color: rgba(240, 173, 78, 0.65);
 }
+
+/* ===== Monopolio Bravío v3.11.1 ===== */
+
+/* 1) Compact translucent floating decision cards (buy, auction, debt, jail) */
+@keyframes dockCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.action-parchment.buy-compact,
+.action-parchment.auction-compact,
+.action-parchment.debt-compact,
+.action-parchment.jail-compact {
+  width: 100%;
+  max-width: min(100%, 420px);
+  margin: 0 auto;
+  padding: 10px 12px;
+  gap: 6px;
+  border-radius: 18px;
+  background-color: rgba(255, 250, 238, 0.88);
+  background-image: none;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(92, 53, 27, 0.22);
+  box-shadow: 0 10px 28px rgba(32, 18, 8, 0.18);
+  animation: dockCardIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.action-parchment.buy-compact {
+  border-top: 3.5px solid var(--buy-group, var(--meadow-dark));
+}
+.action-parchment.auction-compact {
+  border-top: 3.5px solid var(--honey-dark);
+}
+.action-parchment.debt-compact {
+  border-top: 3.5px solid var(--terracotta-dark);
+}
+.action-parchment.jail-compact {
+  border-top: 3.5px solid #5e4b8b;
+}
+
+.buy-compact .ap-header,
+.auction-compact .ap-header,
+.debt-compact .ap-header,
+.jail-compact .ap-header {
+  gap: 8px;
+  align-items: center;
+}
+
+.buy-compact .ap-title,
+.auction-compact .ap-title,
+.debt-compact .ap-title,
+.jail-compact .ap-title {
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #2b180b;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buy-compact .buy-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buy-compact .ap-price,
+.debt-compact .ap-price {
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 800;
+  color: #175c36;
+  flex-shrink: 0;
+}
+.debt-compact .ap-price.danger {
+  color: #9e2a1e;
+}
+
+.buy-compact .purchase-quote,
+.auction-compact .purchase-quote,
+.debt-compact .purchase-quote,
+.jail-compact .purchase-quote {
+  display: block;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #4f3420;
+  padding: 0;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.buy-compact .purchase-quote span,
+.buy-compact .purchase-quote strong,
+.auction-compact .purchase-quote strong,
+.debt-compact .purchase-quote strong,
+.jail-compact .purchase-quote strong {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-weight: 700;
+}
+
+.buy-compact .ap-buttons,
+.auction-compact .ap-buttons,
+.debt-compact .ap-buttons,
+.jail-compact .ap-buttons {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.buy-compact .ap-buttons .btn,
+.auction-compact .ap-buttons .btn,
+.debt-compact .ap-buttons .btn,
+.jail-compact .ap-buttons .btn {
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+
+.buy-compact #btn-buy {
+  flex: 1.4 1 0;
+}
+
+[data-theme='dark'] .action-parchment.buy-compact,
+[data-theme='dark'] .action-parchment.auction-compact,
+[data-theme='dark'] .action-parchment.debt-compact,
+[data-theme='dark'] .action-parchment.jail-compact {
+  background-color: rgba(26, 20, 16, 0.86);
+  background-image: none;
+  border-color: rgba(235, 210, 175, 0.22);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  color: #f7ecdd;
+}
+
+[data-theme='dark'] .buy-compact .ap-title,
+[data-theme='dark'] .buy-compact .buy-name-btn,
+[data-theme='dark'] .auction-compact .ap-title,
+[data-theme='dark'] .debt-compact .ap-title,
+[data-theme='dark'] .jail-compact .ap-title {
+  color: #fff6ea;
+}
+
+[data-theme='dark'] .buy-compact .ap-price {
+  color: #8fe8a5;
+}
+
+[data-theme='dark'] .debt-compact .ap-price.danger {
+  color: #ffc6b8;
+}
+
+[data-theme='dark'] .buy-compact .purchase-quote,
+[data-theme='dark'] .auction-compact .purchase-quote,
+[data-theme='dark'] .debt-compact .purchase-quote,
+[data-theme='dark'] .jail-compact .purchase-quote,
+[data-theme='dark'] .buy-compact .purchase-quote span,
+[data-theme='dark'] .buy-compact .purchase-quote strong,
+[data-theme='dark'] .auction-compact .purchase-quote strong,
+[data-theme='dark'] .debt-compact .purchase-quote strong {
+  background: none;
+  border: 0;
+  color: #e8d9c6;
+}
+
+/* 2) Discreet corner camera controls rail (top-right, translucent circular buttons, auto-dim & collapsible) */
+.cam-corner-rail {
+  position: fixed;
+  top: max(68px, calc(env(safe-area-inset-top) + 60px));
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+
+.cam-corner-rail.is-dimmed {
+  opacity: 0.36;
+}
+
+.cam-corner-rail:hover,
+.cam-corner-rail:focus-within {
+  opacity: 1;
+}
+
+.cam-rail-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.cam-corner-rail.is-collapsed .cam-rail-items {
+  display: none;
+}
+
+.cam-rail-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(92, 53, 27, 0.24);
+  background: rgba(255, 250, 238, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #3b2412;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(32, 18, 8, 0.16);
+  transition: transform 120ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.cam-rail-btn:hover {
+  background: rgba(255, 250, 238, 0.96);
+}
+
+.cam-rail-btn:active {
+  transform: scale(0.92);
+}
+
+.cam-rail-btn.is-fast-on {
+  background: rgba(244, 198, 86, 0.92);
+  border-color: #9e6b14;
+  color: #2b180b;
+}
+
+.cam-rail-toggle {
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+}
+
+[data-theme='dark'] .cam-rail-btn {
+  background: rgba(26, 20, 16, 0.78);
+  border-color: rgba(235, 210, 175, 0.24);
+  color: #f7ecdd;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+}
+
+[data-theme='dark'] .cam-rail-btn:hover {
+  background: rgba(42, 32, 25, 0.94);
+}
+
+[data-theme='dark'] .cam-rail-btn.is-fast-on {
+  background: rgba(214, 160, 48, 0.92);
+  border-color: #f3c86b;
+  color: #1c1209;
+}
+
+@media (min-width: 960px) {
+  .cam-corner-rail {
+    top: 76px;
+    right: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-parchment.buy-compact,
+  .action-parchment.auction-compact,
+  .action-parchment.debt-compact,
+  .action-parchment.jail-compact,
+  .cam-corner-rail,
+  .cam-rail-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+

@@ -99,27 +99,24 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     const lowCashBid = me.money - minBid < 100 && me.money >= minBid;
 
     return `
-      <div class="action-parchment accent-gold">
+      <div class="action-parchment accent-gold auction-compact">
         <div class="ap-header">
           <span class="ap-title">
-            ${pxIcon('hammer', 20)}
-            <span>Subasta: ${esc(tile.name)}</span>
+            ${pxIcon('hammer', 18)}
+            <span>Subasta · ${esc(tile.name)}</span>
           </span>
-          <span class="ap-timer tabular">${pxIcon('clock', 16)} <span data-auction-clock>${secs}s</span></span>
+          <span class="ap-timer tabular">${pxIcon('clock', 15)} <span data-auction-clock>${secs}s</span></span>
         </div>
-        <div class="ap-sub">
-          Valor $${tile.price}${baseRent ? ` · Renta base $${baseRent}` : ''} · Tu saldo $${me.money}<br>
-          Mejor puja: <strong class="tabular">$${state.auction.highestBid}</strong>
-          ${leader ? `por <strong>${esc(leader.name)}</strong>` : '(sin pujas aún)'}
+        <div class="ap-sub purchase-quote">
+          Mejor puja <strong class="tabular">$${state.auction.highestBid}</strong> (${leader ? esc(leader.name) : 'sin pujas'}) · Saldo <strong class="tabular">$${me.money}</strong>${lowCashBid ? ' · ⚠ Efectivo bajo' : ''}
         </div>
-        ${lowCashBid ? `<div class="cash-warn-chip">⚠ Efectivo bajo si pujas: te quedarían $${me.money - minBid}</div>` : ''}
         ${
           leader?.id === myPlayerId
             ? `<div class="dock-status-pill">Vas ganando · Te quedarían $${me.money - state.auction.highestBid}</div>`
             : hasPassed
-            ? `<div class="dock-status-pill">${pxIcon('clock', 16)} <span>Pasaste en esta subasta. Esperando cierre...</span></div>`
+            ? `<div class="dock-status-pill">${pxIcon('clock', 16)} <span>Pasaste · esperando cierre...</span></div>`
             : `<div class="ap-buttons">
-                <button type="button" class="btn btn-gold" data-bid="${minBid}" ${me.money < minBid ? 'disabled' : ''}>+$10 ($${minBid})</button>
+                <button type="button" class="btn btn-primary" data-bid="${minBid}" ${me.money < minBid ? 'disabled' : ''}>+$10 ($${minBid})</button>
                 <button type="button" class="btn btn-gold" data-bid="${minBid + 15}" ${me.money < minBid + 15 ? 'disabled' : ''}>+$25 ($${minBid + 15})</button>
                 <button type="button" class="btn btn-parchment" id="btn-pass-auction">Pasar</button>
               </div>`
@@ -172,7 +169,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
             <span class="ap-title"><span>${esc(state.pendingDebt.reason)}${creditor ? ` · ${esc(creditor.name)}` : ' · Banco'}</span></span>
             <span class="ap-price danger tabular">$${state.pendingDebt.amount}</span>
           </div>
-          ${canPay ? '' : `<div class="ap-sub"><strong>Faltan $${shortfall}</strong>${rescueBtn ? ' · Rescate guiado:' : ''}</div>`}
+          <div class="ap-sub purchase-quote">${canPay ? `Saldo $${me.money}` : `<strong>Faltan $${shortfall}</strong> · Saldo $${me.money}`}</div>
           <div class="ap-buttons">
             <button type="button" class="btn btn-primary" id="btn-resolve-debt" ${canPay ? '' : 'disabled'}>Pagar $${state.pendingDebt.amount}</button>
             ${rescueBtn}
@@ -219,15 +216,15 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     if (me.inJail) {
       const fine = getJailFine(state, me);
       const jailNote = me.jailTurns >= 2
-        ? `Último intento: si no sacas dobles, pagas $${fine} y avanzas.`
-        : `Dobles sales gratis · Fianza $${fine} · Carta te libera al instante.`;
+        ? `Último intento · sin dobles pagas $${fine}`
+        : `Dobles gratis · Fianza $${fine} · Carta libera`;
       return `
         <div class="action-parchment accent-jail jail-compact">
           <div class="ap-header">
             <span class="ap-title">${pxIcon('jail', 18)} <span>En la Cárcel</span></span>
             <span class="ap-badge tabular">Intento ${me.jailTurns + 1}/3</span>
           </div>
-          <div class="ap-sub">${esc(jailNote)}</div>
+          <div class="ap-sub purchase-quote">${esc(jailNote)}</div>
           <div class="ap-buttons">
             <button type="button" class="btn btn-primary" id="btn-roll">Tirar dobles</button>
             <button type="button" class="btn btn-gold" id="btn-pay-jail" ${me.money < fine ? 'disabled' : ''}>Pagar $${fine}</button>
@@ -268,31 +265,31 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     const groupTiles = tile.group ? GROUP_META[tile.group].tiles : null;
     const ownedAfter = groupTiles ? groupTiles.filter((id) => id === tile.id || state.properties[id]?.ownerId === me.id).length : 0;
     const lowCash = canBuy && balanceAfter < 150;
+    const metaParts = [
+      `Renta ${rentLabel}`,
+      canBuy ? `Saldo $${balanceAfter}${bonus ? ` (+$${bonus})` : ''}` : `Faltan $${price - me.money}`,
+    ];
+    if (completes) metaParts.push('¡Completa grupo!');
+    else if (groupTiles) metaParts.push(`Grupo ${ownedAfter}/${groupTiles.length}`);
+    if (lowCash) metaParts.push(`⚠ Te quedan $${balanceAfter}`);
     return `
-      <div class="action-parchment accent-meadow buy-compact" style="border-top:4px solid ${groupColor}">
-        <div class="dock-turn-cue">Tu turno · Decide compra o ${state.config.auctionEnabled ? 'subasta' : 'pasar'}</div>
+      <div class="action-parchment accent-meadow buy-compact" style="--buy-group:${groupColor}">
         <div class="ap-header">
           <button type="button" class="ap-title buy-name-btn" data-inspect="${tile.id}" title="Ver ficha completa">
             ${groupSeal(tile)}
-            <span>${esc(tile.name)}</span>
+            <span class="buy-name-text">${esc(tile.name)}</span>
           </button>
           <span class="ap-price tabular">$${price}</span>
         </div>
-        <div class="ap-sub purchase-quote">
-          <span>Renta ${rentLabel}</span>
-          <strong>${canBuy ? 'Saldo $' + balanceAfter : 'Faltan $' + (price - me.money)}</strong>
-          ${canBuy && bonus ? `<span>+$${bonus}</span>` : ''}
-          ${completes ? '<strong>¡Completa grupo! Renta ×2 y obras</strong>' : groupTiles ? `<span>Grupo ${ownedAfter}/${groupTiles.length}</span>` : ''}
-        </div>
-        ${lowCash ? `<div class="cash-warn-chip">⚠ Te quedan $${balanceAfter} de efectivo</div>` : ''}
+        <div class="ap-sub purchase-quote">${metaParts.join(' · ')}</div>
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-buy" ${canBuy ? '' : 'disabled'}>
-            <span>Comprar ($${price})</span>
+            <span>Comprar $${price}</span>
           </button>
           ${hasCoupon ? `<button type="button" class="btn btn-gold" data-play-deal="descuento_25" ${canCoupon ? '' : 'disabled'}>
-            <span>Cupón −25% ($${couponPrice})</span>
+            <span>−25% ($${couponPrice})</span>
           </button>` : ''}
-          <button type="button" class="btn btn-gold" id="btn-decline">
+          <button type="button" class="btn btn-parchment" id="btn-decline">
             <span>${state.config.auctionEnabled ? 'Subastar' : 'Pasar'}</span>
           </button>
         </div>

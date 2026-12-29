@@ -173,6 +173,20 @@ let returnFocus = '';
 let toastLayerEl: HTMLElement | null = null;
 let pendingActionUntil = 0;
 let emotePopoverOpen = false;
+let camRailCollapsed = false;
+let camRailDimmed = false;
+let camRailIdleTimer = 0;
+
+function wakeCamRail(): void {
+  camRailDimmed = false;
+  const rail = hudLayerEl?.querySelector<HTMLElement>('.cam-corner-rail');
+  if (rail) rail.classList.remove('is-dimmed');
+  if (camRailIdleTimer) window.clearTimeout(camRailIdleTimer);
+  camRailIdleTimer = window.setTimeout(() => {
+    camRailDimmed = true;
+    hudLayerEl?.querySelector<HTMLElement>('.cam-corner-rail')?.classList.add('is-dimmed');
+  }, 3500);
+}
 
 const GUARDED_ACTIONS = new Set<ClientMessage['type']>([
   'ROLL_DICE',
@@ -2537,23 +2551,6 @@ function renderHudAndModal(): void {
             ${QUICK_EMOTES.map((em) => `<button type="button" class="qep-btn" data-hud-emote="${esc(em)}" aria-label="Enviar ${esc(em)}">${esc(em)}</button>`).join('')}
           </div>` : ''}
         </div>
-        <div class="cam-ctrl-group">
-          <button type="button" class="cam-ctrl-btn ${profile.settings.fastAnimations ? 'is-fast-on' : ''}" id="btn-fast-mode" aria-pressed="${Boolean(profile.settings.fastAnimations)}" aria-label="Animaciones rápidas" title="Animaciones rápidas ×2">
-            <span aria-hidden="true">⚡</span>
-          </button>
-          <button type="button" class="cam-ctrl-btn" id="btn-cam-zoom-out" aria-label="Alejar cámara" title="Alejar">
-            <span aria-hidden="true">−</span>
-          </button>
-          <button type="button" class="cam-ctrl-btn" id="btn-cam-zoom-in" aria-label="Acercar cámara" title="Acercar">
-            <span aria-hidden="true">+</span>
-          </button>
-          <button type="button" class="cam-ctrl-btn" id="btn-cam-rotate" aria-label="Rotar tablero" title="Rotar 90°">
-            <span aria-hidden="true">⟳</span>
-          </button>
-          <button type="button" class="cam-ctrl-btn cam-ctrl-reset" id="btn-cam-reset" aria-label="Centrar y ver tablero completo" title="Centrar tablero">
-            <span>Centrar</span>
-          </button>
-        </div>
       </div>
 
       <div class="dock-action-slot">
@@ -2584,6 +2581,28 @@ function renderHudAndModal(): void {
         </button>
       </nav>
     </footer>
+    <aside class="cam-corner-rail ${camRailCollapsed ? 'is-collapsed' : ''} ${camRailDimmed ? 'is-dimmed' : ''}" role="toolbar" aria-label="Controles de cámara">
+      <button type="button" class="cam-rail-btn cam-rail-toggle" id="btn-cam-collapse" aria-expanded="${!camRailCollapsed}" aria-label="${camRailCollapsed ? 'Mostrar controles de cámara' : 'Ocultar controles de cámara'}" title="${camRailCollapsed ? 'Cámara' : 'Ocultar'}">
+        <span aria-hidden="true">${camRailCollapsed ? '⌖' : '⋯'}</span>
+      </button>
+      <div class="cam-rail-items">
+        <button type="button" class="cam-rail-btn ${profile.settings.fastAnimations ? 'is-fast-on' : ''}" id="btn-fast-mode" aria-pressed="${Boolean(profile.settings.fastAnimations)}" aria-label="Animaciones rápidas" title="Rápido ×2">
+          <span aria-hidden="true">⚡</span>
+        </button>
+        <button type="button" class="cam-rail-btn" id="btn-cam-zoom-out" aria-label="Alejar cámara" title="Alejar">
+          <span aria-hidden="true">−</span>
+        </button>
+        <button type="button" class="cam-rail-btn" id="btn-cam-zoom-in" aria-label="Acercar cámara" title="Acercar">
+          <span aria-hidden="true">+</span>
+        </button>
+        <button type="button" class="cam-rail-btn" id="btn-cam-rotate" aria-label="Rotar tablero" title="Rotar 90°">
+          <span aria-hidden="true">⟳</span>
+        </button>
+        <button type="button" class="cam-rail-btn cam-ctrl-reset" id="btn-cam-reset" aria-label="Centrar y ver tablero completo" title="Centrar">
+          <span aria-hidden="true">◎</span>
+        </button>
+      </div>
+    </aside>
   `;
 
   const dockEl = hudLayerEl.querySelector<HTMLElement>('.hud-dock-wrap');
@@ -2701,6 +2720,19 @@ function renderHudAndModal(): void {
     });
   });
   // Accessible camera toolbar actions
+  const camRailEl = hudLayerEl.querySelector<HTMLElement>('.cam-corner-rail');
+  if (camRailEl) {
+    camRailEl.addEventListener('pointerdown', wakeCamRail, { passive: true });
+    camRailEl.addEventListener('mouseenter', wakeCamRail, { passive: true });
+    camRailEl.addEventListener('focusin', wakeCamRail, { passive: true });
+    if (!camRailIdleTimer) wakeCamRail();
+  }
+  hudLayerEl.querySelector('#btn-cam-collapse')?.addEventListener('click', () => {
+    audio.playClick();
+    camRailCollapsed = !camRailCollapsed;
+    wakeCamRail();
+    renderHudAndModal();
+  });
   hudLayerEl.querySelector('#btn-cam-follow')?.addEventListener('click', () => {
     audio.playClick();
     profile.settings.cameraMode = 'follow';
@@ -2711,18 +2743,22 @@ function renderHudAndModal(): void {
   });
   hudLayerEl.querySelector('#btn-cam-zoom-in')?.addEventListener('click', () => {
     audio.playClick();
+    wakeCamRail();
     world3d?.zoomIn();
   });
   hudLayerEl.querySelector('#btn-cam-zoom-out')?.addEventListener('click', () => {
     audio.playClick();
+    wakeCamRail();
     world3d?.zoomOut();
   });
   hudLayerEl.querySelector('#btn-cam-rotate')?.addEventListener('click', () => {
     audio.playClick();
+    wakeCamRail();
     world3d?.rotateCamera();
   });
   hudLayerEl.querySelector('#btn-cam-reset')?.addEventListener('click', () => {
     audio.playClick();
+    wakeCamRail();
     profile.settings.cameraMode = 'overview';
     saveProfile(profile);
     world3d?.resetCamera();
