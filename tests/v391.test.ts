@@ -35,13 +35,14 @@ describe('Monopolio Bravío v3.9.1', () => {
     expect(html).not.toContain('mode-swipe-hint');
   });
 
-  it('renderiza la barra de navegación con los 5 destinos y badge de misiones', () => {
-    const html = renderLobbyNavHtml('home', 3);
+  it('renderiza la barra de navegación con los 5 destinos y badges discretos', () => {
+    const html = renderLobbyNavHtml('home', 3, 2);
     expect(html).toContain('Jugar');
     expect(html).toContain('Modos');
-    expect(html).toContain('Personajes');
-    expect(html).toContain('Logros');
-    expect(html).toContain('Ajustes');
+    expect(html).toContain('Plaza');
+    expect(html).toContain('Perfil');
+    expect(html).toContain('Tienda');
     expect(html).toContain('3 misiones listas para reclamar');
+    expect(html).toContain('2 recompensas del pase listas');
   });
 });

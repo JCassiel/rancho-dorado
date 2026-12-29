@@ -58,7 +58,11 @@ import {
   renderAccountModalHtml,
   renderLeaderboardModalHtml,
   renderPlazaContentHtml,
+  renderProfileMissionsHtml,
+  renderProfileTabBarHtml,
   renderShopAndPassModalHtml,
+  type PlazaTab,
+  type ProfileTab,
   type ShopCategory,
   type ShopTab,
 } from './ui/hubModals';
@@ -123,6 +127,7 @@ type ModalType =
   | 'modes'
   | 'characters'
   | 'account'
+  | 'profile'
   | 'leaderboard'
   | 'plaza'
   | 'shop';
@@ -225,6 +230,8 @@ let fxLayerEl: HTMLElement | null = null;
 let diceLayerEl: HTMLElement | null = null;
 
 // v3.14.0 Hub state (account, leaderboard, plaza, shop/pass)
+let plazaTab: PlazaTab = 'plaza';
+let modesCustomOpen = false;
 let currentAccount: AccountSummary | null = loadAccountSession()?.account ?? null;
 let accountProviders: AccountProvidersResponse | null = null;
 let accountNewRecoveryCode: string | null = null;
@@ -1406,8 +1413,12 @@ function renderModalHtml(): string {
     body = renderTutorialHtml(tutorialStep, tutorialJailDemo, tutorialUpgradeLvl);
   } else if (activeModal === 'achievements') {
     titleIcon = 'trophy';
-    title = 'Vitrina y progreso';
-    body = renderAchievementsModalHtml(profile, achFilter, avatar);
+    title = 'Perfil · Álbum y Logros';
+    body = renderProfileTabBarHtml('achievements') + renderAchievementsModalHtml(profile, achFilter, avatar);
+  } else if (activeModal === 'profile') {
+    titleIcon = 'trophy';
+    title = 'Perfil · Misiones';
+    body = renderProfileTabBarHtml('missions') + renderProfileMissionsHtml(profile);
   } else if (activeModal === 'modes') {
     titleIcon = 'sparkle';
     title = 'Elige un modo';
@@ -1416,6 +1427,11 @@ function renderModalHtml(): string {
       shared,
       map: selectedMap,
       houseRules,
+      botCount,
+      botDifficulty,
+      turnTimerSec,
+      playerName: name,
+      customOpen: modesCustomOpen,
     });
   } else if (activeModal === 'characters') {
     titleIcon = 'users';
@@ -1557,8 +1573,8 @@ function renderModalHtml(): string {
     `;
   } else if (activeModal === 'account') {
     titleIcon = 'shield';
-    title = 'Cuenta y Nube';
-    body = renderAccountModalHtml({
+    title = 'Perfil · Cuenta';
+    body = renderProfileTabBarHtml('account') + renderAccountModalHtml({
       profile,
       account: currentAccount,
       providers: accountProviders,
@@ -1570,8 +1586,8 @@ function renderModalHtml(): string {
     });
   } else if (activeModal === 'leaderboard') {
     titleIcon = 'trophy';
-    title = 'Tabla de Posiciones';
-    body = renderLeaderboardModalHtml({
+    title = 'Perfil · Tabla';
+    body = renderProfileTabBarHtml('leaderboard') + renderLeaderboardModalHtml({
       data: lbData,
       scope: lbScope,
       metric: lbMetric,
@@ -1583,13 +1599,15 @@ function renderModalHtml(): string {
     });
   } else if (activeModal === 'plaza') {
     titleIcon = 'globe';
-    title = 'Plaza del Valle';
+    title = plazaTab === 'private' ? 'Sala Privada' : 'Plaza y Sala Online';
     body = renderPlazaContentHtml({
       plaza: plazaData,
       profile,
       account: currentAccount,
       busy: plazaBusy,
       loading: plazaLoading,
+      tab: plazaTab,
+      joinCode,
     });
   } else if (activeModal === 'shop') {
     titleIcon = 'gift';
@@ -1605,7 +1623,7 @@ function renderModalHtml(): string {
   const isTileModal = activeModal === 'tile';
   const isModesModal = activeModal === 'modes';
   const isCharsModal = activeModal === 'characters';
-  const showBackBtn = ['modes', 'characters', 'achievements', 'settings', 'rules', 'tutorial', 'account', 'leaderboard', 'plaza', 'shop'].includes(activeModal ?? '');
+  const showBackBtn = ['modes', 'characters', 'achievements', 'profile', 'settings', 'rules', 'tutorial', 'account', 'leaderboard', 'plaza', 'shop'].includes(activeModal ?? '');
   return `
     <div class="modal-backdrop${isCardModal ? ' is-card-backdrop' : ''}${isModesModal ? ' is-modes-backdrop' : ''}" id="modal-backdrop">
       <div class="modal-sheet${isCardModal ? ' is-card-sheet' : ''}${isTileModal ? ' is-tile-sheet' : ''}${isModesModal ? ' is-modes-sheet' : ''}${isCharsModal ? ' is-characters-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -1711,9 +1729,19 @@ function openLeaderboardModal(): void {
   void loadLeaderboardView();
 }
 
-function openPlazaModal(): void {
+function openProfileModal(): void {
+  activeModal = 'profile';
+  refreshCurrentView();
+}
+
+function openPlazaModal(tab: PlazaTab = 'plaza'): void {
+  plazaTab = tab;
   activeModal = 'plaza';
-  void loadPlazaView();
+  if (tab === 'plaza') {
+    void loadPlazaView();
+  } else {
+    refreshCurrentView();
+  }
 }
 
 function openShopModal(): void {
@@ -1722,6 +1750,51 @@ function openShopModal(): void {
 }
 
 function bindHubModalEvents(container: HTMLElement): void {
+  container.querySelectorAll<HTMLButtonElement>('[data-profile-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.profileTab as ProfileTab;
+      if (target === 'missions') openProfileModal();
+      else if (target === 'account') openAccountModal();
+      else if (target === 'leaderboard') openLeaderboardModal();
+      else if (target === 'achievements') {
+        activeModal = 'achievements';
+        refreshCurrentView();
+      }
+    });
+  });
+  if (activeModal === 'profile') {
+    container.querySelectorAll<HTMLButtonElement>('[data-home-claim-daily]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.homeClaimDaily || '';
+        const xp = Number(btn.dataset.claimXp) || 0;
+        const seeds = Number(btn.dataset.claimSeeds) || 0;
+        if (!id) return;
+        audio.unlock();
+        audio.playAchievement();
+        profile = addSeasonXp(claimMissionReward(profile, id, xp, seeds), 40);
+        saveProfile(profile);
+        triggerCloudSyncQuiet();
+        showToast(`¡Misión diaria reclamada! +${xp} XP · +${seeds} sem. · +40 Temp.`, 'achievement', 'gift');
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-home-claim-weekly]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.homeClaimWeekly || '';
+        const xp = Number(btn.dataset.claimXp) || 0;
+        const seeds = Number(btn.dataset.claimSeeds) || 0;
+        if (!id) return;
+        audio.unlock();
+        audio.playAchievement();
+        profile = addSeasonXp(claimWeeklyMissionReward(profile, id, xp, seeds), 90);
+        saveProfile(profile);
+        triggerCloudSyncQuiet();
+        showToast(`¡Misión semanal reclamada! +${xp} XP · +${seeds} sem. · +90 Temp.`, 'achievement', 'gift');
+        refreshCurrentView();
+      });
+    });
+    return;
+  }
   if (activeModal === 'account') {
     container.querySelector('#btn-copy-recovery-code')?.addEventListener('click', () => {
       const code = accountNewRecoveryCode || '';
@@ -1920,6 +1993,29 @@ function bindHubModalEvents(container: HTMLElement): void {
   }
 
   if (activeModal === 'plaza') {
+    container.querySelectorAll<HTMLButtonElement>('[data-plaza-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.plazaTab as PlazaTab;
+        if (target === 'plaza' || target === 'private') openPlazaModal(target);
+      });
+    });
+    container.querySelector('#btn-plaza-create-private')?.addEventListener('click', () => {
+      activeModal = null;
+      handleCreateRoom();
+    });
+    container.querySelector<HTMLInputElement>('#input-join-code')?.addEventListener('input', (e) => {
+      const val = (e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      (e.target as HTMLInputElement).value = val;
+      joinCode = val;
+    });
+    container.querySelector('#btn-plaza-join-private')?.addEventListener('click', () => {
+      activeModal = null;
+      handleJoinRoom();
+    });
+    container.querySelector('#btn-plaza-spectate-private')?.addEventListener('click', () => {
+      activeModal = null;
+      handleSpectateRoom();
+    });
     container.querySelector('#btn-plaza-refresh')?.addEventListener('click', () => void loadPlazaView());
     container.querySelector('#btn-plaza-quick-match')?.addEventListener('click', async () => {
       plazaBusy = true;
@@ -2280,8 +2376,7 @@ function bindModalEvents(container: HTMLElement): void {
     audio.playClick();
     if (m === 'online') {
       lobbyTab = 'online';
-      activeModal = null;
-      renderLobbyView();
+      openPlazaModal('plaza');
       return;
     }
     selectedMode = m;
@@ -2293,6 +2388,84 @@ function bindModalEvents(container: HTMLElement): void {
     activeModal = null;
     requestNewGame();
   });
+  if (activeModal === 'modes') {
+    const rerenderModesModal = () => {
+      const ml = root.querySelector<HTMLElement>('#modal-layer');
+      if (!ml) return;
+      const scrollTop = ml.querySelector('.is-modes-sheet .modal-body')?.scrollTop ?? 0;
+      modesCustomOpen = Boolean(ml.querySelector('.mode-custom-box')?.hasAttribute('open'));
+      const hrOpen = Boolean(ml.querySelector('.house-rules-box')?.hasAttribute('open'));
+      ml.innerHTML = renderModalHtml();
+      if (modesCustomOpen) ml.querySelector('.mode-custom-box')?.setAttribute('open', '');
+      if (hrOpen) ml.querySelector('.house-rules-box')?.setAttribute('open', '');
+      bindModalEvents(ml);
+      const nextScroll = ml.querySelector('.is-modes-sheet .modal-body');
+      if (nextScroll) nextScroll.scrollTop = scrollTop;
+    };
+    container.querySelector('.mode-custom-box')?.addEventListener('toggle', (e) => {
+      modesCustomOpen = (e.currentTarget as HTMLDetailsElement).open;
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mode-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const map = btn.dataset.modeMap as 'mexico' | 'valle';
+        if (map === selectedMap) return;
+        selectedMap = map;
+        const mapRoster = roster(map);
+        avatar = (mapRoster.find((a) => isAvatarUnlocked(a, profile)) ?? mapRoster[0]).id;
+        profile.preferredAvatar = avatar;
+        saveProfile(profile);
+        audio.unlock();
+        audio.playClick();
+        rerenderModesModal();
+      });
+    });
+    container.querySelector('#btn-mode-open-chars')?.addEventListener('click', () => {
+      activeModal = 'characters';
+      refreshCurrentView();
+    });
+    container.querySelector<HTMLInputElement>('#mode-shared')?.addEventListener('change', (e) => {
+      shared = (e.target as HTMLInputElement).checked;
+      if (shared && pickedMode === 'solo_bots') pickedMode = 'classic';
+      if (shared && selectedMode === 'solo_bots') selectedMode = 'classic';
+      rerenderModesModal();
+    });
+    container.querySelector('#mode-sel-bots')?.addEventListener('change', (e) => {
+      botCount = Number((e.target as HTMLSelectElement).value) || 3;
+      rerenderModesModal();
+    });
+    container.querySelector('#mode-sel-diff')?.addEventListener('change', (e) => {
+      botDifficulty = (e.target as HTMLSelectElement).value as BotDifficulty;
+    });
+    container.querySelector<HTMLInputElement>('#hr-pot')?.addEventListener('change', (e) => {
+      houseRules = { ...houseRules, freeParkingPot: (e.target as HTMLInputElement).checked };
+      rerenderModesModal();
+    });
+    container.querySelector<HTMLInputElement>('#hr-double-start')?.addEventListener('change', (e) => {
+      houseRules = { ...houseRules, doubleOnStart: (e.target as HTMLInputElement).checked };
+      rerenderModesModal();
+    });
+    container.querySelector<HTMLInputElement>('#hr-no-rent-jail')?.addEventListener('change', (e) => {
+      houseRules = { ...houseRules, noRentInJail: (e.target as HTMLInputElement).checked };
+      rerenderModesModal();
+    });
+    container.querySelector<HTMLInputElement>('#hr-scarcity')?.addEventListener('change', (e) => {
+      houseRules = { ...houseRules, buildingScarcity: (e.target as HTMLInputElement).checked };
+      rerenderModesModal();
+    });
+    container.querySelector<HTMLInputElement>('#hr-valley-events')?.addEventListener('change', (e) => {
+      houseRules = { ...houseRules, valleyEvents: (e.target as HTMLInputElement).checked };
+      rerenderModesModal();
+    });
+    container.querySelector('#hr-jail-fine')?.addEventListener('change', (e) => {
+      houseRules = { ...houseRules, jailFine: Number((e.target as HTMLSelectElement).value) || 50 };
+      rerenderModesModal();
+    });
+    container.querySelector('#sel-turn-timer')?.addEventListener('change', (e) => {
+      const val = Number((e.target as HTMLSelectElement).value);
+      turnTimerSec = val > 0 ? val : null;
+      rerenderModesModal();
+    });
+  }
   if (activeModal === 'characters') {
     container.querySelectorAll<HTMLButtonElement>('[data-map]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3065,8 +3238,9 @@ function renderLobbyView(): void {
         }, 40);
       },
       onOpenAccount: openAccountModal,
+      onOpenProfile: openProfileModal,
       onOpenLeaderboard: openLeaderboardModal,
-      onOpenPlaza: openPlazaModal,
+      onOpenPlaza: () => openPlazaModal('plaza'),
       onOpenShop: openShopModal,
       onClaimDailyMission: (id, xp, seeds) => {
         audio.unlock();

@@ -1,10 +1,11 @@
 import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
-import { getWeeklySeasonEvent, MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
+import { MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
 import { getDailyMissions, getLevelFromXp, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
+import { SEASON_PASS_TIERS } from '../../shared/cosmetics';
 import { getDailySeedString } from '../../shared/rng';
-import { getAlbumStats, getDisplayTitle, getNextUnlock, isAvatarUnlocked, type PlayerProfile } from '../progression';
-import { getModeIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
+import { isAvatarUnlocked, type PlayerProfile } from '../progression';
+import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
 import { renderVillageBackdropHtml } from './villageBackdrop';
 
 function esc(str: string): string {
@@ -54,7 +55,7 @@ export function renderProFeaturesStrip(rules: HouseRules | undefined, editable: 
   `;
 }
 
-function renderHouseRulesBox(rules: HouseRules | undefined, editable: boolean, turnTimerSec: number | null = null): string {
+export function renderHouseRulesBox(rules: HouseRules | undefined, editable: boolean, turnTimerSec: number | null = null): string {
   const hr = {
     freeParkingPot: Boolean(rules?.freeParkingPot),
     doubleOnStart: Boolean(rules?.doubleOnStart),
@@ -136,6 +137,7 @@ export interface LobbyCallbacks {
   onOpenNavHome?: () => void;
   onOpenAlbum?: () => void;
   onOpenAccount?: () => void;
+  onOpenProfile?: () => void;
   onOpenLeaderboard?: () => void;
   onOpenPlaza?: () => void;
   onOpenShop?: () => void;
@@ -176,10 +178,7 @@ export function renderLobby(
   cb: LobbyCallbacks,
 ): void {
   const { state, myPlayerId } = opts;
-  const lvl = getLevelFromXp(opts.profile.xp);
-  const displayTitle = getDisplayTitle(opts.profile);
-  const playStreak = opts.profile.dailyPlayStreak?.count ?? 0;
-  const selectedAvatarDef = AVATARS.find((a) => a.id === opts.avatar) ?? AVATARS[0];
+  void getLevelFromXp;
 
   const bindHouseRules = (editable: boolean) => {
     if (!editable) return;
@@ -377,13 +376,11 @@ export function renderLobby(
   }
 
   const localModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
-  const allModes = opts.shared
-    ? localModes.filter((m) => m.id !== 'solo_bots')
-    : MODE_DESCRIPTIONS;
   const onlineMode = MODE_DESCRIPTIONS.find((m) => m.id === 'online') ?? MODE_DESCRIPTIONS[0];
   const activePreview = opts.tab === 'online'
     ? onlineMode
     : (localModes.find((m) => m.id === opts.selectedMode) ?? localModes[0]);
+  const mapLabel = opts.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave';
   const dailyClaimable = getDailyMissions(getDailySeedString()).filter(
     (m) => (opts.profile.dailyMissions.progress[m.id] ?? 0) >= m.target && !opts.profile.dailyMissions.claimed.includes(m.id),
   ).length;
@@ -391,408 +388,102 @@ export function renderLobby(
     (m) => ((opts.profile.weeklyMissions?.progress[m.id] ?? 0) >= m.target) && !(opts.profile.weeklyMissions?.claimed ?? []).includes(m.id),
   ).length;
   const claimableCount = dailyClaimable + weeklyClaimable;
+  const seasonXp = opts.profile.seasonXp ?? 0;
+  const passClaimed = new Set(opts.profile.seasonPassClaimed ?? []);
+  const passClaimableCount = SEASON_PASS_TIERS.filter(
+    (tier) => seasonXp >= tier.xpRequired && !passClaimed.has(tier.level),
+  ).length;
 
   root.innerHTML = `
-    <div class="lobby-viewport">
+    <div class="lobby-viewport home-min-viewport">
       ${renderVillageBackdropHtml()}
-      <main class="lobby-shell">
-        <div class="wood-topbar">
-          <div class="profile-badge">
-            <span class="lvl-pill tabular">Niv. ${lvl.level}</span>
-            <div class="lvl-meta">
-              <span class="lvl-title">${esc(displayTitle)}${playStreak > 0 ? ` · Racha ${playStreak}d` : ''}</span>
-              <div class="xp-track"><div class="xp-fill" style="width:${lvl.progressPct}%;"></div></div>
-            </div>
-          </div>
-          <div class="topbar-actions">
-            <button type="button" class="wood-icon-btn" id="btn-open-achievements" aria-label="Logros y Misiones" title="Logros y Misiones">
-              ${pxIcon('trophy', 20)}
-            </button>
-            <button type="button" class="wood-icon-btn" id="btn-open-tutorial" aria-label="Guía del Valle" title="Guía del Valle">
-              ${pxIcon('lamp', 20)}
-            </button>
-            <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="Silenciar sonido" aria-pressed="${opts.muted}" title="${opts.muted ? 'Activar sonido' : 'Silenciar'}">
+      <main class="lobby-shell home-min-shell">
+        <div class="home-min-topbar">
+          <div class="topbar-actions home-min-actions">
+            <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="${opts.muted ? 'Activar sonido' : 'Silenciar sonido'}" aria-pressed="${opts.muted}" title="${opts.muted ? 'Activar sonido' : 'Silenciar'}">
               ${pxIcon(opts.muted ? 'soundOff' : 'soundOn', 20)}
             </button>
+            <button type="button" class="wood-icon-btn" id="btn-lobby-rules" aria-label="Cómo se juega" title="Cómo se juega">
+              ${pxIcon('book', 20)}
+            </button>
+            <button type="button" class="wood-icon-btn" id="btn-home-settings" aria-label="Ajustes" title="Ajustes">
+              ${pxIcon('gear', 20)}
+            </button>
           </div>
         </div>
 
-        ${opts.savedRound ? `<button class="btn btn-primary btn-hero" id="continue-local">${pxIcon('sunflower',22)} Continuar partida · Ronda ${opts.savedRound} · ${opts.savedMap === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'}</button>` : ''}
-        <header class="brand-sign">
-          <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
-          <div class="brand-emblem">${pxIcon('sunflower', 36)}</div>
-          <div class="brand-copy">
-            <h1>Monopolio Bravío</h1>
-            <p>Compra negocios. Haz tratos. Domina el valle.</p>
-          </div>
-        </header>
-        ${(() => {
-          const nextUnlock = getNextUnlock(opts.profile);
-          const album = getAlbumStats(opts.profile);
-          const weekKey = getWeekKey();
-          const weeklyEvent = getWeeklySeasonEvent(weekKey);
-          const dailyList = getDailyMissions(getDailySeedString()).slice(0, 2);
-          const weeklyOne = getWeeklyMissions(weekKey).slice(0, 1);
-          const streakLabel = playStreak > 0 ? `Racha ${playStreak} día${playStreak === 1 ? '' : 's'}` : 'Empieza tu racha hoy';
-          const missionRow = (m: { id: string; title: string; target: number; rewardXp: number; rewardSeeds?: number }, isWeekly: boolean) => {
-            const prog = isWeekly ? (opts.profile.weeklyMissions?.progress[m.id] ?? 0) : (opts.profile.dailyMissions.progress[m.id] ?? 0);
-            const claimed = isWeekly ? (opts.profile.weeklyMissions?.claimed ?? []).includes(m.id) : opts.profile.dailyMissions.claimed.includes(m.id);
-            const done = prog >= m.target;
-            const seeds = m.rewardSeeds ?? 8;
-            const pct = Math.min(100, Math.round((prog / m.target) * 100));
-            return `<div class="v313-mission-row">
-              <div class="v313-mission-info">
-                <div class="v313-mission-top">
-                  <span><em class="v313-mission-tag ${isWeekly ? 'is-weekly' : ''}">${isWeekly ? 'Semanal' : 'Diaria'}</em>${esc(m.title)}</span>
-                  <span class="tabular">${Math.min(prog, m.target)}/${m.target}</span>
-                </div>
-                <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${pct}%;"></div></div>
-              </div>
-              ${done && !claimed
-                ? `<button type="button" class="btn btn-gold btn-compact" ${isWeekly ? `data-home-claim-weekly="${m.id}"` : `data-home-claim-daily="${m.id}"`} data-claim-xp="${m.rewardXp}" data-claim-seeds="${seeds}">+${seeds} sem.</button>`
-                : claimed
-                  ? `<span class="claimed-note">${pxIcon('check', 14)}</span>`
-                  : `<small class="tabular v313-prog-xp">+${m.rewardXp} XP</small>`}
-            </div>`;
-          };
-          return `<div class="v313-home-stack">
-            <div class="v313-prog-card" aria-label="Progresión del jugador">
-              <div class="v313-prog-head">
-                <span class="v313-prog-title">Niv. ${lvl.level} · ${esc(displayTitle)}</span>
-                <span class="v313-prog-xp tabular">${lvl.currentXp}/${lvl.nextLevelXp} XP · ${pxIcon('seed', 13)} ${opts.profile.seeds}</span>
-              </div>
-              <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${lvl.progressPct}%;"></div></div>
-              <p class="v313-prog-sub">${esc(nextUnlock.summary)}</p>
+        <section class="home-min-center" aria-label="Pantalla principal">
+          <header class="brand-sign home-min-brand">
+            <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
+            <div class="brand-emblem">${pxIcon('sunflower', 40)}</div>
+            <div class="brand-copy">
+              <h1>Monopolio Bravío</h1>
+              <p>Compra negocios. Haz tratos. Domina el valle.</p>
             </div>
-            <div class="v313-event-banner" role="note" aria-label="Evento de la semana">
-              <span class="v313-event-ico">${pxIcon(weeklyEvent.icon as PixelIconName, 20)}</span>
-              <div class="v313-event-copy">
-                <strong>Evento de la semana · ${esc(weeklyEvent.title)}</strong>
-                <small>${esc(weeklyEvent.ruleShort)}</small>
-              </div>
-            </div>
-            <div class="v313-missions-card" aria-label="Misiones y racha">
-              <div class="v313-missions-head">
-                <span class="v313-prog-title">Misiones</span>
-                <span class="v313-streak-pill">${pxIcon('sun', 13)} ${esc(streakLabel)}</span>
-                <button type="button" class="btn btn-parchment btn-compact" id="btn-home-all-missions">Ver todas</button>
-              </div>
-              <div class="v313-missions-list">
-                ${dailyList.map((m) => missionRow(m, false)).join('')}
-                ${weeklyOne.map((m) => missionRow(m, true)).join('')}
-              </div>
-            </div>
-            <button type="button" class="v313-album-card" id="btn-open-album">
-              <span class="v313-event-ico">${pxIcon('book', 20)}</span>
-              <span class="v313-album-copy">
-                <strong>Álbum: ${album.totalCount}/${album.totalPossible} cartas (${album.pct}%)</strong>
-                <small>Colecciona propiedades de Valle y Barrio al comprarlas.</small>
-              </span>
-              <span class="msb-action">Abrir</span>
-            </button>
-          </div>`;
-        })()}
-        <div class="v314-hub-strip" aria-label="Cuenta, comunidad y tienda">
-          <button type="button" class="btn btn-parchment v314-hub-btn" id="btn-open-account">
-            ${pxIcon('shield', 18)} <span>${opts.accountName ? esc(opts.accountName) : 'Cuenta'}</span>
-          </button>
-          <button type="button" class="btn btn-parchment v314-hub-btn" id="btn-open-plaza">
-            ${pxIcon('globe', 18)} <span>Plaza</span>
-          </button>
-          <button type="button" class="btn btn-parchment v314-hub-btn" id="btn-open-leaderboard">
-            ${pxIcon('trophy', 18)} <span>Tabla</span>
-          </button>
-          <button type="button" class="btn btn-gold v314-hub-btn" id="btn-open-shop">
-            ${pxIcon('gift', 18)} <span>Tienda y Pase</span>
-          </button>
-        </div>
-        <div class="two-col-fields">
-          <button class="btn btn-parchment btn-has-badge" id="collection">${pxIcon('trophy',20)} Vitrina y dados${claimableCount > 0 ? `<em class="nav-badge tabular" aria-label="${claimableCount} misiones listas para reclamar">${claimableCount}</em>` : ''}</button>
-          <button class="btn btn-parchment" id="preferences">${pxIcon('gear',20)} Ajustes</button>
-        </div>
-        <section class="parchment-panel">
-          <div class="wood-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected="${opts.tab === 'local'}" class="wood-tab ${opts.tab === 'local' ? 'active' : ''}" id="tab-local">
-              ${pxIcon('gamepad', 18)} <span>Jugar Ahora</span>
-            </button>
-            <button type="button" role="tab" aria-selected="${opts.tab === 'online'}" class="wood-tab ${opts.tab === 'online' ? 'active' : ''}" id="tab-online">
-              ${pxIcon('globe', 18)} <span>Sala Online</span>
-            </button>
-          </div>
+          </header>
 
-          <div class="field-group modes-quick-trigger">
+          <div class="home-min-card">
+            ${opts.savedRound ? `
+              <button type="button" class="btn btn-primary btn-hero home-min-play-btn" id="continue-local">
+                ${pxIcon('sunflower', 24)}
+                <span>Continuar · Ronda ${opts.savedRound}</span>
+              </button>
+              <button type="button" class="btn btn-parchment home-min-new-btn" id="btn-start-local">
+                ${pxIcon('wheat', 18)}
+                <span>Nueva partida</span>
+              </button>
+            ` : `
+              <button type="button" class="btn btn-primary btn-hero home-min-play-btn" id="btn-start-local">
+                ${pxIcon('wheat', 24)}
+                <span>Jugar</span>
+              </button>
+            `}
+
             <button
               type="button"
-              class="mode-selector-btn"
+              class="mode-selector-btn home-min-mode-btn"
               id="btn-open-modes"
               style="--mode-color:${activePreview.color}"
               aria-haspopup="dialog"
               aria-label="Modo: ${esc(activePreview.name)}. Cambiar modo de juego"
             >
-              <span class="msb-ico" style="background:color-mix(in srgb, ${activePreview.color} 18%, #fff5dd);">
-                ${pxIcon(getModeIconName(activePreview.id), 26)}
+              <span class="msb-ico" style="background:color-mix(in srgb, ${activePreview.color} 16%, #fff5dd);">
+                ${pxIcon(getModeIconName(activePreview.id), 24)}
               </span>
               <span class="msb-copy">
                 <span class="msb-title">Modo: <strong>${esc(activePreview.name)}</strong></span>
-                <span class="msb-meta tabular">
-                  <span class="pace-chip pace-${activePreview.pace}">${esc(activePreview.paceLabel)}</span>
-                  <span>${esc(activePreview.duration)} · ${esc(activePreview.playersLabel)}</span>
-                </span>
+                <span class="msb-meta tabular">${esc(activePreview.duration)} · ${esc(mapLabel)}</span>
               </span>
               <span class="msb-action">Cambiar</span>
             </button>
+
+            <button type="button" class="btn btn-gold home-min-plaza-btn" id="btn-open-plaza" ${opts.busy ? 'disabled' : ''}>
+              ${pxIcon('globe', 20)}
+              <span>Sala Online y Plaza</span>
+            </button>
           </div>
-
-          <div class="mode-preview-card" style="--mode-color:${activePreview.color}" aria-live="polite">
-            <div class="mp-accent" aria-hidden="true"></div>
-            <div class="mp-head">
-              <span class="mp-ico">${pxIcon(getModeIconName(activePreview.id), 30)}</span>
-              <div class="mp-title-block">
-                <div class="mp-title-row">
-                  <strong>${esc(activePreview.name)}</strong>
-                  <span class="pace-chip pace-${activePreview.pace}">${esc(activePreview.paceLabel)}</span>
-                </div>
-                <span class="mp-sub">${esc(activePreview.playersLabel)} · ${opts.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'}</span>
-              </div>
-            </div>
-            <div class="mp-facts">
-              <div><small>Qué cambia</small><strong>${esc(activePreview.twist)}</strong></div>
-              <div><small>Cuánto dura</small><strong class="tabular">${esc(activePreview.duration)} · ${activePreview.preset.maxRounds ? `${activePreview.preset.maxRounds} rondas` : 'Sin límite'}</strong></div>
-              <div><small>Cómo se gana</small><strong>${esc(activePreview.winCondition)}</strong></div>
-            </div>
-            ${opts.tab === 'local' ? renderProFeaturesStrip(opts.houseRules, true, false) : ''}
-            ${
-              opts.tab === 'local'
-                ? `<button type="button" class="btn btn-primary btn-hero" id="btn-start-local">
-                    ${pxIcon('wheat', 22)} <span>Jugar así · ${esc(activePreview.name)}</span>
-                  </button>`
-                : `<div class="mp-online-actions">
-                    <button type="button" class="btn btn-primary btn-hero" id="btn-online-open-plaza" ${opts.busy ? 'disabled' : ''}>
-                      ${pxIcon('sparkle', 20)} <span>Plaza y Partida rápida</span>
-                    </button>
-                    <button type="button" class="btn btn-gold" id="btn-create-room" ${opts.busy ? 'disabled' : ''}>
-                      ${pxIcon('plus', 20)} <span>${opts.busy ? 'Preparando sala...' : 'Crear Sala Privada'}</span>
-                    </button>
-                    <div class="wood-divider"><span>O únete con código</span></div>
-                    <div class="join-code-row">
-                      <input
-                        id="input-join-code"
-                        class="parchment-input code-input tabular"
-                        type="text"
-                        maxlength="6"
-                        placeholder="ABCDE"
-                        value="${esc(opts.joinCode)}"
-                        autocomplete="off"
-                      />
-                      <button type="button" class="btn btn-gold" id="btn-join-room" ${opts.busy ? 'disabled' : ''}>
-                        ${pxIcon('door', 18)} <span>Entrar</span>
-                      </button>
-                    </div>
-                    <button type="button" class="btn btn-parchment" id="btn-spectate-room" ${opts.busy ? 'disabled' : ''}>
-                      ${pxIcon('eye', 18)} <span>Observar sala con código</span>
-                    </button>
-                  </div>`
-            }
-          </div>
-
-          <div class="wood-divider"><span>Personaliza tu partida</span></div>
-
-          <div class="field-group">
-            <span class="field-label">Elige el mapa</span>
-            <div class="map-picker">
-              <button data-map="valle" aria-pressed="${opts.map==='valle'}">${pxIcon('barn',26)} Valle del Agave</button>
-              <button data-map="mexico" aria-pressed="${opts.map==='mexico'}">${pxIcon('coin',26)} Barrio del Comal</button>
-            </div>
-            ${opts.map==='mexico'?'<p class="barrio-tip">Sorpresas en el buzón y el pregón. Cada 3 adquisiciones ganas $75. Cuentan las subastas y el reparto rápido.</p>':'<p class="barrio-tip">Reúne un grupo de color y mejora tus fincas. Cada nivel te da $10 extra por vuelta.</p>'}
-            <label class="field-label" for="input-name">Tu nombre en el pueblo</label>
-            <input
-              id="input-name"
-              class="parchment-input"
-              type="text"
-              maxlength="${MAX_PLAYER_NAME_LENGTH}"
-              placeholder="Ej. Mateo, Elena, Cassiel..."
-              value="${esc(opts.name)}"
-              autocomplete="nickname"
-            />
-          </div>
-
-          <div class="field-group">
-            <div class="field-label-row">
-              <span class="field-label">${opts.map==='mexico'?'Tu personaje':'Elige tu aldeano'}</span>
-              <span class="field-hint">${esc(selectedAvatarDef.name)} · ${esc(selectedAvatarDef.title)}</span>
-            </div>
-
-            <div class="selected-villager-banner" style="--p-color:${selectedAvatarDef.color};">
-              <div class="svb-stage-wrap">
-                <div class="svb-stage-3d" data-preview-avatar="${selectedAvatarDef.id}">${pxPortrait(selectedAvatarDef.id, 64)}</div>
-                <span class="svb-drag-hint">Arrastra 3D</span>
-              </div>
-              <div class="svb-text">
-                <div class="svb-title">
-                  <strong>${esc(selectedAvatarDef.name)}</strong>
-                  <span class="svb-role">${esc(selectedAvatarDef.title)}</span>
-                </div>
-                <div class="svb-quote"><b>${esc(selectedAvatarDef.personality)}</b> · “${esc(selectedAvatarDef.quote)}”</div>
-                ${selectedAvatarDef.perk ? `<div class="svb-perk">${pxIcon('star', 14)} <b>Ventaja:</b> ${esc(selectedAvatarDef.perk)}</div>` : ''}
-              </div>
-            </div>
-
-            <div class="avatar-picker-grid">
-              ${roster(opts.map).map((a) => {
-                const unlocked = isAvatarUnlocked(a, opts.profile);
-                return `
-                <button
-                  type="button"
-                  class="avatar-tile ${a.id === opts.avatar ? 'selected' : ''} ${unlocked ? '' : 'is-locked'}"
-                  data-avatar="${a.id}"
-                  style="--p-color:${a.color};"
-                  aria-label="${esc(a.name)} — ${unlocked ? esc(a.title) : esc(a.unlockHint || 'Bloqueado')}"
-                  aria-pressed="${a.id === opts.avatar}"
-                  ${unlocked ? '' : `title="${esc(a.unlockHint || 'Desbloqueable jugando')}" disabled`}
-                >
-                  <span class="at-portrait">${pxPortrait(a.id, 42)}${unlocked ? '' : '<em class="lock-chip" aria-hidden="true">★</em>'}</span>
-                  <span class="at-name">${esc(a.name)}</span>
-                  <span class="at-role">${unlocked ? esc(a.title.split(' ')[0]) : `${a.unlockSeeds} sem.`}</span>
-                </button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          ${
-            opts.tab === 'local'
-              ? `
-            <div class="field-group">
-              <label class="setting-toggle"><input type="checkbox" id="shared" ${opts.shared?'checked':''}> Pasar el móvil · sin IA ni subastas</label>
-            </div>
-            <div class="two-col-fields">
-              <div class="field-group">
-                <label class="field-label" for="sel-bots">${opts.shared?"Acompañantes":"Vecinos IA"}</label>
-                <select id="sel-bots" class="parchment-select">
-                  ${(opts.selectedMode==='teams'?[3,5]:[1, 2, 3, 4, 5])
-                    .map((n) => `<option value="${n}" ${n === opts.botCount ? 'selected' : ''}>${n} vecino${n > 1 ? 's' : ''}</option>`)
-                    .join('')}
-                </select>
-              </div>
-              <div class="field-group" ${opts.shared?'style="display:none"':''}>
-                <label class="field-label" for="sel-diff">Dificultad IA</label>
-                <select id="sel-diff" class="parchment-select">
-                  <option value="easy" ${opts.botDifficulty === 'easy' ? 'selected' : ''}>Tranquilo</option>
-                  <option value="medium" ${opts.botDifficulty === 'medium' ? 'selected' : ''}>Equilibrado</option>
-                  <option value="hard" ${opts.botDifficulty === 'hard' ? 'selected' : ''}>Experto</option>
-                </select>
-              </div>
-            </div>
-            ${opts.shared ? (() => {
-              const total = 1 + Math.max(opts.selectedMode === 'teams' ? 3 : 1, Math.min(5, opts.botCount));
-              const available = roster(opts.map).filter((a) => isAvatarUnlocked(a, opts.profile));
-              const list = opts.sharedPlayers ?? [];
-              return `<div class="field-group shared-players-box">
-                <span class="field-label">Jugadores en este dispositivo (${total})</span>
-                <div class="shared-players-list">
-                  ${Array.from({ length: total }, (_, idx) => {
-                    const fallback = available[idx % available.length] ?? roster(opts.map)[0];
-                    const cur = list[idx] ?? { name: idx === 0 ? opts.name : `Jugador ${idx + 1}`, avatar: idx === 0 ? opts.avatar : fallback.id };
-                    const avDef = AVATARS.find((a) => a.id === cur.avatar) ?? fallback;
-                    return `<div class="shared-player-row" style="--sp-color:${avDef.color}">
-                      <span class="sp-avatar-dot">${pxPortrait(avDef.id, 30)}</span>
-                      <input type="text" class="parchment-input sp-name-input" data-shared-name="${idx}" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="Jugador ${idx + 1}" value="${esc(cur.name)}" aria-label="Nombre del jugador ${idx + 1}" />
-                      <select class="parchment-select sp-avatar-select" data-shared-avatar="${idx}" aria-label="Personaje del jugador ${idx + 1}">
-                        ${available.map((a) => `<option value="${a.id}" ${a.id === avDef.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
-                      </select>
-                    </div>`;
-                  }).join('')}
-                </div>
-              </div>`;
-            })() : ''}
-            ${renderHouseRulesBox(opts.houseRules, true, opts.turnTimerSec ?? null)}
-          `
-              : ''
-          }
-
-          <button type="button" class="btn btn-parchment" id="btn-lobby-rules">
-            ${pxIcon('book', 18)} <span>Cómo se juega</span>
-          </button>
         </section>
       </main>
-      ${renderLobbyNavHtml('home', claimableCount)}
+      ${renderLobbyNavHtml('home', claimableCount, passClaimableCount)}
     </div>
   `;
 
-  root.querySelector('#tab-local')?.addEventListener('click', () => cb.onTabChange('local'));
-  root.querySelector('#tab-online')?.addEventListener('click', () => cb.onTabChange('online'));
   root.querySelector('#btn-open-modes')?.addEventListener('click', () => cb.onOpenModes?.());
-  root.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(btn=>btn.onclick=()=>cb.onMapChange(btn.dataset.map as MapId));
-  root.querySelector<HTMLInputElement>('#input-name')?.addEventListener('input', (e) => {
-    cb.onNameChange((e.target as HTMLInputElement).value);
-  });
-  root.querySelector<HTMLInputElement>('#input-join-code')?.addEventListener('input', (e) => {
-    const val = (e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-    (e.target as HTMLInputElement).value = val;
-    cb.onJoinCodeChange(val);
-  });
-  root.querySelectorAll<HTMLButtonElement>('[data-avatar]').forEach((btn) => {
-    btn.addEventListener('click', () => cb.onAvatarChange(btn.dataset.avatar as AvatarId));
-  });
-  root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => cb.onModeChange(btn.dataset.mode as GameMode));
-  });
-  root.querySelector('#sel-bots')?.addEventListener('change', (e) => {
-    cb.onBotCountChange(Number((e.target as HTMLSelectElement).value));
-  });
-  root.querySelector('#sel-diff')?.addEventListener('change', (e) => {
-    cb.onBotDifficultyChange((e.target as HTMLSelectElement).value as BotDifficulty);
-  });
-  root.querySelectorAll<HTMLInputElement>('[data-shared-name]').forEach((input) => {
-    input.addEventListener('input', () => {
-      const idx = Number(input.dataset.sharedName);
-      if (Number.isFinite(idx)) cb.onSharedPlayerName?.(idx, input.value);
-    });
-  });
-  root.querySelectorAll('[data-shared-avatar]').forEach((el) => {
-    el.addEventListener('change', (e) => {
-      const sel = e.currentTarget as HTMLSelectElement;
-      const idx = Number(sel.dataset.sharedAvatar);
-      if (Number.isFinite(idx)) cb.onSharedPlayerAvatar?.(idx, sel.value as AvatarId);
-    });
-  });
-  bindHouseRules(true);
   root.querySelector('#btn-start-local')?.addEventListener('click', cb.onStartLocal);
-  root.querySelector('#btn-create-room')?.addEventListener('click', cb.onCreateRoom);
-  root.querySelector('#btn-join-room')?.addEventListener('click', cb.onJoinRoom);
-  root.querySelector('#btn-spectate-room')?.addEventListener('click', cb.onSpectateRoom);
-  root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
-  root.querySelector('#btn-open-achievements')?.addEventListener('click', cb.onOpenAchievements);
-  root.querySelector('#btn-home-all-missions')?.addEventListener('click', cb.onOpenAchievements);
-  root.querySelector('#btn-open-album')?.addEventListener('click', () => (cb.onOpenAlbum ?? cb.onOpenAchievements)());
-  root.querySelector('#btn-open-account')?.addEventListener('click', () => cb.onOpenAccount?.());
   root.querySelector('#btn-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
-  root.querySelector('#btn-online-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
-  root.querySelector('#btn-open-leaderboard')?.addEventListener('click', () => cb.onOpenLeaderboard?.());
-  root.querySelector('#btn-open-shop')?.addEventListener('click', () => cb.onOpenShop?.());
-  root.querySelectorAll<HTMLButtonElement>('[data-home-claim-daily]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.homeClaimDaily || '';
-      if (id) cb.onClaimDailyMission?.(id, Number(btn.dataset.claimXp) || 0, Number(btn.dataset.claimSeeds) || 0);
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>('[data-home-claim-weekly]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.homeClaimWeekly || '';
-      if (id) cb.onClaimWeeklyMission?.(id, Number(btn.dataset.claimXp) || 0, Number(btn.dataset.claimSeeds) || 0);
-    });
-  });
-  root.querySelector('#btn-open-tutorial')?.addEventListener('click', cb.onOpenTutorial);
+  root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
+  root.querySelector('#btn-home-settings')?.addEventListener('click', () => cb.onOpenSettings?.());
   root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);
   root.querySelector('#nav-home')?.addEventListener('click', () => cb.onOpenNavHome?.());
   root.querySelector('#nav-modes')?.addEventListener('click', () => cb.onOpenModes?.());
-  root.querySelector('#nav-characters')?.addEventListener('click', () => cb.onOpenCharacters?.());
-  root.querySelector('#nav-achievements')?.addEventListener('click', cb.onOpenAchievements);
-  root.querySelector('#nav-settings')?.addEventListener('click', () => cb.onOpenSettings?.());
+  root.querySelector('#nav-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
+  root.querySelector('#nav-profile')?.addEventListener('click', () => (cb.onOpenProfile ?? cb.onOpenAchievements)());
+  root.querySelector('#nav-shop')?.addEventListener('click', () => cb.onOpenShop?.());
 }
 
-export type LobbyNavTab = 'home' | 'modes' | 'characters' | 'achievements' | 'settings';
+export type LobbyNavTab = 'home' | 'modes' | 'plaza' | 'profile' | 'shop';
 
-export function renderLobbyNavHtml(active: LobbyNavTab, claimableCount = 0): string {
+export function renderLobbyNavHtml(active: LobbyNavTab, claimableCount = 0, passClaimableCount = 0): string {
   return `
     <nav class="lobby-bottom-nav" aria-label="Navegación principal">
       <button type="button" class="lbn-item ${active === 'home' ? 'active' : ''}" id="nav-home" aria-current="${active === 'home' ? 'page' : 'false'}">
@@ -803,20 +494,23 @@ export function renderLobbyNavHtml(active: LobbyNavTab, claimableCount = 0): str
         ${pxIcon('sparkle', 20)}
         <span>Modos</span>
       </button>
-      <button type="button" class="lbn-item ${active === 'characters' ? 'active' : ''}" id="nav-characters" aria-current="${active === 'characters' ? 'page' : 'false'}">
-        ${pxIcon('users', 20)}
-        <span>Personajes</span>
+      <button type="button" class="lbn-item ${active === 'plaza' ? 'active' : ''}" id="nav-plaza" aria-current="${active === 'plaza' ? 'page' : 'false'}">
+        ${pxIcon('globe', 20)}
+        <span>Plaza</span>
       </button>
-      <button type="button" class="lbn-item ${active === 'achievements' ? 'active' : ''}" id="nav-achievements" aria-current="${active === 'achievements' ? 'page' : 'false'}">
+      <button type="button" class="lbn-item ${active === 'profile' ? 'active' : ''}" id="nav-profile" aria-current="${active === 'profile' ? 'page' : 'false'}">
         <span class="lbn-ico-wrap">
           ${pxIcon('trophy', 20)}
           ${claimableCount > 0 ? `<em class="nav-badge tabular" aria-label="${claimableCount} misiones listas para reclamar">${claimableCount}</em>` : ''}
         </span>
-        <span>Logros</span>
+        <span>Perfil</span>
       </button>
-      <button type="button" class="lbn-item ${active === 'settings' ? 'active' : ''}" id="nav-settings" aria-current="${active === 'settings' ? 'page' : 'false'}">
-        ${pxIcon('gear', 20)}
-        <span>Ajustes</span>
+      <button type="button" class="lbn-item ${active === 'shop' ? 'active' : ''}" id="nav-shop" aria-current="${active === 'shop' ? 'page' : 'false'}">
+        <span class="lbn-ico-wrap">
+          ${pxIcon('gift', 20)}
+          ${passClaimableCount > 0 ? `<em class="nav-badge tabular" aria-label="${passClaimableCount} recompensas del pase listas">${passClaimableCount}</em>` : ''}
+        </span>
+        <span>Tienda</span>
       </button>
     </nav>
   `;
@@ -827,12 +521,19 @@ export function renderModePickerModalHtml(opts: {
   shared: boolean;
   map: MapId;
   houseRules?: HouseRules;
+  botCount?: number;
+  botDifficulty?: BotDifficulty;
+  turnTimerSec?: number | null;
+  playerName?: string;
+  customOpen?: boolean;
 }): string {
   const availableModes = opts.shared
     ? MODE_DESCRIPTIONS.filter((m) => m.id !== 'solo_bots')
     : MODE_DESCRIPTIONS;
   const active = availableModes.find((m) => m.id === opts.selectedMode) ?? availableModes[0];
   const mapLabel = opts.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave';
+  const botCount = opts.botCount ?? 3;
+  const botDifficulty = opts.botDifficulty ?? 'medium';
 
   return `
     <div class="mp-picker-root">
@@ -889,6 +590,43 @@ export function renderModePickerModalHtml(opts: {
           <div><small>Cómo se gana</small><strong>${esc(active.winCondition)}</strong></div>
         </div>
         ${renderProFeaturesStrip(opts.houseRules, true, false)}
+        ${!active.isOnlineOnly ? `
+          <details class="mode-custom-box" ${opts.customOpen ? 'open' : ''}>
+            <summary>
+              <span class="pfb-sum-title">${pxIcon('gear', 15)} <strong>Personalizar partida</strong></span>
+              <small>${esc(mapLabel)} · ${opts.shared ? 'Pasar el móvil' : `${botCount} IA`}</small>
+            </summary>
+            <div class="pfb-body">
+              <div class="map-picker">
+                <button type="button" data-mode-map="valle" aria-pressed="${opts.map === 'valle'}">${pxIcon('barn', 20)} Valle del Agave</button>
+                <button type="button" data-mode-map="mexico" aria-pressed="${opts.map === 'mexico'}">${pxIcon('coin', 20)} Barrio del Comal</button>
+              </div>
+              <button type="button" class="btn btn-parchment btn-compact" id="btn-mode-open-chars">
+                ${pxIcon('users', 16)} <span>Personaje y nombre${opts.playerName ? ` · ${esc(opts.playerName)}` : ''}</span>
+              </button>
+              <label class="setting-toggle"><input type="checkbox" id="mode-shared" ${opts.shared ? 'checked' : ''} /> Pasar el móvil (sin IA)</label>
+              <div class="two-col-fields">
+                <div class="field-group">
+                  <label class="field-label" for="mode-sel-bots">${opts.shared ? 'Acompañantes' : 'Vecinos IA'}</label>
+                  <select id="mode-sel-bots" class="parchment-select">
+                    ${(active.id === 'teams' ? [3, 5] : [1, 2, 3, 4, 5])
+                      .map((n) => `<option value="${n}" ${n === botCount ? 'selected' : ''}>${n} vecino${n > 1 ? 's' : ''}</option>`)
+                      .join('')}
+                  </select>
+                </div>
+                <div class="field-group" ${opts.shared ? 'style="display:none"' : ''}>
+                  <label class="field-label" for="mode-sel-diff">Dificultad IA</label>
+                  <select id="mode-sel-diff" class="parchment-select">
+                    <option value="easy" ${botDifficulty === 'easy' ? 'selected' : ''}>Tranquilo</option>
+                    <option value="medium" ${botDifficulty === 'medium' ? 'selected' : ''}>Equilibrado</option>
+                    <option value="hard" ${botDifficulty === 'hard' ? 'selected' : ''}>Experto</option>
+                  </select>
+                </div>
+              </div>
+              ${renderHouseRulesBox(opts.houseRules, true, opts.turnTimerSec ?? null)}
+            </div>
+          </details>
+        ` : ''}
         <button type="button" class="btn btn-primary btn-hero msd-play-btn" id="btn-play-picked-mode" data-play-mode="${active.id}">
           ${pxIcon(active.isOnlineOnly ? 'globe' : 'wheat', 20)}
           <span>${active.isOnlineOnly ? `Abrir ${esc(active.name)}` : `Jugar así · ${esc(active.name)}`}</span>

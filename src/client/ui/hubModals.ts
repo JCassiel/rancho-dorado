@@ -1,4 +1,5 @@
-import { getWeekKey } from '../../shared/achievements';
+import { getDailyMissions, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
+import { getDailySeedString } from '../../shared/rng';
 import { getWeeklySeasonEvent, MODE_DESCRIPTIONS } from '../../shared/content';
 import {
   CHARACTER_SKINS,
@@ -27,10 +28,95 @@ import {
   DICE,
   EFFECTS,
   FRAMES,
+  getDisplayTitle,
   getLevelFromXp,
+  getNextUnlock,
   type PlayerProfile,
 } from '../progression';
 import { pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
+
+export type ProfileTab = 'missions' | 'account' | 'leaderboard' | 'achievements';
+export type PlazaTab = 'plaza' | 'private';
+
+export function renderProfileTabBarHtml(active: ProfileTab): string {
+  const tabs: Array<[ProfileTab, string]> = [
+    ['missions', 'Misiones'],
+    ['account', 'Cuenta'],
+    ['leaderboard', 'Tabla'],
+    ['achievements', 'Álbum y Logros'],
+  ];
+  return `
+    <div class="v314-seg-row v314-profile-tabs" role="tablist" aria-label="Secciones del perfil">
+      ${tabs.map(([id, label]) => `
+        <button type="button" role="tab" aria-selected="${active === id}" class="btn btn-compact ${active === id ? 'btn-primary' : 'btn-parchment'}" data-profile-tab="${id}">${label}</button>
+      `).join('')}
+    </div>
+  `;
+}
+
+export function renderProfileMissionsHtml(profile: PlayerProfile): string {
+  const lvl = getLevelFromXp(profile.xp);
+  const displayTitle = getDisplayTitle(profile);
+  const playStreak = profile.dailyPlayStreak?.count ?? 0;
+  const nextUnlock = getNextUnlock(profile);
+  const weekKey = getWeekKey();
+  const weeklyEvent = getWeeklySeasonEvent(weekKey);
+  const dailyList = getDailyMissions(getDailySeedString());
+  const weeklyList = getWeeklyMissions(weekKey);
+  const streakLabel = playStreak > 0 ? `Racha ${playStreak} día${playStreak === 1 ? '' : 's'}` : 'Empieza tu racha hoy';
+
+  const missionRow = (m: { id: string; title: string; target: number; rewardXp: number; rewardSeeds?: number }, isWeekly: boolean) => {
+    const prog = isWeekly ? (profile.weeklyMissions?.progress[m.id] ?? 0) : (profile.dailyMissions.progress[m.id] ?? 0);
+    const claimed = isWeekly ? (profile.weeklyMissions?.claimed ?? []).includes(m.id) : profile.dailyMissions.claimed.includes(m.id);
+    const done = prog >= m.target;
+    const seeds = m.rewardSeeds ?? 8;
+    const pct = Math.min(100, Math.round((prog / m.target) * 100));
+    return `<div class="v313-mission-row">
+      <div class="v313-mission-info">
+        <div class="v313-mission-top">
+          <span><em class="v313-mission-tag ${isWeekly ? 'is-weekly' : ''}">${isWeekly ? 'Semanal' : 'Diaria'}</em>${esc(m.title)}</span>
+          <span class="tabular">${Math.min(prog, m.target)}/${m.target}</span>
+        </div>
+        <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${pct}%;"></div></div>
+      </div>
+      ${done && !claimed
+        ? `<button type="button" class="btn btn-gold btn-compact" ${isWeekly ? `data-home-claim-weekly="${m.id}"` : `data-home-claim-daily="${m.id}"`} data-claim-xp="${m.rewardXp}" data-claim-seeds="${seeds}">+${seeds} sem.</button>`
+        : claimed
+          ? `<span class="claimed-note">${pxIcon('check', 14)}</span>`
+          : `<small class="tabular v313-prog-xp">+${m.rewardXp} XP</small>`}
+    </div>`;
+  };
+
+  return `
+    <div class="v314-modal-stack">
+      <div class="v313-prog-card" aria-label="Progresión del jugador">
+        <div class="v313-prog-head">
+          <span class="v313-prog-title">Niv. ${lvl.level} · ${esc(displayTitle)}</span>
+          <span class="v313-prog-xp tabular">${lvl.currentXp}/${lvl.nextLevelXp} XP · ${pxIcon('seed', 13)} ${profile.seeds}</span>
+        </div>
+        <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${Math.round(lvl.progress * 100)}%;"></div></div>
+        <p class="v313-prog-sub">${esc(nextUnlock.summary)}</p>
+      </div>
+      <div class="v313-event-banner" role="note" aria-label="Evento de la semana">
+        <span class="v313-event-ico">${pxIcon(weeklyEvent.icon as PixelIconName, 20)}</span>
+        <div class="v313-event-copy">
+          <strong>Evento de la semana · ${esc(weeklyEvent.title)}</strong>
+          <small>${esc(weeklyEvent.ruleShort)}</small>
+        </div>
+      </div>
+      <div class="v313-missions-card" aria-label="Misiones y racha">
+        <div class="v313-missions-head">
+          <span class="v313-prog-title">Misiones diarias y semanales</span>
+          <span class="v313-streak-pill">${pxIcon('sun', 13)} ${esc(streakLabel)}</span>
+        </div>
+        <div class="v313-missions-list">
+          ${dailyList.map((m) => missionRow(m, false)).join('')}
+          ${weeklyList.map((m) => missionRow(m, true)).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 function esc(str: string): string {
   return String(str ?? '')
@@ -263,8 +349,12 @@ export function renderPlazaContentHtml(opts: {
   busy?: boolean;
   loading?: boolean;
   inline?: boolean;
+  tab?: PlazaTab;
+  joinCode?: string;
 }): string {
   const { plaza, profile, account, busy, loading } = opts;
+  const tab: PlazaTab = opts.tab ?? 'plaza';
+  const joinCode = opts.joinCode ?? '';
   const blocked = new Set(profile.blockedUsers ?? []);
   const chatMuted = Boolean(profile.chatMuted);
   const rooms = plaza?.publicRooms ?? [];
@@ -277,6 +367,41 @@ export function renderPlazaContentHtml(opts: {
 
   return `
     <div class="v314-plaza-wrap">
+      <div class="v314-seg-row" role="tablist" aria-label="Plaza y Sala Privada">
+        <button type="button" role="tab" aria-selected="${tab === 'plaza'}" class="btn btn-compact ${tab === 'plaza' ? 'btn-primary' : 'btn-parchment'}" data-plaza-tab="plaza">Plaza</button>
+        <button type="button" role="tab" aria-selected="${tab === 'private'}" class="btn btn-compact ${tab === 'private' ? 'btn-primary' : 'btn-parchment'}" data-plaza-tab="private">Sala Privada</button>
+      </div>
+
+      ${tab === 'private' ? `
+        <div class="v314-card">
+          <div class="v314-card-title">Crear o unirse con código</div>
+          <p class="v314-oneline">Juega con amigos en una mesa privada o únete con un código de 5 o 6 letras.</p>
+          <div class="v314-btn-row">
+            <button type="button" class="btn btn-primary btn-hero" id="btn-plaza-create-private" ${busy ? 'disabled' : ''}>
+              ${pxIcon('plus', 20)} <span>${busy ? 'Preparando sala...' : 'Crear Sala Privada'}</span>
+            </button>
+          </div>
+          <div class="wood-divider"><span>O únete con código</span></div>
+          <div class="join-code-row">
+            <input
+              id="input-join-code"
+              class="parchment-input code-input tabular"
+              type="text"
+              maxlength="6"
+              placeholder="ABCDE"
+              value="${esc(joinCode)}"
+              autocomplete="off"
+              aria-label="Código de sala"
+            />
+            <button type="button" class="btn btn-gold" id="btn-plaza-join-private" ${busy ? 'disabled' : ''}>
+              ${pxIcon('door', 18)} <span>Entrar</span>
+            </button>
+          </div>
+          <button type="button" class="btn btn-parchment" id="btn-plaza-spectate-private" ${busy ? 'disabled' : ''}>
+            ${pxIcon('eye', 18)} <span>Observar sala con código</span>
+          </button>
+        </div>
+      ` : `
       <div class="v314-btn-row">
         <button type="button" class="btn btn-primary btn-hero" id="btn-plaza-quick-match" ${busy ? 'disabled' : ''}>
           ${pxIcon('sparkle', 20)} <span>${busy ? 'Buscando sala...' : 'Partida rápida'}</span>
@@ -392,6 +517,7 @@ export function renderPlazaContentHtml(opts: {
           `}
         ${blocked.size > 0 ? `<button type="button" class="btn btn-parchment btn-compact" id="btn-plaza-unblock-all">Desbloquear (${blocked.size})</button>` : ''}
       </div>
+      `}
     </div>
   `;
 }
