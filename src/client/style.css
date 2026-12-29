@@ -6441,4 +6441,75 @@ html[data-contrast='high'] .hud-event-chip {
   color: #fff0d4;
 }
 
+/* === v3.10.5: Fin de la Partida, insignia IA en HUD y Gaceta en oscuro === */
+
+/* 1) Fin de la Partida */
+[data-theme='dark'] .winner-heading {
+  color: #fff4e4;
+}
+[data-theme='dark'] .winner-highlights > div {
+  background: #2c211b;
+  border-color: #5a4435;
+  color: #f7ecdd;
+}
+[data-theme='dark'] .winner-highlights > div span {
+  color: #d6c3ac;
+}
+[data-theme='dark'] .winner-highlights > div strong {
+  color: #fff4e4;
+}
+[data-theme='dark'] .winner-coop {
+  background: #1f3526;
+  border-color: #4f9962;
+  color: #d7f7de;
+}
+
+/* 2) HUD en turno de la IA */
+[data-theme='dark'] .hud-turn-btn {
+  background: #2c211b;
+  border-color: #6b5241;
+  color: #fff4e4;
+}
+[data-theme='dark'] .hud-turn-btn .htb-name {
+  color: #fff4e4;
+}
+[data-theme='dark'] .hud-turn-btn .htb-label {
+  color: #d6c3ac;
+}
+[data-theme='dark'] .hud-turn-btn.is-my-turn {
+  background: #203b28;
+  border-color: #56b36c;
+}
+[data-theme='dark'] .hud-turn-btn.is-my-turn .htb-label {
+  color: #b7f5c6;
+}
+
+/* 3) Gaceta / Suerte / Comunidad / Evento hero card */
+[data-theme='dark'] .drawn-card-showcase.is-hero-card {
+  background: linear-gradient(180deg, #35291d 0%, #241b14 100%);
+  border-color: #c99748;
+  color: #f7ecdd;
+}
+[data-theme='dark'] .drawn-card-showcase.is-hero-card.deck-community {
+  background: linear-gradient(180deg, #1d352a 0%, #15241e 100%);
+  border-color: #4ea884;
+}
+[data-theme='dark'] .drawn-card-showcase.is-hero-card.deck-event {
+  background: linear-gradient(180deg, #3a2130 0%, #24151e 100%);
+  border-color: #c46a9f;
+}
+[data-theme='dark'] .dc-hero-effect .dc-art-badge {
+  background: #2b211b;
+  border-color: #c99748;
+}
+[data-theme='dark'] .dc-hero-effect.tone-good .dc-art-badge {
+  background: #1f3526;
+  border-color: #4fb879;
+}
+[data-theme='dark'] .dc-hero-effect.tone-bad .dc-art-badge {
+  background: #421f1c;
+  border-color: #d96452;
+}
+
+
 
