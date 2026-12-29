@@ -1,4 +1,4 @@
-import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
+import { AVATARS, getAvatarGender, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
 import { MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
 import { getDailyMissions, getLevelFromXp, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
@@ -653,13 +653,125 @@ export function renderModePickerModalHtml(opts: {
   `;
 }
 
+export type AvatarGenderFilter = 'all' | 'mujer' | 'hombre';
+
+function genderCount(list: typeof AVATARS) {
+  let mujer = 0;
+  let hombre = 0;
+  for (const a of list) {
+    if (getAvatarGender(a) === 'mujer') mujer++;
+    else hombre++;
+  }
+  return { all: list.length, mujer, hombre };
+}
+
+function renderGenderTabs(active: AvatarGenderFilter, counts: { all: number; mujer: number; hombre: number }, attr: string): string {
+  return `
+    <div class="char-gender-tabs" role="tablist" aria-label="Filtrar personajes por género">
+      <button type="button" role="tab" class="char-gender-tab ${active === 'all' ? 'active' : ''}" ${attr}="all" aria-selected="${active === 'all'}">Todos (${counts.all})</button>
+      <button type="button" role="tab" class="char-gender-tab ${active === 'mujer' ? 'active' : ''}" ${attr}="mujer" aria-selected="${active === 'mujer'}">Mujer (${counts.mujer})</button>
+      <button type="button" role="tab" class="char-gender-tab ${active === 'hombre' ? 'active' : ''}" ${attr}="hombre" aria-selected="${active === 'hombre'}">Hombre (${counts.hombre})</button>
+    </div>
+  `;
+}
+
 export function renderCharactersModalHtml(opts: {
   map: MapId;
   name: string;
   avatar: AvatarId;
   profile: PlayerProfile;
+  genderFilter?: AvatarGenderFilter;
+  compareIds?: AvatarId[];
 }): string {
   const selectedAvatarDef = AVATARS.find((a) => a.id === opts.avatar) ?? AVATARS[0];
+  const fullRoster = roster(opts.map);
+  const counts = genderCount(fullRoster);
+  const filter: AvatarGenderFilter = opts.genderFilter ?? 'all';
+  const compareIds = (opts.compareIds ?? []).filter((id) => fullRoster.some((a) => a.id === id));
+  const compareDefs = compareIds
+    .map((id) => fullRoster.find((a) => a.id === id))
+    .filter((a): a is (typeof fullRoster)[number] => Boolean(a));
+  const filteredRoster = filter === 'all'
+    ? fullRoster
+    : fullRoster.filter((a) => getAvatarGender(a) === filter);
+
+  const renderCard = (a: (typeof fullRoster)[number]) => {
+    const unlocked = isAvatarUnlocked(a, opts.profile);
+    const isSelected = a.id === opts.avatar;
+    const isCompared = compareIds.includes(a.id);
+    const gLabel = getAvatarGender(a) === 'mujer' ? 'Mujer' : 'Hombre';
+    return `
+      <div class="avatar-card ${isSelected ? 'selected' : ''} ${isCompared ? 'is-compared' : ''} ${unlocked ? '' : 'is-locked'}" style="--p-color:${a.color};">
+        <button
+          type="button"
+          class="avatar-tile ${isSelected ? 'selected' : ''} ${unlocked ? '' : 'is-locked'}"
+          data-avatar="${a.id}"
+          aria-label="${esc(a.name)} — ${gLabel} — ${unlocked ? esc(a.title) : esc(a.unlockHint || 'Bloqueado')}"
+          aria-pressed="${isSelected}"
+          ${unlocked ? '' : `title="${esc(a.unlockHint || 'Desbloqueable jugando')}" disabled`}
+        >
+          <span class="at-portrait">${pxPortrait(a.id, 56)}${unlocked ? '' : '<em class="lock-chip" aria-hidden="true">★</em>'}</span>
+          <span class="at-name">${esc(a.name)}</span>
+          <span class="at-trait">${esc(a.personality)}</span>
+          <span class="at-role">${unlocked ? esc(a.perk ? a.perk.replace(/\.$/, '') : a.title) : `Desbloquea con ${a.unlockSeeds} sem.`}</span>
+        </button>
+        <button
+          type="button"
+          class="avatar-compare-toggle ${isCompared ? 'active' : ''}"
+          data-compare-avatar="${a.id}"
+          aria-pressed="${isCompared}"
+          title="Comparar ${esc(a.name)}"
+        >${isCompared ? '✓ Comparando' : '+ Comparar'}</button>
+      </div>
+    `;
+  };
+
+  const comparePanelHtml = compareDefs.length >= 1 ? `
+    <section class="char-compare-panel" aria-label="Comparación de personajes">
+      <div class="char-compare-head">
+        <strong>Comparación (${compareDefs.length})</strong>
+        <span class="char-compare-hint">${compareDefs.length < 2 ? 'Elige otro personaje con “+ Comparar” para verlos lado a lado.' : 'Lado a lado antes de elegir.'}</span>
+        <button type="button" class="char-compare-clear" data-compare-clear="1">Limpiar</button>
+      </div>
+      <div class="char-compare-grid" style="--cmp-count:${Math.min(4, Math.max(2, compareDefs.length))};">
+        ${compareDefs.map((c) => {
+          const unlocked = isAvatarUnlocked(c, opts.profile);
+          const isSel = c.id === opts.avatar;
+          return `
+            <article class="char-compare-card ${isSel ? 'selected' : ''}" style="--p-color:${c.color};">
+              <div class="cmp-portrait">${pxPortrait(c.id, 60)}</div>
+              <div class="cmp-name">${esc(c.name)}</div>
+              <div class="cmp-meta">${getAvatarGender(c) === 'mujer' ? 'Mujer' : 'Hombre'} · ${esc(c.title)}</div>
+              <div class="cmp-line"><b>Estilo:</b> ${esc(c.personality)}</div>
+              <div class="cmp-line"><b>Ventaja:</b> ${esc(c.perk ?? 'Equilibrado')}</div>
+              <div class="cmp-actions">
+                <button type="button" class="cmp-pick-btn" data-avatar="${c.id}" ${unlocked ? '' : 'disabled'}>${isSel ? 'Elegido' : unlocked ? 'Elegir' : `${c.unlockSeeds} sem.`}</button>
+                <button type="button" class="cmp-remove-btn" data-compare-avatar="${c.id}" aria-label="Quitar ${esc(c.name)} de la comparación">×</button>
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    </section>
+  ` : '';
+
+  const gridHtml = filter === 'all'
+    ? (() => {
+        const women = filteredRoster.filter((a) => getAvatarGender(a) === 'mujer');
+        const men = filteredRoster.filter((a) => getAvatarGender(a) === 'hombre');
+        return `
+          <div class="char-gender-section">
+            <h3 class="char-gender-heading">Mujer <span>(${women.length})</span></h3>
+            <div class="avatar-picker-grid">${women.map(renderCard).join('')}</div>
+          </div>
+          <div class="char-gender-section">
+            <h3 class="char-gender-heading">Hombre <span>(${men.length})</span></h3>
+            <div class="avatar-picker-grid">${men.map(renderCard).join('')}</div>
+          </div>
+        `;
+      })()
+    : `<div class="avatar-picker-grid">${filteredRoster.map(renderCard).join('')}</div>`;
+
   return `
     <div class="chars-modal-body">
       <div class="field-group">
@@ -694,32 +806,18 @@ export function renderCharactersModalHtml(opts: {
         <div class="svb-text">
           <div class="svb-title">
             <strong>${esc(selectedAvatarDef.name)}</strong>
-            <span class="svb-role">${esc(selectedAvatarDef.title)}</span>
+            <span class="svb-role">${getAvatarGender(selectedAvatarDef) === 'mujer' ? 'Mujer' : 'Hombre'} · ${esc(selectedAvatarDef.title)}</span>
           </div>
           <div class="svb-quote"><b>${esc(selectedAvatarDef.personality)}</b> · “${esc(selectedAvatarDef.quote)}”</div>
           ${selectedAvatarDef.perk ? `<div class="svb-perk">${pxIcon('star', 14)} <b>Ventaja:</b> ${esc(selectedAvatarDef.perk)}</div>` : ''}
         </div>
       </div>
 
-      <div class="avatar-picker-grid">
-        ${roster(opts.map).map((a) => {
-          const unlocked = isAvatarUnlocked(a, opts.profile);
-          return `
-          <button
-            type="button"
-            class="avatar-tile ${a.id === opts.avatar ? 'selected' : ''} ${unlocked ? '' : 'is-locked'}"
-            data-avatar="${a.id}"
-            style="--p-color:${a.color};"
-            aria-label="${esc(a.name)} — ${unlocked ? esc(a.title) : esc(a.unlockHint || 'Bloqueado')}"
-            aria-pressed="${a.id === opts.avatar}"
-            ${unlocked ? '' : `title="${esc(a.unlockHint || 'Desbloqueable jugando')}" disabled`}
-          >
-            <span class="at-portrait">${pxPortrait(a.id, 42)}${unlocked ? '' : '<em class="lock-chip" aria-hidden="true">★</em>'}</span>
-            <span class="at-name">${esc(a.name)}</span>
-            <span class="at-role">${unlocked ? esc(a.title.split(' ')[0]) : `${a.unlockSeeds} sem.`}</span>
-          </button>`;
-        }).join('')}
-      </div>
+      ${comparePanelHtml}
+
+      ${renderGenderTabs(filter, counts, 'data-gender-tab')}
+
+      ${gridHtml}
     </div>
   `;
 }
@@ -731,10 +829,14 @@ export function renderFriendsHereModalHtml(opts: {
   players: Array<{ name: string; avatar: AvatarId }>;
   profile: PlayerProfile;
   selectedMode: GameMode;
+  genderFilter?: AvatarGenderFilter;
 }): string {
   const mapRoster = roster(opts.map);
   const unlockedRoster = mapRoster.filter((a) => isAvatarUnlocked(a, opts.profile));
   const pool = unlockedRoster.length >= 2 ? unlockedRoster : mapRoster;
+  const counts = genderCount(pool);
+  const filter: AvatarGenderFilter = opts.genderFilter ?? 'all';
+  const visiblePool = filter === 'all' ? pool : pool.filter((a) => getAvatarGender(a) === filter);
   const maxBots = Math.max(0, MAX_PLAYERS - opts.humanCount);
   const safeBotCount = Math.min(Math.max(0, opts.botCount), maxBots);
   const activeMode = MODE_DESCRIPTIONS.find((m) => m.id === opts.selectedMode && !m.isOnlineOnly && m.id !== 'solo_bots')
@@ -760,9 +862,10 @@ export function renderFriendsHereModalHtml(opts: {
             aria-label="Nombre del jugador ${i + 1}"
             autocomplete="off"
           />
+          <span class="fh-picked-name" title="${esc(avDef.perk ?? avDef.personality)}">${esc(avDef.name)}</span>
         </div>
         <div class="fh-avatar-row" role="group" aria-label="Personaje del jugador ${i + 1}">
-          ${pool.slice(0, 8).map((a) => {
+          ${visiblePool.map((a) => {
             const isSel = a.id === avDef.id;
             const takenByOther = opts.players.slice(0, opts.humanCount).some((p, pi) => pi !== i && p.avatar === a.id);
             return `
@@ -771,11 +874,12 @@ export function renderFriendsHereModalHtml(opts: {
                 class="fh-avatar-btn ${isSel ? 'selected' : ''} ${takenByOther ? 'taken' : ''}"
                 data-fh-avatar="${i}:${a.id}"
                 style="--p-color:${a.color};"
-                aria-label="${esc(a.name)}${takenByOther ? ' (en uso, toca para cambiar)' : ''}"
+                aria-label="${esc(a.name)} — ${getAvatarGender(a) === 'mujer' ? 'Mujer' : 'Hombre'}${takenByOther ? ' (en uso, toca para cambiar)' : ''}"
                 aria-pressed="${isSel}"
-                title="${esc(a.name)}"
+                title="${esc(a.name)} · ${esc(a.personality)}"
               >
-                ${pxPortrait(a.id, 34)}
+                ${pxPortrait(a.id, 38)}
+                <span class="fh-av-mini">${esc(a.name.split(' ')[0])}</span>
               </button>
             `;
           }).join('')}
@@ -802,6 +906,7 @@ export function renderFriendsHereModalHtml(opts: {
 
       <section class="fh-step">
         <h3 class="fh-step-title">2. Nombres y personajes</h3>
+        ${renderGenderTabs(filter, counts, 'data-fh-gender-tab')}
         <div class="fh-players-list">
           ${rows}
         </div>

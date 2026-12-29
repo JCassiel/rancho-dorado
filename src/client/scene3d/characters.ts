@@ -420,6 +420,48 @@ export class CharacterRig {
         hat.ball('#FF5A7A', 0.16, 1.0, 0.14, 0.07);
         gear.box('#F7B2D9', 0, 0.46, 0.16, 0.28, 0.16, 0.08);
         break;
+      case 'valeria':
+        glasses();
+        hat.add(new THREE.ConeGeometry(0.28, 0.42, 12), '#3F4B8C', 0, 1.12, 0, 0.12);
+        hat.add(new THREE.CylinderGeometry(0.32, 0.34, 0.04, 14), '#3F4B8C', 0, 0.95, 0);
+        hat.ball(gold, 0.06, 1.32, 0.02, 0.06);
+        gear.add(new THREE.CylinderGeometry(0.05, 0.03, 0.38, 8).rotateX(Math.PI / 2), '#FFD447', 0.25, 0.46, 0.2);
+        break;
+      case 'mateo_brasa':
+        hat.box('#8C4023', 0, 0.92, 0.01, 0.38, 0.09, 0.36);
+        hat.box('#F6C851', 0, 0.94, 0.19, 0.22, 0.04, 0.03);
+        hat.box('#342117', -0.04, 0.72, 0.19, 0.08, 0.03, 0.03, 0.15);
+        hat.box('#342117', 0.04, 0.72, 0.19, 0.08, 0.03, 0.03, -0.15);
+        gear.add(new THREE.CylinderGeometry(0.11, 0.07, 0.22, 10), '#C7663D', -0.25, 0.42, 0.16);
+        break;
+      case 'ximena_luz':
+        for (const k of [-1, 1]) {
+          hat.ball('#26181A', k * 0.21, 0.76, -0.04, 0.075);
+          hat.ball('#26181A', k * 0.22, 0.65, -0.04, 0.06);
+          hat.ball('#FFD166', k * 0.22, 0.59, -0.04, 0.035);
+        }
+        hat.ball('#B83B6D', -0.1, 0.99, 0.1, 0.07);
+        hat.ball('#FFD166', 0, 1.01, 0.13, 0.07);
+        hat.ball('#B83B6D', 0.1, 0.99, 0.1, 0.07);
+        gear.box('#FADAE7', 0, 0.46, 0.17, 0.28, 0.14, 0.05);
+        break;
+      case 'diego_rueda':
+        glasses();
+        hat.add(new THREE.CylinderGeometry(0.21, 0.22, 0.12, 12), '#1E6E73', 0, 0.96, 0);
+        hat.box('#FACC15', 0, 0.92, 0.2, 0.26, 0.04, 0.14);
+        gear.box('#94A3B8', 0.25, 0.46, 0.16, 0.05, 0.34, 0.04, -0.3);
+        gear.add(new THREE.TorusGeometry(0.11, 0.025, 6, 12), '#334155', -0.24, 0.42, 0.16);
+        break;
+      case 'camila_son':
+        hat.ball('#1F1412', 0, 0.92, -0.05, 0.27);
+        hat.box('#D94A32', 0, 0.95, 0.06, 0.36, 0.06, 0.3);
+        gear.add(new THREE.CylinderGeometry(0.035, 0.11, 0.34, 10).rotateX(Math.PI / 2), '#FFD447', 0.24, 0.47, 0.22);
+        break;
+      case 'hector_cafe':
+        hat.add(new THREE.CylinderGeometry(0.24, 0.2, 0.09, 12), '#4F3222', -0.02, 0.97, 0);
+        hat.box('#432F23', 0, 0.71, 0.18, 0.16, 0.09, 0.06);
+        gear.add(new THREE.CylinderGeometry(0.08, 0.07, 0.14, 10), '#FFF4E6', -0.23, 0.43, 0.18);
+        break;
       default:
         this.addAccessory(hash % 6, outfitMat, darkMat, goldMat);
     }

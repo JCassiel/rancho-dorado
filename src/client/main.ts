@@ -53,7 +53,7 @@ import {
   renderTuristaBillsHtml,
   renderWinnerHtml,
 } from './ui/controls';
-import { renderCharactersModalHtml, renderFriendsHereModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
+import { type AvatarGenderFilter, renderCharactersModalHtml, renderFriendsHereModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
 import {
   renderAccountModalHtml,
   renderLeaderboardModalHtml,
@@ -179,6 +179,9 @@ let shared = false;
 let sharedPlayers: Array<{ name: string; avatar: AvatarId }> = [];
 let sharedHumanCount = 3;
 let sharedBotCount = 0;
+let charGenderFilter: AvatarGenderFilter = 'all';
+let fhGenderFilter: AvatarGenderFilter = 'all';
+let compareAvatars: AvatarId[] = [];
 let lastHumanPlayerId: string | null = null;
 let moving = false;
 let handoff = false;
@@ -1475,6 +1478,7 @@ function renderModalHtml(): string {
       players: sharedPlayers,
       profile,
       selectedMode,
+      genderFilter: fhGenderFilter,
     });
   } else if (activeModal === 'characters') {
     titleIcon = 'users';
@@ -1484,6 +1488,8 @@ function renderModalHtml(): string {
       name,
       avatar,
       profile,
+      genderFilter: charGenderFilter,
+      compareIds: compareAvatars,
     });
   } else if (activeModal === 'settings') {
     titleIcon = 'gear';
@@ -2460,6 +2466,14 @@ function bindModalEvents(container: HTMLElement): void {
         sharedPlayers[idx].name = input.value;
       });
     });
+    container.querySelectorAll<HTMLButtonElement>('[data-fh-gender-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        fhGenderFilter = (btn.dataset.fhGenderTab as AvatarGenderFilter) || 'all';
+        audio.unlock();
+        audio.playClick();
+        rerenderFriendsHere();
+      });
+    });
     container.querySelectorAll<HTMLButtonElement>('[data-fh-avatar]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [idxStr, avId] = (btn.dataset.fhAvatar ?? '').split(':');
@@ -2593,6 +2607,35 @@ function bindModalEvents(container: HTMLElement): void {
       name = v;
       profile.playerName = v.trim() || undefined;
       saveProfile(profile);
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-gender-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        charGenderFilter = (btn.dataset.genderTab as AvatarGenderFilter) || 'all';
+        audio.unlock();
+        audio.playClick();
+        renderLobbyView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-compare-avatar]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.compareAvatar as AvatarId;
+        if (!id) return;
+        audio.unlock();
+        audio.playClick();
+        if (compareAvatars.includes(id)) {
+          compareAvatars = compareAvatars.filter((x) => x !== id);
+        } else {
+          compareAvatars = [...compareAvatars.slice(-3), id];
+        }
+        renderLobbyView();
+      });
+    });
+    container.querySelector<HTMLButtonElement>('[data-compare-clear]')?.addEventListener('click', () => {
+      audio.unlock();
+      audio.playClick();
+      compareAvatars = [];
+      renderLobbyView();
     });
     container.querySelectorAll<HTMLButtonElement>('[data-avatar]').forEach((btn) => {
       btn.addEventListener('click', () => {

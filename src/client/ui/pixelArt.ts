@@ -482,25 +482,37 @@ interface PortraitPalette {
   hatTrim?: string;
   shirt: string;
   accent: string;
+  glasses?: boolean;
+  mustache?: boolean;
+  beard?: boolean;
+  earrings?: string;
+  braids?: boolean;
+  afro?: boolean;
   style: 'strawHat' | 'sunHat' | 'flowerCrown' | 'beret' | 'forgeCap' | 'bandana' | 'bucketHat' | 'bakerHat' | 'wizardHat' | 'kerchief' | 'minerHat' | 'leafBonnet' | 'chileHat' | 'cloudHat';
 }
 
 const PORTRAITS: Record<AvatarId, PortraitPalette> = {
+  valeria: {bg:'#DCE2FF',bgDark:'#8A96D6',skin:'#ECC2A0',hair:'#2A1E3F',hat:'#3F4B8C',hatTrim:'#FFD447',shirt:'#3F4B8C',accent:'#FFE082',glasses:true,earrings:'#FFD447',style:'wizardHat'},
+  mateo_brasa: {bg:'#FBE0D2',bgDark:'#D99A7B',skin:'#BA7D52',hair:'#342117',hat:'#8C4023',hatTrim:'#F6C851',shirt:'#B85A34',accent:'#FBE0D2',mustache:true,style:'bandana'},
+  ximena_luz: {bg:'#FADAE7',bgDark:'#D88EA9',skin:'#D99C72',hair:'#26181A',hat:'#B83B6D',hatTrim:'#FFD166',shirt:'#B83B6D',accent:'#FFF0C2',braids:true,earrings:'#FFD166',style:'flowerCrown'},
+  diego_rueda: {bg:'#CFEFF1',bgDark:'#74B8BD',skin:'#C4875E',hair:'#211B18',hat:'#1E6E73',hatTrim:'#FACC15',shirt:'#1E6E73',accent:'#FACC15',glasses:true,style:'forgeCap'},
+  camila_son: {bg:'#FFF0CC',bgDark:'#E8B75D',skin:'#8C5638',hair:'#1F1412',shirt:'#C77A12',accent:'#FFF6D6',afro:true,earrings:'#FFD447',style:'bandana',hat:'#D94A32',hatTrim:'#FFD447'},
+  hector_cafe: {bg:'#EADAD0',bgDark:'#B89680',skin:'#D9A27A',hair:'#432F23',hat:'#4F3222',hatTrim:'#E6C29F',shirt:'#63402A',accent:'#FFF4E6',beard:true,style:'beret'},
   luna: {bg:'#ddd6ff',bgDark:'#9899dd',skin:'#ab6841',hair:'#352646',hat:'#4546a9',hatTrim:'#ffd26b',shirt:'#4546a9',accent:'#ffcf56',style:'leafBonnet'},
   nina_nimbo: {bg:'#d9efff',bgDark:'#85b7d6',skin:'#d99565',hair:'#554a61',hat:'#effaff',hatTrim:'#9ed8ef',shirt:'#628cb8',accent:'#effaff',style:'cloudHat'},
   pico_picoso: {bg:'#ffe396',bgDark:'#e24137',skin:'#b76f43',hair:'#31231a',hat:'#e54024',hatTrim:'#299449',shirt:'#be3936',accent:'#fff3cd',style:'chileHat'},
-  comisario: {bg:'#DCE8F5',bgDark:'#9AB6D6',skin:'#D9A17A',hair:'#3B2A20',hat:'#27384D',hatTrim:'#F4C430',shirt:'#3A506B',accent:'#F4C430',style:'strawHat'},
-  catrina: {bg:'#F8DDF2',bgDark:'#D9A3CE',skin:'#F3DFC8',hair:'#2E1E2B',hat:'#6F2A62',hatTrim:'#FF8C1A',shirt:'#8E3B7B',accent:'#FFD166',style:'flowerCrown'},
+  comisario: {bg:'#DCE8F5',bgDark:'#9AB6D6',skin:'#D9A17A',hair:'#3B2A20',hat:'#27384D',hatTrim:'#F4C430',shirt:'#3A506B',accent:'#F4C430',mustache:true,style:'strawHat'},
+  catrina: {bg:'#F8DDF2',bgDark:'#D9A3CE',skin:'#F3DFC8',hair:'#2E1E2B',hat:'#6F2A62',hatTrim:'#FF8C1A',shirt:'#8E3B7B',accent:'#FFD166',earrings:'#FF8C1A',style:'flowerCrown'},
   brisa: {bg:'#a1ffff',bgDark:'#148faa',skin:'#da9565',hair:'#502719',hat:'#0aa1af',hatTrim:'#ffd552',shirt:'#078d99',accent:'#fff',style:'strawHat'},
   chile: {bg:'#ffe396',bgDark:'#e24137',skin:'#b76f43',hair:'#31231a',hat:'#e54024',hatTrim:'#299449',shirt:'#be3936',accent:'#fff',style:'strawHat'},
   mielera: {bg:'#ffeb89',bgDark:'#ec9932',skin:'#d99565',hair:'#663320',hat:'#ffd15d',hatTrim:'#512d26',shirt:'#cc7520',accent:'#fff',style:'strawHat'},
-  doctor: {bg:'#79e7c4',bgDark:'#37b89e',skin:'#bf8057',hair:'#392b42',hat:'#00867e',hatTrim:'#eeff90',shirt:'#fff',accent:'#00867e',style:'leafBonnet'},
+  doctor: {bg:'#79e7c4',bgDark:'#37b89e',skin:'#bf8057',hair:'#392b42',hat:'#00867e',hatTrim:'#eeff90',shirt:'#fff',accent:'#00867e',glasses:true,style:'leafBonnet'},
   pregon: {bg:'#ffe8a7',bgDark:'#ffa661',skin:'#cd875c',hair:'#372624',hat:'#ec622a',hatTrim:'#ffcb22',shirt:'#e25f34',accent:'#fff',style:'beret'},
   skater: {bg:'#cdcfff',bgDark:'#a79afa',skin:'#eca272',hair:'#282132',hat:'#5945ac',hatTrim:'#fff',shirt:'#5945ac',accent:'#ffe080',style:'bandana'},
   tendera: {bg:'#ffcbdb',bgDark:'#f7829d',skin:'#ad6646',hair:'#3b2733',hat:'#ed4679',hatTrim:'#ffe1a2',shirt:'#ce4370',accent:'#fff',style:'flowerCrown'},
-  tacos: {bg:'#ffb891',bgDark:'#ed7162',skin:'#ce8555',hair:'#392419',hat:'#fff',hatTrim:'#d64c2a',shirt:'#bc3929',accent:'#fff',style:'bakerHat'},
+  tacos: {bg:'#ffb891',bgDark:'#ed7162',skin:'#ce8555',hair:'#392419',hat:'#fff',hatTrim:'#d64c2a',shirt:'#bc3929',accent:'#fff',mustache:true,style:'bakerHat'},
   bici: {bg:'#acecff',bgDark:'#7abeec',skin:'#ab6440',hair:'#312038',hat:'#2672c6',hatTrim:'#fadc43',shirt:'#2672c6',accent:'#fff',style:'minerHat'},
-  abuela: {bg:'#f4d1ff',bgDark:'#df9ae5',skin:'#da935d',hair:'#f4e8dd',hat:'#953f87',hatTrim:'#ffc193',shirt:'#834185',accent:'#ffb050',style:'kerchief'},
+  abuela: {bg:'#f4d1ff',bgDark:'#df9ae5',skin:'#da935d',hair:'#f4e8dd',hat:'#953f87',hatTrim:'#ffc193',shirt:'#834185',accent:'#ffb050',glasses:true,style:'kerchief'},
   musico: {bg:'#ffe5a3',bgDark:'#f7ab50',skin:'#ad623a',hair:'#302035',hat:'#4b2c26',hatTrim:'#ffc531',shirt:'#ae6712',accent:'#fff',style:'strawHat'},
   fox: {
     bg: '#FDE4C8',
@@ -672,14 +684,33 @@ function buildHatSvg(p: PortraitPalette): string {
 export function pxPortrait(avatarId: AvatarId, size = 40, extraClass = ''): string {
   const p = PORTRAITS[avatarId] ?? PORTRAITS.fox;
   const hat = buildHatSvg(p);
+  const hairBack = p.afro
+    ? `<rect x="2" y="3" width="12" height="8" fill="${p.hair}"/><rect x="3" y="2" width="10" height="2" fill="${p.hair}"/>`
+    : `<rect x="4" y="5" width="8" height="6" fill="${p.hair}"/>`;
+  const braidsSvg = p.braids
+    ? `<rect x="3" y="9" width="2" height="4" fill="${p.hair}"/><rect x="11" y="9" width="2" height="4" fill="${p.hair}"/><rect x="3" y="12" width="2" height="1" fill="${p.hatTrim ?? '#FFD166'}"/><rect x="11" y="12" width="2" height="1" fill="${p.hatTrim ?? '#FFD166'}"/>`
+    : '';
+  const glassesSvg = p.glasses
+    ? `<rect x="5" y="7" width="3" height="2" fill="none" stroke="#2E1A0E" stroke-width="0.7"/><rect x="8" y="7" width="3" height="2" fill="none" stroke="#2E1A0E" stroke-width="0.7"/>`
+    : '';
+  const mustacheSvg = p.mustache
+    ? `<rect x="6" y="10" width="4" height="1" fill="${p.hair}"/>`
+    : '';
+  const beardSvg = p.beard
+    ? `<rect x="5" y="10" width="6" height="2" fill="${p.hair}"/><rect x="6" y="12" width="4" height="1" fill="${p.hair}"/>`
+    : '';
+  const earringsSvg = p.earrings
+    ? `<rect x="4" y="9" width="1" height="1" fill="${p.earrings}"/><rect x="11" y="9" width="1" height="1" fill="${p.earrings}"/>`
+    : '';
   return `<svg class="px-portrait ${extraClass}" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">` +
     `<rect width="16" height="16" fill="${p.bg}"/>` +
     `<rect x="0" y="13" width="16" height="3" fill="${p.bgDark}"/>` +
     // Shoulders & shirt
     `<rect x="3" y="12" width="10" height="4" fill="${p.shirt}"/>` +
     `<rect x="6" y="12" width="4" height="2" fill="${p.accent}"/>` +
-    // Hair sides
-    `<rect x="4" y="5" width="8" height="6" fill="${p.hair}"/>` +
+    // Hair
+    hairBack +
+    braidsSvg +
     // Face
     `<rect x="5" y="6" width="6" height="5" fill="${p.skin}"/>` +
     `<rect x="6" y="11" width="4" height="1" fill="${p.skin}"/>` +
@@ -689,6 +720,10 @@ export function pxPortrait(avatarId: AvatarId, size = 40, extraClass = ''): stri
     `<rect x="5" y="9" width="1" height="1" fill="#E88A78"/>` +
     `<rect x="10" y="9" width="1" height="1" fill="#E88A78"/>` +
     `<rect x="7" y="10" width="2" height="1" fill="#B86B54"/>` +
+    glassesSvg +
+    mustacheSvg +
+    beardSvg +
+    earringsSvg +
     // Hat
     hat +
     `</svg>`;

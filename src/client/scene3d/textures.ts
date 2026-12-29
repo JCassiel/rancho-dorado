@@ -212,33 +212,121 @@ export function drawFittedName(
   }
 }
 
+interface SpecialTileTheme {
+  bg: string;
+  innerBg: string;
+  border: string;
+  pillBg: string;
+  pillText: string;
+  label: string;
+  frameStyle: 'double' | 'dashed' | 'rail' | 'stripe' | 'festive' | 'bars';
+}
+
+export function getSpecialTileTheme(tile: Tile): SpecialTileTheme | null {
+  switch (tile.type) {
+    case 'utility':
+      return {
+        bg: '#CBEBF5',
+        innerBg: '#E6F7FC',
+        border: '#0E7490',
+        pillBg: '#0E7490',
+        pillText: '#FFFDF7',
+        label: 'SERVICIO',
+        frameStyle: 'dashed',
+      };
+    case 'station':
+      return {
+        bg: '#DCE2EC',
+        innerBg: '#F1F5F9',
+        border: '#334155',
+        pillBg: '#1E293B',
+        pillText: '#FFFDF7',
+        label: 'TRANSPORTE',
+        frameStyle: 'rail',
+      };
+    case 'tax':
+      return {
+        bg: '#FBD5C9',
+        innerBg: '#FEECE6',
+        border: '#B83E28',
+        pillBg: '#B83E28',
+        pillText: '#FFFDF7',
+        label: 'IMPUESTO',
+        frameStyle: 'double',
+      };
+    case 'chance':
+      return {
+        bg: '#C3F0D6',
+        innerBg: '#E7FAEF',
+        border: '#1E7A44',
+        pillBg: '#1E7A44',
+        pillText: '#FFFDF7',
+        label: 'SUERTE',
+        frameStyle: 'festive',
+      };
+    case 'community':
+      return {
+        bg: '#FDE4A8',
+        innerBg: '#FFF5DA',
+        border: '#B45309',
+        pillBg: '#B45309',
+        pillText: '#FFFDF7',
+        label: 'MINISTERIO',
+        frameStyle: 'double',
+      };
+    case 'start':
+      return {
+        bg: '#FFE066',
+        innerBg: '#FFF3BF',
+        border: '#B45309',
+        pillBg: '#92400E',
+        pillText: '#FFFDF7',
+        label: 'SALIDA · +$200',
+        frameStyle: 'festive',
+      };
+    case 'jail':
+      return {
+        bg: '#CBD5E1',
+        innerBg: '#E2E8F0',
+        border: '#334155',
+        pillBg: '#1E293B',
+        pillText: '#FFFDF7',
+        label: 'CÁRCEL',
+        frameStyle: 'bars',
+      };
+    case 'go_to_jail':
+      return {
+        bg: '#F8BDBD',
+        innerBg: '#FEE2E2',
+        border: '#B91C1C',
+        pillBg: '#991B1B',
+        pillText: '#FFFDF7',
+        label: '¡ALTO!',
+        frameStyle: 'stripe',
+      };
+    case 'rest':
+      return {
+        bg: '#C2F0CF',
+        innerBg: '#E8FCEB',
+        border: '#15803D',
+        pillBg: '#15803D',
+        pillText: '#FFFDF7',
+        label: 'DESCANSO',
+        frameStyle: 'festive',
+      };
+    default:
+      return null;
+  }
+}
+
 function getTileHeaderAccent(tile: Tile): { color: string; label: string } {
   if (tile.group) {
     const meta = GROUP_META[tile.group];
     return { color: meta.color, label: meta.name.toUpperCase() };
   }
-  switch (tile.type) {
-    case 'station':
-      return { color: '#7A5234', label: 'CAMINO' };
-    case 'utility':
-      return { color: '#2E7C99', label: 'SERVICIO' };
-    case 'chance':
-      return { color: '#2E8B57', label: 'SUERTE' };
-    case 'community':
-      return { color: '#C97B12', label: 'MINISTERIO' };
-    case 'tax':
-      return { color: '#B83E28', label: tile.name.toUpperCase() };
-    case 'start':
-      return { color: '#D69412', label: 'SALIDA' };
-    case 'jail':
-      return { color: '#475569', label: 'CÁRCEL' };
-    case 'rest':
-      return { color: '#2F855A', label: tile.name.toUpperCase() };
-    case 'go_to_jail':
-      return { color: '#B82C2C', label: 'A LA CÁRCEL' };
-    default:
-      return { color: '#7A4E2D', label: tile.zone.toUpperCase() };
-  }
+  const special = getSpecialTileTheme(tile);
+  if (special) return { color: special.pillBg, label: special.label };
+  return { color: '#7A4E2D', label: tile.zone.toUpperCase() };
 }
 
 /**
@@ -444,6 +532,135 @@ function drawSpecialTileIcon(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('$', 0, 8);
+  } else if (tile.type === 'utility') {
+    if (tile.icon === 'well') {
+      // Clear water drop with crisp ripple (Pozo / Agua)
+      ctx.fillStyle = '#0284C7';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(0, -36);
+      ctx.bezierCurveTo(26, -6, 30, 14, 24, 26);
+      ctx.arc(0, 14, 26, 0.35, Math.PI - 0.35);
+      ctx.bezierCurveTo(-30, 14, -26, -6, 0, -36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#BAE6FD';
+      ctx.beginPath();
+      ctx.arc(-8, 12, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tile.icon === 'windmill') {
+      // Spinning windmill blades (Molino / Energía eólica)
+      ctx.fillStyle = '#F59E0B';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate((i * Math.PI) / 2 + 0.35);
+        roundRect(ctx, -7, -38, 14, 34, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#0E7490';
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF5';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Bold lightning bolt (Servicio eléctrico/general)
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(8, -36);
+      ctx.lineTo(-22, 6);
+      ctx.lineTo(-2, 6);
+      ctx.lineTo(-10, 36);
+      ctx.lineTo(24, -8);
+      ctx.lineTo(4, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (tile.type === 'station') {
+    if (tile.icon === 'ferry') {
+      // Crisp riverboat/ferry (Barca)
+      ctx.fillStyle = '#2563EB';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(-36, 10);
+      ctx.lineTo(36, 10);
+      ctx.lineTo(26, 30);
+      ctx.lineTo(-26, 30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF5';
+      roundRect(ctx, -20, -14, 40, 24, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#DC2626';
+      ctx.fillRect(-6, -32, 12, 18);
+      ctx.strokeRect(-6, -32, 12, 18);
+    } else if (tile.icon === 'cart') {
+      // Stagecoach / express cart (Parada / Ruta)
+      ctx.fillStyle = '#D97706';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 5.5;
+      roundRect(ctx, -34, -20, 68, 34, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FEF3C7';
+      ctx.fillRect(-24, -12, 18, 14);
+      ctx.strokeRect(-24, -12, 18, 14);
+      ctx.fillRect(6, -12, 18, 14);
+      ctx.strokeRect(6, -12, 18, 14);
+      ctx.fillStyle = '#334155';
+      for (const wx of [-18, 18]) {
+        ctx.beginPath();
+        ctx.arc(wx, 20, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#E2E8F0';
+        ctx.beginPath();
+        ctx.arc(wx, 20, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+      }
+    } else {
+      // Bold locomotive front (Vagoneta / Estación / Tren)
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 5.5;
+      roundRect(ctx, -28, -26, 56, 46, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#BAE6FD';
+      roundRect(ctx, -19, -17, 38, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(-13, 8, 5, 0, Math.PI * 2);
+      ctx.arc(13, 8, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#B91C1C';
+      ctx.beginPath();
+      ctx.moveTo(-26, 20);
+      ctx.lineTo(26, 20);
+      ctx.lineTo(34, 34);
+      ctx.lineTo(-34, 34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -459,112 +676,231 @@ export function createTileTexture(
   if (typeof ctx.save === 'function') ctx.save();
   if (typeof ctx.scale === 'function') ctx.scale(2, 2);
 
-  const { color } = getTileHeaderAccent(tile);
-  ctx.fillStyle = visual.mortgaged ? '#cfc8be' : tile.group ? GROUP_META[tile.group].bg : '#ffedbf';
-  ctx.fillRect(0, 0, 256, 256);
+  const special = getSpecialTileTheme(tile);
+  const tileLabel = tile.shortName ?? tile.name;
 
-  // Subtle artisanal adobe / paper grain speckles (kept light so text contrast stays sharp)
-  if (!visual.mortgaged && canPath) {
-    ctx.fillStyle = 'rgba(110, 68, 34, 0.045)';
-    for (let i = 0; i < 18; i++) {
-      const gx = 16 + ((i * 53 + tile.id * 19) % 218);
-      const gy = 98 + ((i * 37 + tile.id * 11) % 136);
-      ctx.fillRect(gx, gy, 5, 3);
-    }
-  }
+  if (special) {
+    // Full-tile distinct background — NO property group header band
+    ctx.fillStyle = visual.mortgaged ? '#cfc8be' : special.bg;
+    ctx.fillRect(0, 0, 256, 256);
 
-  if (visual.mortgaged && canPath) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(73, 41, 29, 0.16)';
-    ctx.lineWidth = 10;
-    for (let x = -256; x < 512; x += 36) {
-      ctx.beginPath();
-      ctx.moveTo(x, 93);
-      ctx.lineTo(x + 163, 256);
+    if (canPath) {
+      // Decorative frame patterns so each special category reads from afar
+      if (special.frameStyle === 'stripe') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(185, 28, 28, 0.18)';
+        ctx.lineWidth = 14;
+        for (let x = -256; x < 512; x += 36) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x + 256, 256);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (special.frameStyle === 'rail') {
+        ctx.save();
+        ctx.fillStyle = '#334155';
+        for (let i = 20; i < 236; i += 24) {
+          ctx.fillRect(i, 12, 10, 6);
+          ctx.fillRect(i, 238, 10, 6);
+          ctx.fillRect(12, i, 6, 10);
+          ctx.fillRect(238, i, 6, 10);
+        }
+        ctx.restore();
+      } else if (special.frameStyle === 'bars') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.12)';
+        for (let x = 24; x < 232; x += 26) {
+          ctx.fillRect(x, 12, 8, 232);
+        }
+        ctx.restore();
+      }
+
+      // Inner contrasting card surface
+      ctx.fillStyle = visual.mortgaged ? 'rgba(255,255,255,0.22)' : special.innerBg;
+      roundRect(ctx, 18, 18, 220, 220, 14);
+      ctx.fill();
+
+      // Category-specific border style
+      ctx.save();
+      ctx.strokeStyle = visual.mortgaged ? '#6B5E53' : special.border;
+      ctx.lineWidth = special.frameStyle === 'double' ? 4 : 5;
+      if (special.frameStyle === 'dashed' && typeof ctx.setLineDash === 'function') {
+        ctx.setLineDash([12, 8]);
+      }
+      roundRect(ctx, 20, 20, 216, 216, 12);
       ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Subtle parchment inner sheen for tactile printed-card look
-  ctx.fillStyle = visual.mortgaged ? 'rgba(255,255,255,0.08)' : 'rgba(255,252,240,0.28)';
-  ctx.fillRect(10, 96, 236, 150);
-
-  // Header band with terracotta/wood bevel
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, 256, 93);
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  ctx.fillRect(0, 0, 256, 18);
-  ctx.fillStyle = 'rgba(40,20,8,0.18)';
-  ctx.fillRect(0, 86, 256, 7);
-
-  if (tile.type === 'jail' && canPath) {
-    // Crisp prison bars vignette on right side away from the 3D cellhouse on the left
-    ctx.save();
-    ctx.fillStyle = '#272D36';
-    ctx.fillRect(172, 18, 66, 60);
-    ctx.fillStyle = '#CBD5E1';
-    for (let i = 0; i < 4; i++) ctx.fillRect(181 + i * 15, 22, 5, 52);
-    ctx.fillStyle = '#94A3B8';
-    ctx.fillRect(176, 45, 58, 5);
-    ctx.restore();
-  } else if (tile.type === 'go_to_jail' && canPath) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 220, 120, 0.35)';
-    ctx.lineWidth = 8;
-    for (let x = -40; x < 290; x += 28) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x - 26, 93);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const badgeX = visual.orientation === 'horizontal-left' ? 214 : 42;
-  const markY = visual.ownerName ? 31 : 46;
-  if (canPath) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 252, 240, 0.22)';
-    ctx.beginPath();
-    ctx.arc(badgeX, markY, visual.ownerName ? 20 : 25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.fillStyle = getContrastTextColor(color);
-  ctx.font = 'bold 38px sans-serif';
-  ctx.fillText(tile.group ? GROUP_MARK[tile.group] : tile.price ? '◆' : tile.type === 'jail' ? '⊞' : tile.type === 'go_to_jail' ? '!' : '✦',
-    badgeX, markY, 44);
-  if (visual.ownerName) {
-    const ownerY = 67;
-    ctx.fillStyle = visual.ownerColor ?? '#372114';
-    ctx.fillRect(badgeX - 28, ownerY - 15, 56, 30);
-    ctx.strokeStyle = '#FFFDF5';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(badgeX - 28, ownerY - 15, 56, 30);
-    ctx.fillStyle = getContrastTextColor(visual.ownerColor ?? '#372114');
-    ctx.font = 'bold 19px sans-serif';
-    ctx.fillText(visual.ownerSymbol || visual.ownerName.slice(0, 1).toUpperCase(), badgeX - 14, ownerY, 20);
-    ctx.fillText(visual.mortgaged ? 'HIP' : 'N' + visual.level, badgeX + 12, ownerY, 26);
-    if (!visual.mortgaged && visual.level > 0 && !visual.colorblind && canPath) {
-      for (let pip = 0; pip < Math.min(5, visual.level); pip++) {
-        const px = visual.orientation === 'horizontal-left' ? 32 + pip * 22 : 224 - pip * 22;
-        ctx.fillStyle = pip === 4 ? '#FF7043' : '#FFE082';
-        ctx.beginPath();
-        ctx.arc(px, 31, 8.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#372114';
+      if (special.frameStyle === 'double') {
         ctx.lineWidth = 2.5;
+        roundRect(ctx, 27, 27, 202, 202, 8);
         ctx.stroke();
       }
-    }
-  }
+      ctx.restore();
 
-  ctx.fillStyle = '#372114';
-  const tileLabel = tile.shortName ?? tile.name;
-  if (tile.price != null) {
+      if (visual.mortgaged) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(73, 41, 29, 0.18)';
+        ctx.lineWidth = 9;
+        for (let x = -256; x < 512; x += 36) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x + 256, 256);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Crisp top category pill (replaces property color strip)
+      ctx.font = '800 18px "Nunito", sans-serif';
+      const pillW = Math.min(206, Math.max(118, ctx.measureText(special.label).width + 26));
+      const pillH = 30;
+      const pillX = (256 - pillW) / 2;
+      const pillY = 27;
+      ctx.fillStyle = visual.mortgaged ? '#645A52' : special.pillBg;
+      roundRect(ctx, pillX, pillY, pillW, pillH, 15);
+      ctx.fill();
+      ctx.fillStyle = special.pillText;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(special.label, 128, pillY + pillH / 2 + 1, pillW - 14);
+    }
+
+    // Owner badge for ownable special tiles (utility / station)
+    if (visual.ownerName && canPath) {
+      const owX = visual.orientation === 'horizontal-left' ? 48 : 208;
+      const owY = 216;
+      ctx.fillStyle = visual.ownerColor ?? '#372114';
+      roundRect(ctx, owX - 24, owY - 12, 48, 24, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFDF5';
+      ctx.lineWidth = 2;
+      roundRect(ctx, owX - 24, owY - 12, 48, 24, 6);
+      ctx.stroke();
+      ctx.fillStyle = getContrastTextColor(visual.ownerColor ?? '#372114');
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        visual.mortgaged ? 'HIP' : (visual.ownerSymbol || visual.ownerName.slice(0, 1).toUpperCase()),
+        owX,
+        owY,
+        40,
+      );
+    }
+
+    // Large central icon + readable full name + price/tax tag
+    const iconY = visual.occupied ? 100 : tile.price != null || tile.taxAmount != null || tile.type === 'jail' ? 104 : 114;
+    const iconSize = visual.occupied ? 64 : tile.price != null || tile.taxAmount != null || tile.type === 'jail' ? 86 : 98;
+    drawSpecialTileIcon(ctx, tile, 128, iconY, iconSize);
+
+    ctx.fillStyle = '#2B1508';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (tile.price != null) {
+      drawFittedName(ctx, tileLabel, { x: 24, y: 152, width: 208, height: 48 }, 28, 2);
+      ctx.fillStyle = visual.mortgaged ? '#8D2F22' : special.pillBg;
+      ctx.font = '800 28px "Nunito", sans-serif';
+      ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 218);
+    } else if (tile.taxAmount != null) {
+      drawFittedName(ctx, tileLabel, { x: 24, y: 154, width: 208, height: 42 }, 28, 2);
+      ctx.fillStyle = '#991B1B';
+      ctx.font = '800 28px "Nunito", sans-serif';
+      ctx.fillText('-$' + tile.taxAmount, 128, 216);
+    } else if (tile.type === 'jail') {
+      drawFittedName(ctx, tileLabel, { x: 24, y: 152, width: 208, height: 40 }, 30, 1);
+      if (canPath) {
+        ctx.fillStyle = '#334155';
+        roundRect(ctx, 50, 198, 156, 28, 12);
+        ctx.fill();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.font = '800 16px "Nunito", sans-serif';
+        ctx.fillText('SOLO VISITA', 128, 213);
+      }
+    } else {
+      drawFittedName(ctx, tileLabel, { x: 22, y: 168, width: 212, height: 54 }, 34, 2);
+    }
+  } else {
+    // Normal property tile: preserve exact group color header band
+    const { color } = getTileHeaderAccent(tile);
+    ctx.fillStyle = visual.mortgaged ? '#cfc8be' : tile.group ? GROUP_META[tile.group].bg : '#ffedbf';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle artisanal adobe / paper grain speckles (kept light so text contrast stays sharp)
+    if (!visual.mortgaged && canPath) {
+      ctx.fillStyle = 'rgba(110, 68, 34, 0.045)';
+      for (let i = 0; i < 18; i++) {
+        const gx = 16 + ((i * 53 + tile.id * 19) % 218);
+        const gy = 98 + ((i * 37 + tile.id * 11) % 136);
+        ctx.fillRect(gx, gy, 5, 3);
+      }
+    }
+
+    if (visual.mortgaged && canPath) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(73, 41, 29, 0.16)';
+      ctx.lineWidth = 10;
+      for (let x = -256; x < 512; x += 36) {
+        ctx.beginPath();
+        ctx.moveTo(x, 93);
+        ctx.lineTo(x + 163, 256);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Subtle parchment inner sheen for tactile printed-card look
+    ctx.fillStyle = visual.mortgaged ? 'rgba(255,255,255,0.08)' : 'rgba(255,252,240,0.28)';
+    ctx.fillRect(10, 96, 236, 150);
+
+    // Header band with terracotta/wood bevel
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 256, 93);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(0, 0, 256, 18);
+    ctx.fillStyle = 'rgba(40,20,8,0.18)';
+    ctx.fillRect(0, 86, 256, 7);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const badgeX = visual.orientation === 'horizontal-left' ? 214 : 42;
+    const markY = visual.ownerName ? 31 : 46;
+    if (canPath) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 252, 240, 0.22)';
+      ctx.beginPath();
+      ctx.arc(badgeX, markY, visual.ownerName ? 20 : 25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = getContrastTextColor(color);
+    ctx.font = 'bold 38px sans-serif';
+    ctx.fillText(tile.group ? GROUP_MARK[tile.group] : '◆', badgeX, markY, 44);
+    if (visual.ownerName) {
+      const ownerY = 67;
+      ctx.fillStyle = visual.ownerColor ?? '#372114';
+      ctx.fillRect(badgeX - 28, ownerY - 15, 56, 30);
+      ctx.strokeStyle = '#FFFDF5';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(badgeX - 28, ownerY - 15, 56, 30);
+      ctx.fillStyle = getContrastTextColor(visual.ownerColor ?? '#372114');
+      ctx.font = 'bold 19px sans-serif';
+      ctx.fillText(visual.ownerSymbol || visual.ownerName.slice(0, 1).toUpperCase(), badgeX - 14, ownerY, 20);
+      ctx.fillText(visual.mortgaged ? 'HIP' : 'N' + visual.level, badgeX + 12, ownerY, 26);
+      if (!visual.mortgaged && visual.level > 0 && !visual.colorblind && canPath) {
+        for (let pip = 0; pip < Math.min(5, visual.level); pip++) {
+          const px = visual.orientation === 'horizontal-left' ? 32 + pip * 22 : 224 - pip * 22;
+          ctx.fillStyle = pip === 4 ? '#FF7043' : '#FFE082';
+          ctx.beginPath();
+          ctx.arc(px, 31, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#372114';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.fillStyle = '#372114';
     // Keep the text cleanly above the price tag and below the pawn footprint while visited.
     const box = visual.occupied
       ? { x: 16, y: 146, width: 224, height: 54 }
@@ -573,29 +909,6 @@ export function createTileTexture(
     ctx.fillStyle = visual.mortgaged ? '#8D2F22' : '#372114';
     ctx.font = '800 30px "Nunito", sans-serif';
     ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 226);
-  } else if (tile.type === 'jail') {
-    drawSpecialTileIcon(ctx, tile, 128, visual.occupied ? 128 : 136, visual.occupied ? 52 : 76);
-    const box = visual.occupied
-      ? { x: 18, y: 158, width: 220, height: 40 }
-      : { x: 18, y: 170, width: 220, height: 34 };
-    drawFittedName(ctx, tileLabel, box, visual.occupied ? 30 : 34, 1);
-    if (canPath) {
-      ctx.save();
-      ctx.fillStyle = '#38414E';
-      roundRect(ctx, 48, 206, 160, 28, 12);
-      ctx.fill();
-      ctx.fillStyle = '#FFFDF7';
-      ctx.font = '800 17px "Nunito", sans-serif';
-      ctx.fillText('SOLO VISITA', 128, 220);
-      ctx.restore();
-    }
-    ctx.fillStyle = '#372114';
-  } else {
-    drawSpecialTileIcon(ctx, tile, 128, visual.occupied ? 136 : 142, visual.occupied ? 60 : 86);
-    const box = visual.occupied
-      ? { x: 18, y: 186, width: 220, height: 48 }
-      : { x: 18, y: 186, width: 220, height: 50 };
-    drawFittedName(ctx, tileLabel, box, visual.occupied ? 34 : 38, 2);
   }
 
   if (visual.ownerColor || (visual.highlighted && visual.highlighted !== 'none')) {

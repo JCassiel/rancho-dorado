@@ -265,6 +265,134 @@ NEIGHBORS.push({
   unlockSeeds: 35,
   unlockHint: 'Reúne 35 semillas o gana 3 partidas.',
 });
+
+FARMERS.push(
+  {
+    id: 'valeria',
+    name: 'Valeria Astral',
+    title: 'Astrónoma del Cerro',
+    gender: 'mujer',
+    emoji: '',
+    color: '#3F4B8C',
+    accentColor: '#DCE2FF',
+    shape: 'star',
+    symbol: '✧',
+    personality: 'Curiosa y precisa',
+    quote: 'Las constelaciones me dicen cuándo sembrar y cuándo celebrar.',
+    unlockLevel: 0,
+  },
+  {
+    id: 'mateo_brasa',
+    name: 'Mateo Brasa',
+    title: 'Alfarero del Horno',
+    gender: 'hombre',
+    emoji: '',
+    color: '#B85A34',
+    accentColor: '#FBE0D2',
+    shape: 'square',
+    symbol: '■',
+    personality: 'Sereno y constante',
+    quote: 'El barro bueno pide calma, calor parejo y manos firmes.',
+    unlockLevel: 0,
+  },
+  {
+    id: 'ximena_luz',
+    name: 'Ximena Sol',
+    title: 'Tejedora del Valle',
+    gender: 'mujer',
+    emoji: '',
+    color: '#B83B6D',
+    accentColor: '#FADAE7',
+    shape: 'diamond',
+    symbol: '◇',
+    personality: 'Ingeniosa y vibrante',
+    quote: 'Cada hilo de color guarda una historia de la plaza.',
+    unlockLevel: 0,
+  },
+);
+
+NEIGHBORS.push(
+  {
+    id: 'diego_rueda',
+    name: 'Diego Rueda',
+    title: 'Mecánico de Bici',
+    gender: 'hombre',
+    emoji: '',
+    color: '#1E6E73',
+    accentColor: '#CFEFF1',
+    shape: 'hex',
+    symbol: '⬡',
+    personality: 'Rápido y servicial',
+    quote: 'Con aceite nuevo y buena llave, ninguna subida me detiene.',
+    unlockLevel: 0,
+  },
+  {
+    id: 'camila_son',
+    name: 'Camila Son',
+    title: 'Trompetista de Plaza',
+    gender: 'mujer',
+    emoji: '',
+    color: '#C77A12',
+    accentColor: '#FFF0CC',
+    shape: 'sun',
+    symbol: '♪',
+    personality: 'Alegre y audaz',
+    quote: 'Cuando suena el kiosco en domingo, todo el barrio sonríe.',
+    unlockLevel: 0,
+  },
+  {
+    id: 'hector_cafe',
+    name: 'Héctor Grano',
+    title: 'Tostador del Portal',
+    gender: 'hombre',
+    emoji: '',
+    color: '#63402A',
+    accentColor: '#EADAD0',
+    shape: 'clover',
+    symbol: '♣',
+    personality: 'Amable y astuto',
+    quote: 'Un buen café recién tostado abre cualquier trato justo.',
+    unlockLevel: 0,
+  },
+);
+
+const GENDER_BY_AVATAR: Record<string, 'hombre' | 'mujer'> = {
+  fox: 'hombre',
+  cow: 'mujer',
+  chick: 'mujer',
+  bunny: 'mujer',
+  pig: 'hombre',
+  sheep: 'mujer',
+  frog: 'hombre',
+  bee: 'mujer',
+  owl: 'hombre',
+  cat: 'mujer',
+  dog: 'hombre',
+  duck: 'mujer',
+  mielera: 'mujer',
+  brisa: 'mujer',
+  nina_nimbo: 'mujer',
+  comisario: 'hombre',
+  valeria: 'mujer',
+  mateo_brasa: 'hombre',
+  ximena_luz: 'mujer',
+  luna: 'mujer',
+  doctor: 'mujer',
+  pregon: 'hombre',
+  skater: 'hombre',
+  tendera: 'mujer',
+  tacos: 'hombre',
+  bici: 'mujer',
+  abuela: 'mujer',
+  musico: 'hombre',
+  chile: 'hombre',
+  pico_picoso: 'hombre',
+  catrina: 'mujer',
+  diego_rueda: 'hombre',
+  camila_son: 'mujer',
+  hector_cafe: 'hombre',
+};
+
 const PERK_BY_AVATAR: Record<string, { perkId: CharacterPerkId; perk: string }> = {
   fox: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Salida.' },
   cow: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
@@ -282,6 +410,9 @@ const PERK_BY_AVATAR: Record<string, { perkId: CharacterPerkId; perk: string }> 
   brisa: { perkId: 'transport_bonus', perk: 'Cobra $15 extra en tus rutas de transporte.' },
   nina_nimbo: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
   comisario: { perkId: 'jail_discount', perk: 'Paga 50% menos de fianza en la Cárcel.' },
+  valeria: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+  mateo_brasa: { perkId: 'build_discount', perk: '10% de descuento al construir mejoras.' },
+  ximena_luz: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
   luna: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
   doctor: { perkId: 'rent_discount', perk: 'Paga 10% menos de renta (mínimo $1).' },
   pregon: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Salida.' },
@@ -294,17 +425,27 @@ const PERK_BY_AVATAR: Record<string, { perkId: CharacterPerkId; perk: string }> 
   chile: { perkId: 'build_discount', perk: '10% de descuento al construir mejoras.' },
   pico_picoso: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Plaza del Gallo.' },
   catrina: { perkId: 'card_bonus', perk: 'Cobra $15 extra en cartas de suerte y correo.' },
+  diego_rueda: { perkId: 'transport_bonus', perk: 'Cobra $15 extra en tus rutas de transporte.' },
+  camila_son: { perkId: 'start_bonus', perk: 'Cobra $20 extra al pasar por Salida.' },
+  hector_cafe: { perkId: 'jail_discount', perk: '50% menos fianza y +$15 en Feria/Kiosco.' },
 };
 
 export function getAvatarPerkId(avatarId: AvatarId): CharacterPerkId {
   return PERK_BY_AVATAR[avatarId]?.perkId ?? 'start_bonus';
 }
 
+export function getAvatarGender(avatar: AvatarDef | AvatarId): 'hombre' | 'mujer' {
+  if (typeof avatar === 'string') return GENDER_BY_AVATAR[avatar] ?? 'hombre';
+  return avatar.gender ?? GENDER_BY_AVATAR[avatar.id] ?? 'hombre';
+}
+
 for (const a of FARMERS) {
+  a.gender = a.gender ?? GENDER_BY_AVATAR[a.id] ?? 'hombre';
   a.perkId = a.perkId ?? PERK_BY_AVATAR[a.id]?.perkId ?? 'start_bonus';
   a.perk = a.perk ?? PERK_BY_AVATAR[a.id]?.perk;
 }
 for (const a of NEIGHBORS) {
+  a.gender = a.gender ?? GENDER_BY_AVATAR[a.id] ?? 'hombre';
   a.perkId = a.perkId ?? PERK_BY_AVATAR[a.id]?.perkId ?? 'start_bonus';
   a.perk = a.perk ?? PERK_BY_AVATAR[a.id]?.perk;
 }

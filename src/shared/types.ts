@@ -20,6 +20,8 @@ export type ColorGroup =
   | 'lago'
   | 'hacienda';
 
+export type AvatarGender = 'hombre' | 'mujer';
+
 export type AvatarId =
   | 'fox'
   | 'cow'
@@ -34,7 +36,8 @@ export type AvatarId =
   | 'dog'
   | 'duck'
   | 'luna' | 'brisa' | 'chile' | 'mielera' | 'doctor' | 'pregon' | 'skater' | 'tendera' | 'tacos' | 'bici' | 'abuela' | 'musico'
-  | 'pico_picoso' | 'nina_nimbo' | 'comisario' | 'catrina';
+  | 'pico_picoso' | 'nina_nimbo' | 'comisario' | 'catrina'
+  | 'valeria' | 'mateo_brasa' | 'ximena_luz' | 'diego_rueda' | 'camila_son' | 'hector_cafe';
 
 export type AccessibleShape =
   | 'circle'
@@ -101,6 +104,7 @@ export interface AvatarDef {
   id: AvatarId;
   name: string;
   title: string;
+  gender?: AvatarGender;
   emoji: string;
   color: string;
   accentColor: string;
