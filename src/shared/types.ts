@@ -336,6 +336,13 @@ export interface MoveAnimation {
   path: number[];
   passedStart: boolean;
   reason: 'dice' | 'card' | 'jail';
+  secondLeg?: {
+    splitIndex: number;
+    reason: 'jail' | 'card';
+    title: string;
+    detail: string;
+    icon: string;
+  };
 }
 
 export interface LastCardDrawn {

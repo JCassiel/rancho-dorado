@@ -48,6 +48,7 @@ export class LocalController {
 
   constructor(opts: {
     shared?: boolean;
+    sharedPlayers?: Array<{ name: string; avatar: AvatarId }>;
     resume?: LocalSave;
     name: string;
     avatar: AvatarId;
@@ -80,17 +81,29 @@ export class LocalController {
       botDifficulty: opts.botDifficulty,
     });
 
-    const host = addOrReconnectPlayer(s, { name: opts.name || 'Granjero', avatar: opts.avatar });
+    const firstShared = this.shared ? opts.sharedPlayers?.[0] : undefined;
+    const hostName = (firstShared?.name || opts.name || 'Granjero').trim() || 'Granjero';
+    const hostAvatar = firstShared?.avatar || opts.avatar;
+    const host = addOrReconnectPlayer(s, { name: hostName, avatar: hostAvatar });
     s = host.state;
     this.myPlayerId = host.session!.playerId;
 
-    const choices = roster(s.config.map).filter((a) => a.id !== opts.avatar && a.name !== opts.name);
+    const usedAvatars = new Set<AvatarId>([hostAvatar]);
+    const choices = roster(s.config.map).filter((a) => !usedAvatars.has(a.id) && a.name !== hostName);
     const count = Math.max(opts.config.mode === 'teams' ? 3 : 1, Math.min(5, opts.botCount));
     for (let i = 0; i < count; i++) {
-      const b = this.shared
-        ? addOrReconnectPlayer(s, { name: choices[i].name, avatar: choices[i].id })
-        : addBotPlayer(s, this.myPlayerId, opts.botDifficulty);
-      if (!b.error) s = b.state;
+      if (this.shared) {
+        const custom = opts.sharedPlayers?.[i + 1];
+        const fallback = choices.find((c) => !usedAvatars.has(c.id)) ?? roster(s.config.map)[i + 1] ?? roster(s.config.map)[0];
+        const chosenAvatar = custom?.avatar && !usedAvatars.has(custom.avatar) ? custom.avatar : fallback.id;
+        usedAvatars.add(chosenAvatar);
+        const chosenName = (custom?.name || '').trim() || `Jugador ${i + 2}`;
+        const b = addOrReconnectPlayer(s, { name: chosenName, avatar: chosenAvatar });
+        if (!b.error) s = b.state;
+      } else {
+        const b = addBotPlayer(s, this.myPlayerId, opts.botDifficulty);
+        if (!b.error) s = b.state;
+      }
     }
 
     const started = startGame(s, this.myPlayerId, this.rng);

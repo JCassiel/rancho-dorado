@@ -358,12 +358,12 @@ export function createTileTexture(
   if (tile.price != null) {
     // Keep the text cleanly above the price tag and below the pawn footprint while visited.
     const box = visual.occupied
-      ? { x: 18, y: 148, width: 220, height: 52 }
-      : { x: 18, y: 97, width: 220, height: 96 };
-    drawFittedName(ctx, tile.name, box, visual.occupied ? 28 : 36, 3);
+      ? { x: 16, y: 146, width: 224, height: 54 }
+      : { x: 16, y: 97, width: 224, height: 96 };
+    drawFittedName(ctx, tile.name, box, visual.occupied ? 30 : 40, 3);
     ctx.fillStyle = visual.mortgaged ? '#8D2F22' : '#372114';
-    ctx.font = '800 26px "Nunito", sans-serif';
-    ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 224);
+    ctx.font = '800 30px "Nunito", sans-serif';
+    ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 226);
   } else if (tile.type === 'jail') {
     const box = visual.occupied
       ? { x: 18, y: 146, width: 220, height: 48 }

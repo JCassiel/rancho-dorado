@@ -1,5 +1,5 @@
 import './style.css';
-import { dismissRoll, receipts, showRoll, ReceiptQueue } from './ui/feedback';
+import { dismissRoll, receipts, showEventCue, showRoll, ReceiptQueue } from './ui/feedback';
 import { AVATARS, tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions, getWeekKey, getWeeklyMissions } from '../shared/achievements';
 import { LUCKY_DIE_META, MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
@@ -43,6 +43,7 @@ import {
   renderCardDrawnModalHtml,
   renderEventCardHtml,
   renderMyPropertiesHtml,
+  type PropsListFilter,
   renderPlayersModalHtml,
   renderRulesHtml,
   renderTileInspectorHtml,
@@ -116,6 +117,7 @@ let selectedMode: GameMode = initialLastMode;
 let pickedMode: GameMode = initialLastMode;
 let botCount = 2;
 let shared = false;
+let sharedPlayers: Array<{ name: string; avatar: AvatarId }> = [];
 let moving = false;
 let handoff = false;
 let botDifficulty: BotDifficulty = 'medium';
@@ -127,6 +129,9 @@ let preMoveMoney: number | null = null;
 let lastTurnOwnerId = '';
 let lastTradeAlertId = '';
 let pendingCardOpen = false;
+let pendingCardAction: (() => void) | null = null;
+let heldPawnPlayerId: string | null = null;
+let flippedCardKey = '';
 let joinCode = urlCode || saved?.roomCode || '';
 let busy = false;
 let connected = false;
@@ -141,6 +146,7 @@ let state: GameState | null = null;
 // UI & 3D state
 let activeModal: ModalType = null;
 let achFilter: 'all' | 'unlocked' | 'locked' = 'all';
+let propsFilter: PropsListFilter = 'mine';
 let inspectedTileId: number | null = null;
 let counterId: string | undefined;
 let tradePartnerId: string | undefined;
@@ -418,6 +424,9 @@ function handleIncomingState(nextState: GameState): void {
       if (prev.phase === 'finished') {
         lastMyMoney = null;
         activeModal = null;
+        profile.settings.cameraMode = 'follow';
+        isAutoFollowing = true;
+        world3d?.setCameraMode('follow');
       }
     }
     if (!prev && !localCtrl) {
@@ -486,7 +495,7 @@ function handleIncomingState(nextState: GameState): void {
       state,
       myPlayerId,
       activeModal === 'tile' ? inspectedTileId : null,
-      animate ? move?.playerId : undefined,
+      animate ? move?.playerId : (heldPawnPlayerId ?? undefined),
     );
 
     // Track money delta flash for my player
@@ -553,50 +562,107 @@ function handleIncomingState(nextState: GameState): void {
       moving = true;
       lastAnimatedMoveSeq = state.lastMove.seq;
       const move = state.lastMove;
-      audio.playDice();
-      if (move.reason === 'jail') audio.playJail();
-      world3d?.playMoveAnimation(
-        move.playerId,
-        move.path,
-        true,
-        state.lastDice ?? undefined,
-        move.passedStart,
-        () => {
-          moving = false;
-          preMoveMoney = null;
-          if (state) {
-            const meNow = myPlayerId ? state.players.find((p) => p.id === myPlayerId) : undefined;
-            if (meNow && lastMyMoney !== null && meNow.money !== lastMyMoney) {
-              myMoneyFlash = meNow.money > lastMyMoney ? 'up' : 'down';
-              window.setTimeout(() => { myMoneyFlash = ''; }, 650);
-            }
-            if (meNow) lastMyMoney = meNow.money;
-            processMoneyEvents(state);
-            if (pendingCardOpen && state.lastCard) {
-              pendingCardOpen = false;
-              audio.playCard();
-              if (activeModal === null || activeModal === 'card') {
-                activeModal = 'card';
-                const drawer = state.players.find((p) => p.id === state!.lastCard?.playerId);
-                if (drawer?.isBot && !isSpectator) {
-                  if (botCardTimer) clearTimeout(botCardTimer);
-                  botCardTimer = window.setTimeout(() => {
-                    if (activeModal === 'card') {
-                      activeModal = null;
-                      renderHudAndModal();
-                    }
-                  }, profile.settings.fastAnimations ? 1100 : 2000);
-                }
-              }
-            }
+      const splitIndex = move.secondLeg?.splitIndex;
+      const hasSecondLeg = Boolean(move.secondLeg && splitIndex != null && splitIndex < move.path.length);
+      const firstPath = hasSecondLeg ? move.path.slice(0, splitIndex!) : move.path;
+      const secondPath = hasSecondLeg ? move.path.slice(splitIndex!) : [];
+      const fast = Boolean(profile.settings.fastAnimations);
+
+      const finishMoveSequence = () => {
+        heldPawnPlayerId = null;
+        moving = false;
+        preMoveMoney = null;
+        if (state) {
+          world3d?.syncState(state, myPlayerId, activeModal === 'tile' ? inspectedTileId : null);
+          const meNow = myPlayerId ? state.players.find((p) => p.id === myPlayerId) : undefined;
+          if (meNow && lastMyMoney !== null && meNow.money !== lastMyMoney) {
+            myMoneyFlash = meNow.money > lastMyMoney ? 'up' : 'down';
+            window.setTimeout(() => { myMoneyFlash = ''; }, 650);
           }
-          renderHudAndModal();
-          dismissRoll(diceLayerEl, profile.settings.fastAnimations ? 850 : 1350);
-        },
-      );
+          if (meNow) lastMyMoney = meNow.money;
+          processMoneyEvents(state);
+        }
+        renderHudAndModal();
+        dismissRoll(diceLayerEl, fast ? 850 : 1350);
+      };
+
+      const runSecondLeg = () => {
+        if (!secondPath.length) {
+          finishMoveSequence();
+          return;
+        }
+        moving = true;
+        if (move.secondLeg?.reason === 'jail') audio.playJail();
+        world3d?.playMoveAnimation(move.playerId, secondPath, false, undefined, false, finishMoveSequence);
+      };
+
+      const openCardAndHold = () => {
+        pendingCardOpen = false;
+        heldPawnPlayerId = move.playerId;
+        moving = false;
+        audio.playCard();
+        pendingCardAction = () => {
+          if (hasSecondLeg && secondPath.length) {
+            runSecondLeg();
+          } else {
+            finishMoveSequence();
+          }
+        };
+        if (activeModal === null || activeModal === 'card') {
+          activeModal = 'card';
+          const drawer = state?.players.find((p) => p.id === state?.lastCard?.playerId);
+          if (drawer?.isBot && !isSpectator) {
+            if (botCardTimer) clearTimeout(botCardTimer);
+            botCardTimer = window.setTimeout(() => {
+              if (activeModal === 'card') closeModal();
+            }, fast ? 1200 : 2100);
+          }
+        }
+        renderHudAndModal();
+      };
+
+      audio.playDice();
+      if (move.secondLeg?.reason === 'jail' && firstPath.length === 0) {
+        heldPawnPlayerId = move.playerId;
+        audio.playJail();
+        void showEventCue(fxLayerEl, {
+          title: move.secondLeg.title,
+          detail: move.secondLeg.detail,
+          icon: '⛓️',
+          tone: 'bad',
+          durationMs: fast ? 750 : 1200,
+        }).then(() => runSecondLeg());
+      } else {
+        world3d?.playMoveAnimation(
+          move.playerId,
+          firstPath,
+          true,
+          state.lastDice ?? undefined,
+          move.passedStart && !hasSecondLeg,
+          () => {
+            if (pendingCardOpen && state?.lastCard) {
+              openCardAndHold();
+              return;
+            }
+            if (move.secondLeg?.reason === 'jail' && secondPath.length) {
+              heldPawnPlayerId = move.playerId;
+              audio.playJail();
+              void showEventCue(fxLayerEl, {
+                title: move.secondLeg.title,
+                detail: move.secondLeg.detail,
+                icon: '⛓️',
+                tone: 'bad',
+                durationMs: fast ? 750 : 1200,
+              }).then(() => runSecondLeg());
+              return;
+            }
+            finishMoveSequence();
+          },
+        );
+      }
     }
 
-    if (!moving) processMoneyEvents(state);
+    if (!moving && !pendingCardAction && !heldPawnPlayerId) processMoneyEvents(state);
 
     // Evaluate achievements locally (not for spectators)
     if (myPlayerId && !isSpectator) {
@@ -749,8 +815,9 @@ function mountGameShell(): void {
   world3d.setEffectPalette(activeEffect.colors);
   const activeTheme = BOARD_THEMES[profile.boardTheme] ?? BOARD_THEMES[0];
   world3d.setBoardThemeDef(activeTheme);
+  profile.settings.cameraMode = 'follow';
   isAutoFollowing = true;
-  world3d.setCameraMode('trail');
+  world3d.setCameraMode('follow');
 }
 
 function getActiveTurnPlayerName(): string {
@@ -875,12 +942,18 @@ function startLocalGame(resume?: LocalSave): void {
   lastMyMoney = null;
   state = null;
   moving = handoff = false;
+  pendingCardOpen = false;
+  pendingCardAction = null;
+  heldPawnPlayerId = null;
+  flippedCardKey = '';
   lastSeenChatCount = 0;
   unreadChatCount = 0;
   activeModal = null;
 
   localCtrl = new LocalController({
-    shared, resume,
+    shared,
+    sharedPlayers: shared ? sharedPlayers : undefined,
+    resume,
     name: name.trim() || 'Granjero',
     avatar,
     config: { ...preset, mode: selectedMode, map: selectedMap, turnTimerSec, houseRules: { ...houseRules } },
@@ -1185,8 +1258,8 @@ function renderModalHtml(): string {
     body = renderPlayersModalHtml(state, myPlayerId ?? '');
   } else if (activeModal === 'props' && state && myPlayerId) {
     titleIcon = 'barn';
-    title = state?.config.map==='mexico'?'Mis locales':'Mis Fincas';
-    body = renderMyPropertiesHtml(state, myPlayerId);
+    title = state?.config.map==='mexico'?'Locales y Fincas':'Propiedades';
+    body = renderMyPropertiesHtml(state, myPlayerId, false, propsFilter);
   } else if (activeModal === 'trade' && state && myPlayerId) {
     titleIcon = 'trade';
     title = 'Trueque entre Vecinos';
@@ -1199,11 +1272,29 @@ function renderModalHtml(): string {
     titleIcon = state.lastCard.card.deck === 'chance' ? 'board' : 'mailbox';
     title = state.lastCard.card.deck === 'chance' ? 'Carta del Tablón' : 'Carta del Buzón';
     const drawer = state.players.find((p) => p.id === state!.lastCard?.playerId);
-    body = renderCardDrawnModalHtml(state.lastCard, state.config.map, drawer?.money);
+    const key = `card:${state.lastCard.seq}`;
+    const flipped = Boolean(profile.settings.reducedMotion) || flippedCardKey === key;
+    if (!flipped) {
+      window.setTimeout(() => {
+        flippedCardKey = key;
+        const inner = modalLayerEl?.querySelector('.card-flip-inner');
+        if (inner) inner.classList.add('is-flipped');
+      }, 120);
+    }
+    body = renderCardDrawnModalHtml(state.lastCard, state.config.map, drawer?.money, flipped);
   } else if (activeModal === 'event' && state?.activeEvent) {
     titleIcon = 'festival';
     title = 'Evento del Valle';
-    body = renderEventCardHtml(state.activeEvent);
+    const key = `event:${state.activeEvent.id}:${state.roundNumber}`;
+    const flipped = Boolean(profile.settings.reducedMotion) || flippedCardKey === key;
+    if (!flipped) {
+      window.setTimeout(() => {
+        flippedCardKey = key;
+        const inner = modalLayerEl?.querySelector('.card-flip-inner');
+        if (inner) inner.classList.add('is-flipped');
+      }, 120);
+    }
+    body = renderEventCardHtml(state.activeEvent, flipped);
   } else if (activeModal === 'log' && state) {
     titleIcon = 'scroll';
     title = 'Diario y Cartas';
@@ -1301,9 +1392,20 @@ function renderModalHtml(): string {
 }
 
 function closeModal(): void {
+  const wasCard = activeModal === 'card';
+  if (wasCard && botCardTimer) {
+    clearTimeout(botCardTimer);
+    botCardTimer = null;
+  }
   counterId = undefined;
   activeModal = null;
   world3d?.setSelectedTile(null);
+  if (wasCard && pendingCardAction) {
+    const next = pendingCardAction;
+    pendingCardAction = null;
+    next();
+    return;
+  }
   if (gameShellMounted) renderHudAndModal();
   else renderLobbyView();
 }
@@ -1923,11 +2025,22 @@ function bindModalEvents(container: HTMLElement): void {
       renderHudAndModal();
     });
   });
-  container.querySelectorAll<HTMLButtonElement>('[data-focus-tile]').forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>('[data-prop-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tid = Number(btn.dataset.focusTile);
+      propsFilter = (btn.dataset.propFilter as PropsListFilter) || 'mine';
+      audio.playClick();
+      renderHudAndModal();
+    });
+  });
+  container.querySelectorAll<HTMLElement>('[data-focus-tile]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (el.tagName !== 'BUTTON' && target?.closest('button')) return;
+      ev.stopPropagation();
+      const tid = Number(el.dataset.focusTile);
       if (!Number.isNaN(tid)) {
         world3d?.focusTile(tid);
+        world3d?.setSelectedTile(tid);
       }
       closeModal();
     });
@@ -2034,7 +2147,9 @@ function renderLobbyView(): void {
       avatar,
       map:selectedMap,
       tab: lobbyTab,
-      shared, savedRound:readLocalSave()?.state.roundNumber,
+      shared,
+      sharedPlayers,
+      savedRound:readLocalSave()?.state.roundNumber,
       selectedMode,
       botCount,
       botDifficulty,
@@ -2096,7 +2211,44 @@ function renderLobbyView(): void {
         }
         renderLobbyView();
       },
-      onBotCountChange: (c) => (botCount = c),
+      onBotCountChange: (c) => {
+        botCount = c;
+        if (shared) renderLobbyView();
+      },
+      onSharedPlayerName: (idx, val) => {
+        const available = roster(selectedMap);
+        while (sharedPlayers.length <= idx) {
+          const i = sharedPlayers.length;
+          sharedPlayers.push({
+            name: i === 0 ? name : `Jugador ${i + 1}`,
+            avatar: i === 0 ? avatar : (available[i % available.length]?.id ?? avatar),
+          });
+        }
+        sharedPlayers[idx].name = val;
+        if (idx === 0) {
+          name = val;
+          profile.playerName = val;
+          saveProfile(profile);
+        }
+      },
+      onSharedPlayerAvatar: (idx, avId) => {
+        const available = roster(selectedMap);
+        while (sharedPlayers.length <= idx) {
+          const i = sharedPlayers.length;
+          sharedPlayers.push({
+            name: i === 0 ? name : `Jugador ${i + 1}`,
+            avatar: i === 0 ? avatar : (available[i % available.length]?.id ?? avatar),
+          });
+        }
+        const swapIdx = sharedPlayers.findIndex((p, i) => i !== idx && p.avatar === avId);
+        const prev = sharedPlayers[idx].avatar;
+        sharedPlayers[idx].avatar = avId;
+        if (swapIdx >= 0) sharedPlayers[swapIdx].avatar = prev;
+        if (idx === 0) {
+          avatar = avId;
+        }
+        renderLobbyView();
+      },
       onBotDifficultyChange: (d) => (botDifficulty = d),
       onHouseRulesChange: (patch) => {
         houseRules = { ...houseRules, ...patch };

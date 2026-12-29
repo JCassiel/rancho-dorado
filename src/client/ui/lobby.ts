@@ -134,6 +134,8 @@ export interface LobbyCallbacks {
   onOpenModes?: () => void;
   onOpenCharacters?: () => void;
   onOpenNavHome?: () => void;
+  onSharedPlayerName?: (index: number, name: string) => void;
+  onSharedPlayerAvatar?: (index: number, avatar: AvatarId) => void;
   onToggleMute: () => void;
 }
 
@@ -146,6 +148,7 @@ export function renderLobby(
     tab: 'local' | 'online';
     selectedMode: GameMode;
     shared: boolean;
+    sharedPlayers?: Array<{ name: string; avatar: AvatarId }>;
     savedRound?: number;
     botCount: number;
     botDifficulty: BotDifficulty;
@@ -587,6 +590,28 @@ export function renderLobby(
                 </select>
               </div>
             </div>
+            ${opts.shared ? (() => {
+              const total = 1 + Math.max(opts.selectedMode === 'teams' ? 3 : 1, Math.min(5, opts.botCount));
+              const available = roster(opts.map).filter((a) => isAvatarUnlocked(a, opts.profile));
+              const list = opts.sharedPlayers ?? [];
+              return `<div class="field-group shared-players-box">
+                <span class="field-label">Jugadores en este dispositivo (${total})</span>
+                <div class="shared-players-list">
+                  ${Array.from({ length: total }, (_, idx) => {
+                    const fallback = available[idx % available.length] ?? roster(opts.map)[0];
+                    const cur = list[idx] ?? { name: idx === 0 ? opts.name : `Jugador ${idx + 1}`, avatar: idx === 0 ? opts.avatar : fallback.id };
+                    const avDef = AVATARS.find((a) => a.id === cur.avatar) ?? fallback;
+                    return `<div class="shared-player-row" style="--sp-color:${avDef.color}">
+                      <span class="sp-avatar-dot">${pxPortrait(avDef.id, 30)}</span>
+                      <input type="text" class="parchment-input sp-name-input" data-shared-name="${idx}" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="Jugador ${idx + 1}" value="${esc(cur.name)}" aria-label="Nombre del jugador ${idx + 1}" />
+                      <select class="parchment-select sp-avatar-select" data-shared-avatar="${idx}" aria-label="Personaje del jugador ${idx + 1}">
+                        ${available.map((a) => `<option value="${a.id}" ${a.id === avDef.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+                      </select>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>`;
+            })() : ''}
             ${renderHouseRulesBox(opts.houseRules, true, opts.turnTimerSec ?? null)}
           `
               : ''
@@ -624,6 +649,19 @@ export function renderLobby(
   });
   root.querySelector('#sel-diff')?.addEventListener('change', (e) => {
     cb.onBotDifficultyChange((e.target as HTMLSelectElement).value as BotDifficulty);
+  });
+  root.querySelectorAll<HTMLInputElement>('[data-shared-name]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const idx = Number(input.dataset.sharedName);
+      if (Number.isFinite(idx)) cb.onSharedPlayerName?.(idx, input.value);
+    });
+  });
+  root.querySelectorAll('[data-shared-avatar]').forEach((el) => {
+    el.addEventListener('change', (e) => {
+      const sel = e.currentTarget as HTMLSelectElement;
+      const idx = Number(sel.dataset.sharedAvatar);
+      if (Number.isFinite(idx)) cb.onSharedPlayerAvatar?.(idx, sel.value as AvatarId);
+    });
   });
   bindHouseRules(true);
   root.querySelector('#btn-start-local')?.addEventListener('click', cb.onStartLocal);

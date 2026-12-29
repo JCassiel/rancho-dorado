@@ -4,6 +4,7 @@ import { tilesFor } from '../../shared/board';
 export interface Receipt {
   seq: number;
   kind: MoneyEventKind;
+  who: string;
   title: string;
   concept: string;
   amount: number;
@@ -73,6 +74,7 @@ export function receipts(state: GameState): Receipt[] {
     list.push({
       seq: e.seq,
       kind,
+      who: kind === 'coop' ? 'Fondo' : name(id),
       title,
       concept,
       amount,
@@ -140,7 +142,7 @@ export class ReceiptQueue {
         panel.appendChild(el);
         return el;
       };
-      line('b', item.title);
+      line('b', `${item.who} · ${item.title}`);
       line('strong', (item.debit ? '−$' : '+$') + item.amount, 'tabular');
       line('h3', item.concept);
       const balEl = line('small', 'Saldo · ' + item.balances, 'tabular');
@@ -161,7 +163,7 @@ export class ReceiptQueue {
           const start = performance.now();
           const tick = (now: number) => {
             if (!balEl.isConnected) return;
-            const t = Math.min(1, Math.max(0, (now - start) / 340));
+            const t = Math.min(1, Math.max(0, (now - start) / 280));
             const eased = 1 - Math.pow(1 - t, 3);
             balEl.textContent = head + Math.round(from + (to - from) * eased) + tail;
             if (t < 1) requestAnimationFrame(tick);
@@ -178,7 +180,7 @@ export class ReceiptQueue {
     if (this.active) {
       host.insertBefore(this.active, host.firstChild);
       if (this.timer === undefined && !this.leaving) {
-        const delay = this.pending.length > 1 ? 1900 : 2600;
+        const delay = this.pending.length > 1 ? 1250 : 1750;
         this.timer = window.setTimeout(this.advance, delay);
       }
     }
@@ -202,7 +204,7 @@ export class ReceiptQueue {
     }
     this.leaving = true;
     this.active.classList.add('is-leaving');
-    this.leaveTimer = window.setTimeout(finish, 200);
+    this.leaveTimer = window.setTimeout(finish, 160);
   };
 
   clear() {
@@ -310,4 +312,52 @@ export function showRoll(
   if (!opts.persist) {
     dismissRoll(layer, opts.fast ? 980 : 1480);
   }
+}
+
+export function showEventCue(
+  layer: HTMLElement | null,
+  opts: {
+    title: string;
+    detail?: string;
+    icon?: string;
+    tone?: 'info' | 'good' | 'warn' | 'bad';
+    durationMs?: number;
+  },
+): Promise<void> {
+  if (!layer || typeof document === 'undefined') return Promise.resolve();
+  const reduced = isReducedMotion();
+  const duration = reduced ? Math.min(opts.durationMs ?? 700, 650) : (opts.durationMs ?? 1100);
+  layer.querySelector('.event-cue-banner')?.remove();
+  const banner = document.createElement('div');
+  banner.className = `event-cue-banner tone-${opts.tone ?? 'info'}${reduced ? ' is-reduced' : ''}`;
+  banner.role = 'alert';
+  banner.setAttribute('aria-live', 'assertive');
+  if (opts.icon) {
+    const ico = document.createElement('span');
+    ico.className = 'ecb-icon';
+    ico.setAttribute('aria-hidden', 'true');
+    ico.textContent = opts.icon;
+    banner.appendChild(ico);
+  }
+  const copy = document.createElement('div');
+  copy.className = 'ecb-copy';
+  const title = document.createElement('strong');
+  title.textContent = opts.title;
+  copy.appendChild(title);
+  if (opts.detail) {
+    const detail = document.createElement('small');
+    detail.textContent = opts.detail;
+    copy.appendChild(detail);
+  }
+  banner.appendChild(copy);
+  layer.appendChild(banner);
+  return new Promise((resolve) => {
+    window.setTimeout(() => {
+      banner.classList.add('is-leaving');
+      window.setTimeout(() => {
+        banner.remove();
+        resolve();
+      }, reduced ? 40 : 180);
+    }, duration);
+  });
 }

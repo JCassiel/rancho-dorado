@@ -1525,13 +1525,33 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
   };
 
   const diceMove = state.lastMove;
+  const prevCardSeq = state.lastCard?.seq ?? 0;
   resolveLanding(state, current, total, true);
   // A card or a forced rest can add a second leg to the same roll.
   const arrival = state.lastMove;
   if (arrival && arrival.seq !== diceMove.seq) {
+    const splitIndex = diceMove.path.length;
+    const drewCard = Boolean(state.lastCard && state.lastCard.seq !== prevCardSeq);
     arrival.path = [...diceMove.path, ...arrival.path];
     arrival.from = diceMove.from;
     arrival.passedStart ||= diceMove.passedStart;
+    if (drewCard && state.lastCard) {
+      arrival.secondLeg = {
+        splitIndex,
+        reason: arrival.reason === 'jail' ? 'jail' : 'card',
+        title: state.lastCard.card.title,
+        detail: state.lastCard.card.text,
+        icon: state.lastCard.card.icon,
+      };
+    } else if (arrival.reason === 'jail') {
+      arrival.secondLeg = {
+        splitIndex,
+        reason: 'jail',
+        title: '¡Ve a la Cárcel!',
+        detail: 'Caíste en Ve a la Cárcel · Directo a la casilla 10',
+        icon: 'jail',
+      };
+    }
   }
   return { state };
 }

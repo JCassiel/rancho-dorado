@@ -14,8 +14,8 @@ export interface FollowFrameResult {
 }
 
 export const CAMERA_BOUNDS = {
-  panLimit: 26,
-  followTargetLimit: 23,
+  panLimit: 30,
+  followTargetLimit: 26.5,
   minRadius: 11.5,
   maxRadius: 240,
   minPolar: 0.16,
@@ -233,15 +233,24 @@ export class OrbitCameraController {
   }
 
   private trailOffset = 0;
-  private trailDistance = 12.5;
+  private trailDistance = 21.5;
   public trail(position: THREE.Vector3, heading: number, immediate: boolean, landing: boolean) {
-    // Shortest arc around corners. Keep the horizon steady while the pawn hops.
-    const diff = heading + Math.PI - .37 + this.trailOffset - this.azimuth;
+    // Keep camera oriented from the front/south so tiles are always readable upright.
+    const portrait = this.isPortrait();
+    const baseAzimuth = Math.sin(heading) * 0.22;
+    const clampedOffset = THREE.MathUtils.clamp(this.trailOffset, -0.45, 0.45);
+    const desiredAz = THREE.MathUtils.clamp(baseAzimuth + clampedOffset, -0.55, 0.55);
+    const diff = desiredAz - this.azimuth;
     this.targetAzimuth = this.azimuth + Math.atan2(Math.sin(diff), Math.cos(diff));
-    this.targetPolar = landing ? .59 : .94;
-    this.targetRadius = this.trailDistance + (landing ? 3 : 0);
-    this.desiredTarget.set(position.x + Math.sin(heading)*(landing ? 0 : 1.45), .5, position.z + Math.cos(heading)*(landing ? 0 : 1.45));
-    if(immediate) this.applyImmediate();
+    this.targetPolar = landing ? 0.56 : 0.68;
+    this.targetRadius = (portrait ? this.trailDistance + 2.5 : this.trailDistance) + (landing ? 2 : 0);
+    const ahead = landing ? 0 : 1.15;
+    this.desiredTarget.set(
+      THREE.MathUtils.clamp(position.x + Math.sin(heading) * ahead, -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
+      0.35,
+      THREE.MathUtils.clamp(position.z + Math.cos(heading) * ahead + (portrait ? 1.4 : 0.8), -CAMERA_BOUNDS.followTargetLimit, CAMERA_BOUNDS.followTargetLimit),
+    );
+    if (immediate) this.applyImmediate();
   }
 
   public triggerFocusZoom(pos: THREE.Vector3, factor = 0.86): void {
@@ -259,7 +268,7 @@ export class OrbitCameraController {
   }
 
   public zoomIn(): void {
-    if(this.mode==="trail"){ this.trailDistance=Math.max(9,this.trailDistance-.6); return; }
+    if(this.mode==="trail"){ this.trailDistance=Math.max(14,this.trailDistance-1.2); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 0.78,
       CAMERA_BOUNDS.minRadius,
@@ -275,7 +284,7 @@ export class OrbitCameraController {
   }
 
   public zoomOut(): void {
-    if(this.mode==="trail"){ this.trailDistance=Math.min(20,this.trailDistance+.6); return; }
+    if(this.mode==="trail"){ this.trailDistance=Math.min(32,this.trailDistance+1.2); return; }
     this.targetRadius = THREE.MathUtils.clamp(
       this.targetRadius * 1.26,
       CAMERA_BOUNDS.minRadius,
@@ -298,7 +307,7 @@ export class OrbitCameraController {
 
 
   public resetCenter(): void {
-    this.trailOffset=0; this.trailDistance=12.5;
+    this.trailOffset=0; this.trailDistance=21.5;
     this.computeFramingForMode('overview', false);
   }
 

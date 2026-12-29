@@ -159,7 +159,7 @@ export function createDefaultProfile(): PlayerProfile {
       reducedMotion: false,
       highContrast: false,
       colorblind: false,
-      cameraMode: 'trail',
+      cameraMode: 'follow',
       textScale: 'normal',
       fastAnimations: false,
       uiTheme: 'auto',

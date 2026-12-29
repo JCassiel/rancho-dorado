@@ -2,7 +2,7 @@ import { BOARD_SIZE } from '../../shared/board';
 
 // Each row owns its leading corner. The next row owns the trailing one.
 const edge = BOARD_SIZE / 4;
-const step = 4.6;
+const step = 5.2;
 const side = step;
 const span = (edge + 1) * step;
 export const BOARD_LAYOUT = {

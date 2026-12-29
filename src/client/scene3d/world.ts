@@ -228,7 +228,7 @@ export class RanchoWorld3D {
     this.sunLight.shadow.camera.far = 120;
     this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.03;
-    const d = 32;
+    const d = 36;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -299,7 +299,7 @@ export class RanchoWorld3D {
     this.scene.add(this.tileHighlightRing);
 
     this.village = new VillageCenter(this.maxAnisotropy, this.opts.map === 'mexico');
-    this.village.group.scale.setScalar(BOARD_LAYOUT.plaza / 22.1);
+    this.village.group.scale.setScalar((BOARD_LAYOUT.plaza / 22.1) * 0.84);
     this.scene.add(this.village.group);
 
     this.effects = new DiceAndEffects();
@@ -348,8 +348,8 @@ export class RanchoWorld3D {
       if (tile.price != null) {
         const pv = new PropertyVisualizer(tile.id, this.opts.map === 'mexico' ? tile.name : undefined);
         // Keep the centre lane free even while walking through unoccupied lots.
-        pv.group.position.set(isHoriz ? (orientation === 'horizontal-left' ? -w * 0.28 : w * 0.28) : 0, h / 2, -d * 0.27);
-        pv.group.scale.setScalar(isHoriz ? 0.72 : 0.86);
+        pv.group.position.set(isHoriz ? (orientation === 'horizontal-left' ? -w * 0.27 : w * 0.27) : 0, h / 2, -d * 0.26);
+        pv.group.scale.setScalar(isHoriz ? 0.92 : 1.04);
         mesh.add(pv.group);
         this.propertyVisuals.set(tile.id, pv);
       } else {

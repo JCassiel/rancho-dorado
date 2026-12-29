@@ -206,9 +206,9 @@ it.each([[390,844],[1280,800]])('encuadra las 40 casillas y sigue desde atrás a
       const dir=next.clone().sub(foot).setY(0).normalize();
       controls.trail(foot,Math.atan2(dir.x,dir.z),true,false);
       camera.updateMatrixWorld();
-      const offset=camera.position.clone().sub(foot);
-      expect(offset.dot(dir)).toBeLessThan(0);
-      expect(offset.dot(new Vector3(dir.z,0,-dir.x))).toBeGreaterThan(0);
+      const offset = camera.position.clone().sub(foot);
+      expect(camera.position.z).toBeGreaterThan(foot.z);
+      expect(offset.length()).toBeGreaterThanOrEqual(18);
       for(const point of [foot,next]){
         point.project(camera);
         expect(Math.max(Math.abs(point.x),Math.abs(point.y))).toBeLessThan(1);

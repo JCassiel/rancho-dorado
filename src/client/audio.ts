@@ -20,9 +20,13 @@ const spectra = {
   accordion: [1, 0.48, 0.13, 0.24, 0.08, 0.13],
   brass: [0.75, 1, 0.72, 0.54, 0.32, 0.15, 0.09],
   violin: [1, 0.57, 0.46, 0.21, 0.34, 0.19, 0.12, 0.14, 0.05],
-  marimba: [1, 0.14, 0.36, 0.08, 0.04],
+  marimba: [1, 0.22, 0.42, 0.14, 0.06],
   harp: [1, 0.52, 0.22, 0.11, 0.05],
   bell: [1, 0.28, 0.55, 0.18, 0.32, 0.1],
+  tololoche: [1, 0.72, 0.28, 0.12, 0.05],
+  jarana: [1, 0.85, 0.48, 0.36, 0.22, 0.14, 0.08],
+  trompeta: [0.8, 1, 0.78, 0.62, 0.38, 0.22, 0.12],
+  flauta: [1, 0.34, 0.11, 0.04, 0.02],
 };
 
 export class AudioEngine {
@@ -226,7 +230,7 @@ export class AudioEngine {
       this.layer = 1 - this.layer;
       this.layers.forEach((node, i) => {
         node.gain.setValueAtTime(i === this.layer ? 0.24 : 1, t);
-        node.gain.linearRampToValueAtTime(i === this.layer ? 1 : 0, t + 0.38);
+        node.gain.linearRampToValueAtTime(i === this.layer ? 1 : 0, t + 0.55);
       });
       const rain = s.weather === 'lluvia';
       this.air.frequency.setTargetAtTime(rain ? 2500 : s.weather === 'niebla' ? 420 : 900, t, 0.4);
@@ -259,14 +263,14 @@ export class AudioEngine {
     const env = c.createGain();
     const filter = c.createBiquadFilter();
     const end = at + length;
-    const held = ['brass', 'violin', 'accordion'].includes(voice);
-    const attack = held ? Math.min(0.055, length * 0.32) : voice === 'marimba' || voice === 'bell' ? 0.003 : 0.005;
+    const held = ['brass', 'trompeta', 'flauta', 'violin', 'accordion'].includes(voice);
+    const attack = held ? Math.min(0.052, length * 0.3) : voice === 'marimba' || voice === 'bell' ? 0.003 : 0.005;
     env.gain.setValueAtTime(0, at);
     env.gain.linearRampToValueAtTime(level, at + attack);
     if (held) {
-      env.gain.linearRampToValueAtTime(level * 0.78, end - length * 0.25);
+      env.gain.linearRampToValueAtTime(level * 0.8, end - length * 0.24);
     } else if (voice === 'marimba') {
-      env.gain.exponentialRampToValueAtTime(level * 0.14, at + Math.min(0.18, length * 0.55));
+      env.gain.exponentialRampToValueAtTime(level * 0.16, at + Math.min(0.2, length * 0.55));
     } else if (voice === 'bell') {
       env.gain.exponentialRampToValueAtTime(level * 0.32, at + length * 0.45);
     } else if (voice === 'harp') {
@@ -274,7 +278,7 @@ export class AudioEngine {
     } else {
       // Keep the wood resonance audible after the pick transient.
       env.gain.exponentialRampToValueAtTime(
-        level * (voice === 'bass' ? 0.34 : 0.18),
+        level * (voice === 'bass' || voice === 'tololoche' ? 0.38 : 0.19),
         at + length * 0.66,
       );
     }
@@ -292,16 +296,16 @@ export class AudioEngine {
     const osc = c.createOscillator();
     osc.setPeriodicWave(this.waves.get(voice)!);
     osc.frequency.value = hz;
-    osc.detune.setValueAtTime(held ? -23 : 5, at);
+    osc.detune.setValueAtTime(held ? (voice === 'trompeta' ? -18 : -12) : 5, at);
     osc.detune.linearRampToValueAtTime(0, at + attack);
-    filter.frequency.setValueAtTime(held ? 1150 : hz * 9, at);
-    filter.frequency.exponentialRampToValueAtTime(held ? 3300 : hz * 1.6, held ? at + attack : end);
-    if (held && length > 0.28) {
+    filter.frequency.setValueAtTime(held ? (voice === 'flauta' ? 2400 : 1250) : hz * 9, at);
+    filter.frequency.exponentialRampToValueAtTime(held ? (voice === 'trompeta' ? 3800 : 3100) : hz * 1.7, held ? at + attack : end);
+    if (held && length > 0.26) {
       const vibrato = c.createOscillator();
       const depth = c.createGain();
-      vibrato.frequency.value = voice === 'accordion' ? 4 : 5.6;
-      depth.gain.setValueAtTime(0, at + 0.09);
-      depth.gain.linearRampToValueAtTime(voice === 'violin' ? 16 : 8, at + 0.26);
+      vibrato.frequency.value = voice === 'accordion' ? 4 : voice === 'flauta' ? 4.8 : 5.6;
+      depth.gain.setValueAtTime(0, at + 0.08);
+      depth.gain.linearRampToValueAtTime(voice === 'violin' ? 16 : voice === 'trompeta' ? 11 : 7, at + 0.24);
       vibrato.connect(depth).connect(osc.detune);
       this.run(vibrato, at, end);
     }

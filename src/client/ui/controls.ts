@@ -273,6 +273,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
         <div class="dock-turn-cue">Tu turno · Decide compra o ${state.config.auctionEnabled ? 'subasta' : 'pasar'}</div>
         <div class="ap-header">
           <button type="button" class="ap-title buy-name-btn" data-inspect="${tile.id}" title="Ver ficha completa">
+            ${groupSeal(tile)}
             <span>${esc(tile.name)}</span>
           </button>
           <span class="ap-price tabular">$${price}</span>
@@ -386,7 +387,7 @@ function cardEffectBadge(effect: CardEffect, map?: MapId): { label: string; tone
   }
 }
 
-export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId, playerMoney?: number): string {
+export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId, playerMoney?: number, flipped = false): string {
   const isChance = lastCard.card.deck === 'chance';
   const iconKey = (lastCard.card.icon || 'card') as PixelIconName;
   const badge = cardEffectBadge(lastCard.card.effect, map);
@@ -394,52 +395,70 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId, p
     ? (map === 'mexico' ? 'Pregón del Barrio' : 'Pregón del Rancho')
     : (map === 'mexico' ? 'Buzón de la Plaza' : 'Correo de la Feria');
   return `
-    <div class="drawn-card-showcase is-hero-card ${isChance ? 'deck-chance' : 'deck-community'}">
-      <div class="dc-ribbon">
-        ${pxIcon(isChance ? 'board' : 'mailbox', 16)}
-        <span>${deckLabel}</span>
+    <div class="card-flip-stage ${isChance ? 'deck-chance' : 'deck-community'}">
+      <div class="card-flip-inner ${flipped ? 'is-flipped' : ''}">
+        <div class="card-face card-back" aria-hidden="${flipped ? 'true' : 'false'}">
+          <div class="cb-seal">${pxIcon(isChance ? 'board' : 'mailbox', 38)}</div>
+          <div class="cb-label">${deckLabel}</div>
+          <div class="cb-hint">Abriendo carta...</div>
+        </div>
+        <div class="card-face card-front drawn-card-showcase is-hero-card ${isChance ? 'deck-chance' : 'deck-community'}">
+          <div class="dc-ribbon">
+            ${pxIcon(isChance ? 'board' : 'mailbox', 16)}
+            <span>${deckLabel}</span>
+          </div>
+          <div class="dc-hero-effect tone-${badge.tone}">
+            <span class="dc-art-badge">${pxIcon(iconKey, 42)}</span>
+            <span class="card-effect-pill tone-${badge.tone}">${esc(badge.label)}</span>
+          </div>
+          <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
+          <p class="dc-body">${esc(lastCard.card.text)}</p>
+          <div class="dc-who">Carta para <strong>${esc(lastCard.playerName)}</strong>${playerMoney != null ? ` · Saldo actual: <strong class="tabular">$${playerMoney}</strong>` : ''}</div>
+          <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
+            ${pxIcon('check', 18)} <span>Leído</span>
+          </button>
+        </div>
       </div>
-      <div class="dc-hero-effect tone-${badge.tone}">
-        <span class="dc-art-badge">${pxIcon(iconKey, 42)}</span>
-        <span class="card-effect-pill tone-${badge.tone}">${esc(badge.label)}</span>
-      </div>
-      <h3 class="dc-title">${esc(lastCard.card.title)}</h3>
-      <p class="dc-body">${esc(lastCard.card.text)}</p>
-      <div class="dc-who">Carta para <strong>${esc(lastCard.playerName)}</strong>${playerMoney != null ? ` · Saldo actual: <strong class="tabular">$${playerMoney}</strong>` : ''}</div>
-      <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
-        ${pxIcon('check', 18)} <span>Continuar</span>
-      </button>
     </div>
   `;
 }
 
-export function renderEventCardHtml(event: ActiveEvent): string {
+export function renderEventCardHtml(event: ActiveEvent, flipped = false): string {
   const iconKey = (event.icon || 'festival') as PixelIconName;
   const pct = Math.round((event.rentMultiplier - 1) * 100);
   const effectLabel = pct === 0 ? 'Rentas normales' : pct > 0 ? `Rentas +${pct}%` : `Rentas ${pct}%`;
   const tone = pct > 0 ? 'bad' : pct < 0 ? 'good' : 'info';
   const bonusGroupName = event.bonusGroup ? GROUP_META[event.bonusGroup]?.name : null;
   return `
-    <div class="drawn-card-showcase is-hero-card deck-event">
-      <div class="dc-ribbon">
-        ${pxIcon('festival', 16)}
-        <span>Evento del Valle · hasta R${event.expiresRound}</span>
+    <div class="card-flip-stage deck-event">
+      <div class="card-flip-inner ${flipped ? 'is-flipped' : ''}">
+        <div class="card-face card-back" aria-hidden="${flipped ? 'true' : 'false'}">
+          <div class="cb-seal">${pxIcon('festival', 38)}</div>
+          <div class="cb-label">Evento del Valle</div>
+          <div class="cb-hint">Abriendo aviso...</div>
+        </div>
+        <div class="card-face card-front drawn-card-showcase is-hero-card deck-event">
+          <div class="dc-ribbon">
+            ${pxIcon('festival', 16)}
+            <span>Evento del Valle · hasta R${event.expiresRound}</span>
+          </div>
+          <div class="dc-hero-effect tone-${tone}">
+            <span class="dc-art-badge">${pxIcon(iconKey, 42)}</span>
+            <span class="card-effect-pill tone-${tone}">${esc(effectLabel)}</span>
+          </div>
+          <h3 class="dc-title">${esc(event.title)}</h3>
+          <p class="dc-body">${esc(event.description)}</p>
+          <div class="event-effect-pills">
+            <span class="pill-tag">General: ${pct === 0 ? 'sin cambio' : `${pct > 0 ? '+' : ''}${pct}%`}</span>
+            ${bonusGroupName ? `<span class="pill-tag pill-mono">${esc(bonusGroupName)}: +25%</span>` : ''}
+            <span class="pill-tag">Hasta R${event.expiresRound}</span>
+          </div>
+          <div class="dc-who">Afecta a todos los vecinos hasta el próximo evento</div>
+          <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
+            ${pxIcon('check', 18)} <span>Leído</span>
+          </button>
+        </div>
       </div>
-      <div class="dc-hero-effect tone-${tone}">
-        <span class="dc-art-badge">${pxIcon(iconKey, 42)}</span>
-        <span class="card-effect-pill tone-${tone}">${esc(effectLabel)}</span>
-      </div>
-      <h3 class="dc-title">${esc(event.title)}</h3>
-      <p class="dc-body">${esc(event.description)}</p>
-      <div class="event-effect-pills">
-        <span class="pill-tag">General: ${pct === 0 ? 'sin cambio' : `${pct > 0 ? '+' : ''}${pct}%`}</span>
-        ${bonusGroupName ? `<span class="pill-tag pill-mono">${esc(bonusGroupName)}: +25%</span>` : ''}
-        <span class="pill-tag">Hasta R${event.expiresRound}</span>
-      </div>
-      <div class="dc-who">Afecta a todos los vecinos hasta el próximo evento</div>
-      <button type="button" class="btn btn-primary btn-hero" id="btn-dismiss-card">
-        ${pxIcon('check', 18)} <span>Continuar</span>
-      </button>
     </div>
   `;
 }
@@ -819,13 +838,41 @@ export function renderBankModalHtml(state: GameState, myPlayerId: string | null)
   `;
 }
 
-export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, visiting=false): string {
+export type PropsListFilter = 'mine' | 'free' | 'rivals' | 'all';
+
+export function renderMyPropertiesHtml(
+  state: GameState,
+  myPlayerId: string,
+  visiting = false,
+  filter: PropsListFilter = 'mine',
+): string {
   const me = state.players.find((p) => p.id === myPlayerId);
   const allTiles = tilesFor(state.config.map);
-  const ownedIds = Object.entries(state.properties)
-    .filter(([, p]) => p.ownerId === myPlayerId)
-    .map(([id]) => Number(id))
-    .sort((a, b) => a - b);
+  const buyableIds = allTiles.filter((t) => t.price != null).map((t) => t.id);
+  const mineIds = buyableIds.filter((id) => state.properties[id]?.ownerId === myPlayerId);
+  const freeIds = buyableIds.filter((id) => !state.properties[id]?.ownerId);
+  const rivalIds = buyableIds.filter((id) => {
+    const o = state.properties[id]?.ownerId;
+    return Boolean(o && o !== myPlayerId);
+  });
+
+  const activeFilter: PropsListFilter = visiting ? 'mine' : filter;
+  const visibleIds = activeFilter === 'mine'
+    ? mineIds
+    : activeFilter === 'free'
+      ? freeIds
+      : activeFilter === 'rivals'
+        ? rivalIds
+        : buyableIds;
+
+  const filterBar = !visiting
+    ? `<div class="props-filter-bar" role="tablist" aria-label="Filtrar propiedades">
+        <button type="button" class="btn btn-compact ${activeFilter === 'mine' ? 'btn-primary' : 'btn-parchment'}" data-prop-filter="mine" aria-pressed="${activeFilter === 'mine'}">Mías (${mineIds.length})</button>
+        <button type="button" class="btn btn-compact ${activeFilter === 'free' ? 'btn-primary' : 'btn-parchment'}" data-prop-filter="free" aria-pressed="${activeFilter === 'free'}">Libres (${freeIds.length})</button>
+        <button type="button" class="btn btn-compact ${activeFilter === 'rivals' ? 'btn-primary' : 'btn-parchment'}" data-prop-filter="rivals" aria-pressed="${activeFilter === 'rivals'}">De rivales (${rivalIds.length})</button>
+        <button type="button" class="btn btn-compact ${activeFilter === 'all' ? 'btn-primary' : 'btn-parchment'}" data-prop-filter="all" aria-pressed="${activeFilter === 'all'}">Todas (${buyableIds.length})</button>
+      </div>`
+    : '';
 
   const debtBanner = !visiting && state.phase === 'resolving_debt' && state.pendingDebt?.debtorId === myPlayerId && me
     ? `<div class="debt-inline-banner">
@@ -845,13 +892,18 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
       </div>`
     : '';
 
-  if (ownedIds.length === 0) {
-    return `${debtBanner}${supplyBar}<div class="parchment-notice">${pxIcon('barn', 20)} <span>Aún no tienes propiedades. Compra cuando caigas en una casilla disponible.</span></div>`;
+  if (visibleIds.length === 0) {
+    const emptyMsg = activeFilter === 'mine'
+      ? 'Aún no tienes propiedades. Compra cuando caigas en una casilla disponible.'
+      : activeFilter === 'free'
+        ? 'No quedan propiedades libres en el tablero.'
+        : 'Tus rivales aún no tienen propiedades.';
+    return `${debtBanner}${filterBar}${supplyBar}<div class="parchment-notice">${pxIcon('barn', 20)} <span>${emptyMsg}</span></div>`;
   }
 
-  // Group owned tiles by region/color group, keeping stations & utilities together
-  const buckets = new Map<string, { label: string; color: string; full: boolean; owned: number; total: number; ids: number[] }>();
-  for (const tid of ownedIds) {
+  // Group tiles by region/color group, keeping stations & utilities together
+  const buckets = new Map<string, { label: string; color: string; full: boolean; owned: number; total: number; iconHtml: string; ids: number[] }>();
+  for (const tid of visibleIds) {
     const t = allTiles[tid];
     const key = t.group ? `g:${t.group}` : t.type === 'station' ? 'stations' : 'utilities';
     if (!buckets.has(key)) {
@@ -865,14 +917,15 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
           full: owned === total,
           owned,
           total,
+          iconHtml: groupSeal(t),
           ids: [],
         });
       } else if (t.type === 'station') {
         const owned = allTiles.filter((x) => x.type === 'station' && state.properties[x.id]?.ownerId === myPlayerId).length;
-        buckets.set(key, { label: 'Caminos y Rutas', color: '#7A5234', full: owned === 4, owned, total: 4, ids: [] });
+        buckets.set(key, { label: 'Caminos y Rutas', color: '#7A5234', full: owned === 4, owned, total: 4, iconHtml: '', ids: [] });
       } else {
         const owned = allTiles.filter((x) => x.type === 'utility' && state.properties[x.id]?.ownerId === myPlayerId).length;
-        buckets.set(key, { label: 'Servicios', color: '#2E7C99', full: owned === 2, owned, total: 2, ids: [] });
+        buckets.set(key, { label: 'Servicios', color: '#2E7C99', full: owned === 2, owned, total: 2, iconHtml: '', ids: [] });
       }
     }
     buckets.get(key)!.ids.push(tid);
@@ -881,21 +934,26 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
   const renderCard = (tid: number) => {
     const tile = allTiles[tid];
     const prop = state.properties[tid];
-    const groupColor = tile.group ? GROUP_META[tile.group].color : '#8A5A32';
-    const stageTxt = prop.mortgaged
+    const isMine = prop?.ownerId === myPlayerId;
+    const isFree = !prop?.ownerId;
+    const groupColor = tile.group ? GROUP_META[tile.group].color : tile.type === 'station' ? '#7A5234' : '#2E7C99';
+    const stageTxt = prop?.mortgaged
       ? 'HIPOTECADA'
-      : tile.type === 'property'
-        ? `${stagesFor(state.config.map)[Math.min(5, prop.level)]} (N${prop.level})`
-        : tile.type === 'station'
-          ? 'Camino'
-          : 'Servicio';
-    const liveRent = prop.mortgaged ? 0 : tile.type === 'utility' ? calculateRent(state, tid, 7) : calculateRent(state, tid, 7);
-    const hasMonopoly = Boolean(tile.group && ownsFullGroup(state, myPlayerId, tile.group));
+      : isFree
+        ? `LIBRE · $${tile.price}`
+        : tile.type === 'property'
+          ? `${stagesFor(state.config.map)[Math.min(5, prop.level)]} (N${prop.level})`
+          : tile.type === 'station'
+            ? 'Camino'
+            : 'Servicio';
+    const liveRent = prop?.mortgaged ? 0 : isFree ? (tile.rents?.[0] ?? 0) : calculateRent(state, tid, 7);
+    const hasMonopoly = Boolean(isMine && tile.group && ownsFullGroup(state, myPlayerId, tile.group));
     const groupMort = Boolean(tile.group && groupHasMortgaged(state, tile.group));
     const groupImpr = Boolean(tile.group && groupHasImprovements(state, tile.group));
 
     const canBuild = Boolean(
       !visiting &&
+      isMine &&
       tile.type === 'property' &&
       tile.group &&
       tile.upgradeCost &&
@@ -908,60 +966,65 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
     );
     const canSell = Boolean(
       !visiting &&
+      isMine &&
       tile.type === 'property' &&
       tile.group &&
       prop.level > 0 &&
       prop.level === Math.max(...GROUP_META[tile.group].tiles.map((id) => state.properties[id].level)),
     );
-    const canMortgage = !visiting && !prop.mortgaged && (!tile.group || !groupImpr);
-    const canUnmortgage = !visiting && prop.mortgaged && (me?.money ?? 0) >= getUnmortgageCost(tile);
-    const canTrade = !visiting && !groupImpr;
+    const canMortgage = !visiting && isMine && !prop.mortgaged && (!tile.group || !groupImpr);
+    const canUnmortgage = !visiting && isMine && prop.mortgaged && (me?.money ?? 0) >= getUnmortgageCost(tile);
+    const canTrade = !visiting && isMine && !groupImpr;
 
     let buildHint = '';
-    if (!visiting && tile.type === 'property' && !canBuild && prop.level < 5 && !prop.mortgaged) {
+    if (!visiting && isMine && tile.type === 'property' && !canBuild && prop.level < 5 && !prop.mortgaged) {
       if (!hasMonopoly) buildHint = 'Completa la región para construir';
       else if (groupMort) buildHint = 'Levanta la hipoteca del grupo';
       else if (tile.upgradeCost && (me?.money ?? 0) < tile.upgradeCost) buildHint = `Faltan $${tile.upgradeCost - (me?.money ?? 0)} para mejorar`;
       else buildHint = 'Construye parejo en la región';
     }
 
-    const ladderHtml = tile.type === 'property' && tile.rents
+    const ladderHtml = tile.type === 'property' && tile.rents && isMine
       ? `<div class="prop-ladder" aria-label="Niveles de renta">
           ${tile.rents.map((r, lv) => `<span class="pl-step ${prop.level === lv && !prop.mortgaged ? 'is-now' : ''}">N${lv} $${r}</span>`).join('')}
         </div>`
       : '';
 
-    const owner = prop.ownerId ? state.players.find((p) => p.id === prop.ownerId) : null;
+    const owner = prop?.ownerId ? state.players.find((p) => p.id === prop.ownerId) : null;
     const ownerBadge = owner
       ? `<span class="prop-owner-pill" style="--owner-c:${owner.color}" title="Dueño: ${esc(owner.name)}"><i aria-hidden="true">${esc(owner.name.slice(0, 1).toUpperCase())}</i>${esc(owner.name)}</span>`
-      : '';
+      : `<span class="prop-owner-pill is-free-pill">Disponible</span>`;
 
     return `
-      <div class="prop-card ${prop.mortgaged ? 'is-mortgaged-card' : ''}" style="border-left:10px solid ${groupColor}">
+      <div class="prop-card ${prop?.mortgaged ? 'is-mortgaged-card' : ''} ${isFree ? 'is-free-card' : ''}" style="border-left:10px solid ${groupColor}" data-focus-tile="${tile.id}">
         <div class="prop-card-head">
           <span class="prop-card-name">
             ${groupSeal(tile)}
             ${pxIcon(getTileIconName(tile.id, tile.type, state.config.map), 20)}
             <strong>${esc(tile.name)}</strong>
           </span>
-          <span class="prop-stage-badge ${prop.mortgaged ? 'is-mortgaged' : ''}">${stageTxt}</span>
+          <span class="prop-stage-badge ${prop?.mortgaged ? 'is-mortgaged' : ''} ${isFree ? 'is-free' : ''}">${stageTxt}</span>
         </div>
-        ${ownerBadge ? `<div class="prop-owner-row">${ownerBadge}</div>` : ''}
+        <div class="prop-owner-row">${ownerBadge}</div>
         <div class="prop-meta-line tabular">
-          <span>${prop.mortgaged ? `Sin cobro ($0) · Deship. $${getUnmortgageCost(tile)}` : `Renta actual: <strong>$${liveRent}</strong>${tile.type === 'utility' ? ' (×7)' : ''}`}</span>
-          ${tile.upgradeCost && !prop.mortgaged ? `<span>Obra: $${tile.upgradeCost}</span>` : ''}
+          <span>${prop?.mortgaged ? `Sin cobro ($0) · Deship. $${getUnmortgageCost(tile)}` : isFree ? `Precio: <strong>$${tile.price}</strong> · Renta base $${liveRent}` : `Renta actual: <strong>$${liveRent}</strong>${tile.type === 'utility' ? ' (×7)' : ''}`}</span>
+          ${tile.upgradeCost && !prop?.mortgaged ? `<span>Obra: $${tile.upgradeCost}</span>` : ''}
         </div>
         ${ladderHtml}
         ${buildHint ? `<small class="prop-hint">${buildHint}</small>` : ''}
         <div class="prop-quick-actions">
+          <button type="button" class="btn btn-parchment btn-compact" data-focus-tile="${tile.id}">
+            ${pxIcon('camera', 14)} <span>Ver en tablero</span>
+          </button>
           <button type="button" class="btn btn-parchment btn-compact" data-inspect="${tile.id}">
-            ${pxIcon('hammer', 14)} <span>${visiting ? 'Ver detalles' : 'Detalles'}</span>
+            ${pxIcon('hammer', 14)} <span>${visiting || !isMine ? 'Ficha' : 'Detalles'}</span>
           </button>
           ${canBuild ? `<button type="button" class="btn btn-primary btn-compact" data-build="${tile.id}">+$${tile.upgradeCost} Mejorar</button>` : ''}
           ${canSell ? `<button type="button" class="btn btn-parchment btn-compact" data-sell="${tile.id}">Vender (+$${Math.floor((tile.upgradeCost ?? 0) / 2)})</button>` : ''}
-          ${!visiting && prop.mortgaged ? `<button type="button" class="btn btn-gold btn-compact" data-unmortgage="${tile.id}" ${canUnmortgage ? '' : 'disabled'}>Deship. (-$${getUnmortgageCost(tile)})</button>` : ''}
+          ${!visiting && isMine && prop.mortgaged ? `<button type="button" class="btn btn-gold btn-compact" data-unmortgage="${tile.id}" ${canUnmortgage ? '' : 'disabled'}>Deship. (-$${getUnmortgageCost(tile)})</button>` : ''}
           ${canMortgage ? `<button type="button" class="btn btn-danger btn-compact" data-mortgage="${tile.id}">Hipotecar (+$${getMortgageValue(tile)})</button>` : ''}
           ${canTrade ? `<button type="button" class="btn btn-parchment btn-compact" data-trade-tile="${tile.id}">${pxIcon('trade', 13)} Negociar</button>` : ''}
+          ${!visiting && owner && owner.id !== myPlayerId && !owner.bankrupt ? `<button type="button" class="btn btn-gold btn-compact" data-trade-owner="${owner.id}">${pxIcon('trade', 13)} Negociar</button>` : ''}
         </div>
       </div>
     `;
@@ -969,28 +1032,38 @@ export function renderMyPropertiesHtml(state: GameState, myPlayerId: string, vis
 
   return `
     ${debtBanner}
+    ${filterBar}
     ${supplyBar}
-    ${state.config.map!=='mexico' ? `<p class="harvest">Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
+    ${activeFilter === 'mine' && state.config.map !== 'mexico' ? `<p class="harvest">Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
     <div class="prop-list">
       ${Array.from(buckets.entries())
         .map(
           ([key, b]) => {
-            const missingNote = !b.full && key.startsWith('g:')
+            const missing = b.total - b.owned;
+            const statusText = b.full
+              ? '★ Región completa'
+              : `Te falta${missing === 1 ? '' : 'n'} ${missing} de ${b.total}`;
+            const missingChips = activeFilter === 'mine' && !b.full && key.startsWith('g:')
               ? (() => {
                   const gKey = key.slice(2) as keyof typeof GROUP_META;
-                  const names = GROUP_META[gKey].tiles
-                    .filter((id) => state.properties[id]?.ownerId !== myPlayerId)
-                    .map((id) => allTiles[id].name);
-                  return names.length ? `<small class="prop-group-missing">Falta: ${esc(names.join(', '))} → renta ×2 y obras</small>` : '';
+                  const missingIds = GROUP_META[gKey].tiles.filter((id) => state.properties[id]?.ownerId !== myPlayerId);
+                  if (!missingIds.length) return '';
+                  return `<div class="prop-missing-chips">${missingIds.map((gid) => {
+                    const gt = allTiles[gid];
+                    const gp = state.properties[gid];
+                    const gOwner = gp?.ownerId ? state.players.find((pl) => pl.id === gp.ownerId) : null;
+                    const tag = gOwner ? `De ${gOwner.name.split(' ')[0]}` : `Libre $${gt.price}`;
+                    return `<button type="button" class="prop-missing-chip" data-focus-tile="${gid}">${esc(gt.name)} · <b>${esc(tag)}</b></button>`;
+                  }).join('')}</div>`;
                 })()
               : '';
             return `
           <div class="prop-group-block">
             <div class="prop-group-header" style="--g-color:${b.color}">
-              <span><strong>${esc(b.label)}</strong> · ${b.owned}/${b.total}</span>
-              ${b.full ? '<span class="pill-tag pill-mono">★ Región completa</span>' : ''}
+              <span>${b.iconHtml}<strong>${esc(b.label)}</strong> · ${b.owned}/${b.total}</span>
+              <span class="pill-tag ${b.full ? 'pill-mono' : 'pill-missing'}">${statusText}</span>
             </div>
-            ${missingNote}
+            ${missingChips}
             ${b.ids.map(renderCard).join('')}
           </div>`;
           },

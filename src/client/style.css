@@ -6550,3 +6550,277 @@ html[data-contrast='high'] .hud-event-chip {
 
 
 
+
+/* ===== Monopolio Bravío v3.11.0 ===== */
+
+/* 1) Pre-action Event Cue Banner (aviso -> acción -> resultado) */
+.event-cue-banner {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 420px);
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgba(255, 250, 236, 0.96);
+  color: #2c1a0e;
+  border: 2.5px solid #8a5a32;
+  box-shadow: 0 10px 28px rgba(24, 14, 6, 0.34);
+  pointer-events: none;
+  animation: cueIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.event-cue-banner.tone-bad {
+  background: #fff1ee;
+  border-color: #c03221;
+  color: #5c140c;
+}
+.event-cue-banner.tone-good {
+  background: #eefaf2;
+  border-color: #237a4b;
+  color: #103d25;
+}
+.event-cue-banner.tone-warn {
+  background: #fff8e6;
+  border-color: #c98218;
+  color: #543205;
+}
+.event-cue-banner .ecb-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+.event-cue-banner .ecb-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.event-cue-banner .ecb-copy strong {
+  font: 700 16px/1.15 Fredoka, sans-serif;
+}
+.event-cue-banner .ecb-copy small {
+  font: 600 12.5px/1.25 Nunito, sans-serif;
+  opacity: 0.88;
+}
+.event-cue-banner.is-leaving {
+  opacity: 0;
+  transform: translate(-50%, -10px) scale(0.96);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+[data-theme='dark'] .event-cue-banner {
+  background: rgba(38, 28, 22, 0.96);
+  color: #fff4e2;
+  border-color: rgba(255, 214, 138, 0.5);
+}
+[data-theme='dark'] .event-cue-banner.tone-bad {
+  background: #3d1d19;
+  border-color: #ff6b57;
+  color: #ffe9e5;
+}
+[data-theme='dark'] .event-cue-banner.tone-good {
+  background: #173326;
+  border-color: #4cd997;
+  color: #e6fff2;
+}
+@keyframes cueIn {
+  from { opacity: 0; transform: translate(-50%, -12px) scale(0.94); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* 2) Card Flip Animation (sobre cerrado -> volteo -> carta legible) */
+.card-flip-stage {
+  perspective: 1100px;
+  width: 100%;
+}
+.card-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotateY(0deg);
+}
+.card-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.card-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.card-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f3dca8 0%, #d9a756 100%);
+  border: 3px solid #6b3e1b;
+  color: #3a200d;
+  box-shadow: inset 0 0 0 6px rgba(255, 250, 235, 0.45);
+}
+.card-flip-stage.deck-chance .card-back {
+  background: linear-gradient(145deg, #d6efdc 0%, #5da86e 100%);
+  border-color: #265432;
+  color: #102a17;
+}
+.card-flip-stage.deck-event .card-back {
+  background: linear-gradient(145deg, #fae2b8 0%, #d4822a 100%);
+  border-color: #6b380f;
+  color: #331904;
+}
+.card-back .cb-seal {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(255, 252, 240, 0.9);
+  border: 3px solid currentColor;
+  display: grid;
+  place-items: center;
+}
+.card-back .cb-label {
+  font: 700 18px/1.1 Fredoka, sans-serif;
+}
+.card-back .cb-hint {
+  font: 700 12.5px/1.1 Nunito, sans-serif;
+  opacity: 0.85;
+}
+.card-front {
+  transform: rotateY(180deg);
+}
+[data-theme='dark'] .card-back {
+  border-color: rgba(255, 232, 184, 0.65);
+}
+[data-reduced-motion='true'] .card-flip-inner {
+  transition: none;
+  transform: none !important;
+}
+[data-reduced-motion='true'] .card-back {
+  display: none;
+}
+[data-reduced-motion='true'] .card-front {
+  transform: none !important;
+}
+[data-reduced-motion='true'] .event-cue-banner {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-flip-inner {
+    transition: none;
+    transform: none !important;
+  }
+  .card-back {
+    display: none;
+  }
+  .card-front {
+    transform: none !important;
+  }
+  .event-cue-banner {
+    animation: none !important;
+  }
+}
+
+/* 4) Shared-device (pass-and-play) player editors */
+.shared-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shared-player-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 140px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(255, 251, 240, 0.72);
+  border: 1.5px solid color-mix(in srgb, var(--sp-color, #8a5a32) 45%, transparent);
+}
+.sp-avatar-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--sp-color, #8a5a32) 20%, #fff7e8);
+  border: 2px solid var(--sp-color, #8a5a32);
+  overflow: hidden;
+}
+.sp-name-input,
+.sp-avatar-select {
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 13.5px;
+}
+[data-theme='dark'] .shared-player-row {
+  background: rgba(42, 31, 25, 0.85);
+}
+@media (max-width: 420px) {
+  .shared-player-row {
+    grid-template-columns: 34px 1fr;
+  }
+  .sp-avatar-select {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 5) Compact floating payment receipt card */
+.payment-slot {
+  width: min(88vw, 310px);
+}
+.receipt {
+  padding: 7px 9px;
+}
+
+/* 7) Property list filters & missing chips */
+.props-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.props-filter-bar .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.prop-missing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 8px;
+}
+.prop-missing-chip {
+  appearance: none;
+  border: 1.5px dashed rgba(138, 90, 50, 0.55);
+  background: rgba(255, 248, 232, 0.85);
+  color: #4a2d18;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font: 600 11.5px/1.2 Nunito, sans-serif;
+  cursor: pointer;
+}
+.prop-missing-chip:hover {
+  border-style: solid;
+}
+.pill-missing {
+  background: rgba(201, 130, 24, 0.16);
+  color: #7a4706;
+  border: 1px solid rgba(201, 130, 24, 0.4);
+}
+.prop-card[data-focus-tile] {
+  cursor: pointer;
+}
+[data-theme='dark'] .prop-missing-chip {
+  background: rgba(48, 36, 28, 0.9);
+  color: #ffe8c8;
+  border-color: rgba(255, 214, 138, 0.45);
+}
+[data-theme='dark'] .pill-missing {
+  background: rgba(240, 173, 78, 0.2);
+  color: #ffd992;
+  border-color: rgba(240, 173, 78, 0.45);
+}
