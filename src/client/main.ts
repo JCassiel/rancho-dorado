@@ -1657,6 +1657,8 @@ function renderModalHtml(): string {
       loading: plazaLoading,
       tab: plazaTab,
       joinCode,
+      map: selectedMap,
+      avatar,
     });
   } else if (activeModal === 'shop') {
     titleIcon = 'gift';
@@ -2042,6 +2044,22 @@ function bindHubModalEvents(container: HTMLElement): void {
   }
 
   if (activeModal === 'plaza') {
+    container.querySelectorAll<HTMLButtonElement>('[data-plaza-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMap = btn.dataset.plazaMap as 'mexico' | 'valle';
+        if (!nextMap || nextMap === selectedMap) return;
+        selectedMap = nextMap;
+        const mapRoster = roster(nextMap);
+        if (!mapRoster.some((a) => a.id === avatar)) {
+          avatar = (mapRoster.find((a) => isAvatarUnlocked(a, profile)) ?? mapRoster[0]).id;
+          profile.preferredAvatar = avatar;
+        }
+        saveProfile(profile);
+        audio.unlock();
+        audio.playClick();
+        refreshCurrentView();
+      });
+    });
     container.querySelectorAll<HTMLButtonElement>('[data-plaza-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.plazaTab as PlazaTab;
@@ -2350,22 +2368,20 @@ function bindModalEvents(container: HTMLElement): void {
       audio.unlock();
       audio.playClick();
       pickedMode = m;
-      if (m !== 'online') {
-        selectedMode = m;
-        profile.lastMode = m;
-        saveProfile(profile);
-        if (m === 'teams' && botCount !== 5) botCount = 3;
+      if (m === 'online') {
+        lobbyTab = 'online';
+        openPlazaModal('plaza');
+        return;
       }
-      const ml = root.querySelector<HTMLElement>('#modal-layer');
-      if (ml) {
-        const scrollTop = ml.querySelector('.mp-groups-scroll')?.scrollTop ?? 0;
-        ml.innerHTML = renderModalHtml();
-        bindModalEvents(ml);
-        const nextScroll = ml.querySelector('.mp-groups-scroll');
-        if (nextScroll) nextScroll.scrollTop = scrollTop;
-      } else {
-        renderLobbyView();
-      }
+      selectedMode = m;
+      lobbyTab = 'local';
+      profile.lastMode = m;
+      saveProfile(profile);
+      if (m === 'teams' && botCount !== 5) botCount = 3;
+      const modeName = MODE_DESCRIPTIONS.find((d) => d.id === m)?.name ?? m;
+      activeModal = null;
+      showToast(`Modo: ${modeName}`, 'good', 'sparkle');
+      renderLobbyView();
     });
   });
   container.querySelectorAll<HTMLInputElement>('[data-pro-rule]').forEach((input) => {
@@ -2447,6 +2463,29 @@ function bindModalEvents(container: HTMLElement): void {
       const nextScroll = ml.querySelector('.modal-body');
       if (nextScroll) nextScroll.scrollTop = scrollTop;
     };
+    container.querySelectorAll<HTMLButtonElement>('[data-fh-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMap = btn.dataset.fhMap as 'mexico' | 'valle';
+        if (!nextMap || nextMap === selectedMap) return;
+        selectedMap = nextMap;
+        const mapRoster = roster(nextMap);
+        const unlocked = mapRoster.filter((a) => isAvatarUnlocked(a, profile));
+        const pool = unlocked.length >= 2 ? unlocked : mapRoster;
+        if (!mapRoster.some((a) => a.id === avatar)) {
+          avatar = pool[0].id;
+          profile.preferredAvatar = avatar;
+        }
+        sharedPlayers = sharedPlayers.map((p, i) => {
+          if (mapRoster.some((a) => a.id === p.avatar)) return p;
+          return { ...p, avatar: (pool[i % pool.length] ?? mapRoster[i % mapRoster.length]).id };
+        });
+        ensureSharedPlayers(sharedHumanCount);
+        saveProfile(profile);
+        audio.unlock();
+        audio.playClick();
+        rerenderFriendsHere();
+      });
+    });
     container.querySelectorAll<HTMLButtonElement>('[data-fh-count]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextCount = Number(btn.dataset.fhCount) || 2;
@@ -2648,8 +2687,16 @@ function bindModalEvents(container: HTMLElement): void {
         audio.unlock();
         audio.playClick();
         avatar = a;
+        if (sharedPlayers[0]) {
+          const swapIdx = sharedPlayers.findIndex((p, i) => i > 0 && p.avatar === a);
+          const prev = sharedPlayers[0].avatar;
+          sharedPlayers[0].avatar = a;
+          if (swapIdx >= 0) sharedPlayers[swapIdx].avatar = prev;
+        }
         profile.preferredAvatar = a;
         saveProfile(profile);
+        activeModal = null;
+        if (def) showToast(`Personaje: ${def.name}`, 'good', 'star');
         renderLobbyView();
       });
     });
@@ -3247,7 +3294,14 @@ function renderLobbyView(): void {
         if(map===selectedMap) return;
         selectedMap=map;
         const mapRoster = roster(map);
-        avatar = (mapRoster.find((a) => isAvatarUnlocked(a, profile)) ?? mapRoster[0]).id;
+        const unlocked = mapRoster.filter((a) => isAvatarUnlocked(a, profile));
+        const pool = unlocked.length >= 2 ? unlocked : mapRoster;
+        avatar = pool[0].id;
+        sharedPlayers = sharedPlayers.map((p, i) => {
+          if (i === 0) return { ...p, avatar };
+          if (mapRoster.some((a) => a.id === p.avatar)) return p;
+          return { ...p, avatar: (pool[i % pool.length] ?? mapRoster[i % mapRoster.length]).id };
+        });
         profile.preferredAvatar = avatar;
         saveProfile(profile);
         audio.unlock();

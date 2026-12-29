@@ -22,7 +22,8 @@ import {
   type LeagueId,
   type PlazaSnapshot,
 } from '../../shared/hubTypes';
-import type { AvatarId } from '../../shared/types';
+import { AVATARS } from '../../shared/board';
+import type { AvatarId, MapId } from '../../shared/types';
 import {
   BOARD_THEMES,
   DICE,
@@ -351,10 +352,14 @@ export function renderPlazaContentHtml(opts: {
   inline?: boolean;
   tab?: PlazaTab;
   joinCode?: string;
+  map?: MapId;
+  avatar?: AvatarId;
 }): string {
   const { plaza, profile, account, busy, loading } = opts;
   const tab: PlazaTab = opts.tab ?? 'plaza';
   const joinCode = opts.joinCode ?? '';
+  const selectedMap: MapId = opts.map ?? 'valle';
+  const activeAvatarDef = AVATARS.find((a) => a.id === (opts.avatar ?? profile.preferredAvatar)) ?? AVATARS[0];
   const blocked = new Set(profile.blockedUsers ?? []);
   const chatMuted = Boolean(profile.chatMuted);
   const rooms = plaza?.publicRooms ?? [];
@@ -367,6 +372,21 @@ export function renderPlazaContentHtml(opts: {
 
   return `
     <div class="v314-plaza-wrap">
+      <div class="v314-online-setup" aria-label="Mapa y personaje para salas nuevas">
+        <div class="inline-map-row" role="group" aria-label="Mapa de la sala">
+          <button type="button" class="inline-map-chip ${selectedMap === 'valle' ? 'active' : ''}" data-plaza-map="valle" aria-pressed="${selectedMap === 'valle'}">
+            ${pxIcon('barn', 16)} <span>Valle del Agave</span>
+          </button>
+          <button type="button" class="inline-map-chip inline-map-mexico ${selectedMap === 'mexico' ? 'active' : ''}" data-plaza-map="mexico" aria-pressed="${selectedMap === 'mexico'}">
+            ${pxIcon('coin', 16)} <span>Barrio del Comal</span>
+          </button>
+        </div>
+        <div class="v314-online-char" title="Tu personaje en la sala">
+          ${pxPortrait(activeAvatarDef.id, 28)}
+          <span>${esc(activeAvatarDef.name)}</span>
+        </div>
+      </div>
+
       <div class="v314-seg-row" role="tablist" aria-label="Plaza y Sala Privada">
         <button type="button" role="tab" aria-selected="${tab === 'plaza'}" class="btn btn-compact ${tab === 'plaza' ? 'btn-primary' : 'btn-parchment'}" data-plaza-tab="plaza">Plaza</button>
         <button type="button" role="tab" aria-selected="${tab === 'private'}" class="btn btn-compact ${tab === 'private' ? 'btn-primary' : 'btn-parchment'}" data-plaza-tab="private">Sala Privada</button>

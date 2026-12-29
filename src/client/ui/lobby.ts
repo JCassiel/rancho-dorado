@@ -381,7 +381,11 @@ export function renderLobby(
   const activePreview = opts.tab === 'online'
     ? onlineMode
     : (localModes.find((m) => m.id === opts.selectedMode) ?? localModes[0]);
-  const mapLabel = opts.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave';
+  const mapRoster = roster(opts.map);
+  const activeAvatar = mapRoster.find((a) => a.id === opts.avatar)
+    ?? AVATARS.find((a) => a.id === opts.avatar)
+    ?? mapRoster[0]
+    ?? AVATARS[0];
   const dailyClaimable = getDailyMissions(getDailySeedString()).filter(
     (m) => (opts.profile.dailyMissions.progress[m.id] ?? 0) >= m.target && !opts.profile.dailyMissions.claimed.includes(m.id),
   ).length;
@@ -460,23 +464,76 @@ export function renderLobby(
               </button>
             </div>
 
-            <button
-              type="button"
-              class="mode-selector-btn home-min-mode-btn"
-              id="btn-open-modes"
-              style="--mode-color:${activePreview.color}"
-              aria-haspopup="dialog"
-              aria-label="Modo: ${esc(activePreview.name)}. Cambiar modo de juego"
-            >
-              <span class="msb-ico" style="background:color-mix(in srgb, ${activePreview.color} 16%, #fff5dd);">
-                ${pxIcon(getModeIconName(activePreview.id), 22)}
-              </span>
-              <span class="msb-copy">
-                <span class="msb-title">Modo: <strong>${esc(activePreview.name)}</strong></span>
-                <span class="msb-meta tabular">${esc(activePreview.duration)} · ${esc(mapLabel)}</span>
-              </span>
-              <span class="msb-action">Cambiar</span>
-            </button>
+            <div class="home-setup-block" aria-label="Configuración de partida">
+              <div class="home-map-row" role="group" aria-label="Mapa">
+                <button
+                  type="button"
+                  class="home-map-btn home-map-valle ${opts.map === 'valle' ? 'active' : ''}"
+                  data-home-map="valle"
+                  aria-pressed="${opts.map === 'valle'}"
+                >
+                  <span class="hmb-badge" aria-hidden="true">${pxIcon('barn', 20)}</span>
+                  <span class="hmb-copy">
+                    <span class="hmb-eyebrow">Mapa</span>
+                    <strong>Valle del Agave</strong>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="home-map-btn home-map-mexico ${opts.map === 'mexico' ? 'active' : ''}"
+                  data-home-map="mexico"
+                  aria-pressed="${opts.map === 'mexico'}"
+                >
+                  <span class="hmb-badge" aria-hidden="true">${pxIcon('coin', 20)}</span>
+                  <span class="hmb-copy">
+                    <span class="hmb-eyebrow">Mapa</span>
+                    <strong>Barrio del Comal</strong>
+                  </span>
+                </button>
+              </div>
+
+              <div class="home-setup-pair">
+                <button
+                  type="button"
+                  class="home-setup-card home-setup-mode"
+                  id="btn-open-modes"
+                  style="--mode-color:${activePreview.color}"
+                  aria-haspopup="dialog"
+                  aria-label="Modo: ${esc(activePreview.name)}. Cambiar modo de juego"
+                >
+                  <span class="hsc-head">
+                    <span class="hsc-ico" style="background:color-mix(in srgb, ${activePreview.color} 18%, #fff5dd);">
+                      ${pxIcon(getModeIconName(activePreview.id), 20)}
+                    </span>
+                    <span class="hsc-change">Cambiar</span>
+                  </span>
+                  <span class="hsc-copy">
+                    <span class="hsc-label">Modo</span>
+                    <strong class="hsc-value">${esc(activePreview.name)}</strong>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  class="home-setup-card home-setup-char"
+                  id="btn-open-characters"
+                  style="--p-color:${activeAvatar.color}"
+                  aria-haspopup="dialog"
+                  aria-label="Personaje: ${esc(activeAvatar.name)}. Cambiar personaje"
+                >
+                  <span class="hsc-head">
+                    <span class="hsc-portrait">
+                      ${pxPortrait(activeAvatar.id, 34)}
+                    </span>
+                    <span class="hsc-change">Cambiar</span>
+                  </span>
+                  <span class="hsc-copy">
+                    <span class="hsc-label">Personaje</span>
+                    <strong class="hsc-value">${esc(activeAvatar.name)}</strong>
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -484,7 +541,14 @@ export function renderLobby(
     </div>
   `;
 
+  root.querySelectorAll<HTMLButtonElement>('[data-home-map]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.homeMap as MapId;
+      if (next === 'valle' || next === 'mexico') cb.onMapChange(next);
+    });
+  });
   root.querySelector('#btn-open-modes')?.addEventListener('click', () => cb.onOpenModes?.());
+  root.querySelector('#btn-open-characters')?.addEventListener('click', () => cb.onOpenCharacters?.());
   root.querySelector('#btn-start-local')?.addEventListener('click', cb.onStartLocal);
   root.querySelector('#btn-open-friends-here')?.addEventListener('click', () => cb.onOpenFriendsHere?.());
   root.querySelector('#btn-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
@@ -888,8 +952,22 @@ export function renderFriendsHereModalHtml(opts: {
     `;
   }).join('');
 
+  const fhMapLabel = opts.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave';
+
   return `
     <div class="fh-modal">
+      <section class="fh-step">
+        <h3 class="fh-step-title">Mapa</h3>
+        <div class="inline-map-row" role="group" aria-label="Mapa de la partida">
+          <button type="button" class="inline-map-chip ${opts.map === 'valle' ? 'active' : ''}" data-fh-map="valle" aria-pressed="${opts.map === 'valle'}">
+            ${pxIcon('barn', 16)} <span>Valle del Agave</span>
+          </button>
+          <button type="button" class="inline-map-chip inline-map-mexico ${opts.map === 'mexico' ? 'active' : ''}" data-fh-map="mexico" aria-pressed="${opts.map === 'mexico'}">
+            ${pxIcon('coin', 16)} <span>Barrio del Comal</span>
+          </button>
+        </div>
+      </section>
+
       <section class="fh-step">
         <h3 class="fh-step-title">1. ¿Cuántos juegan aquí?</h3>
         <div class="fh-count-row" role="group" aria-label="Número de jugadores">
@@ -929,7 +1007,7 @@ export function renderFriendsHereModalHtml(opts: {
       ` : ''}
 
       <div class="fh-footer">
-        <small class="fh-mode-note">Modo: <strong>${esc(activeMode.name)}</strong> · Al cambiar de turno verás «Pasa el cel a…»</small>
+        <small class="fh-mode-note">${esc(fhMapLabel)} · Modo: <strong>${esc(activeMode.name)}</strong> · Al cambiar de turno verás «Pasa el cel a…»</small>
         <button type="button" class="btn btn-primary btn-hero fh-start-btn" id="btn-start-friends-here">
           ${pxIcon('users', 22)}
           <span>¡A jugar!</span>
