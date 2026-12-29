@@ -1,5 +1,6 @@
 import { getWeekKey, PLAYER_TITLES } from '../shared/achievements';
 import { AVATARS, BUYABLE_TYPES, tilesFor } from '../shared/board';
+import { SEASON_PASS_TIERS } from '../shared/cosmetics';
 import type { AvatarDef, AvatarId, GameMode, MapId } from '../shared/types';
 import type { CameraMode } from './scene3d/camera';
 export type GraphicsQuality = 'auto' | 'high' | 'medium' | 'low';
@@ -94,6 +95,16 @@ export interface PlayerProfile {
   collectedProperties?: { valle: number[]; mexico: number[] };
   rivalMemory?: Record<string, { winsAgainst: number; lossesAgainst: number }>;
   rivalChallengeLevel?: number;
+  equippedFlag?: string;
+  equippedSkin?: string;
+  ownedCosmetics?: string[];
+  seasonXp?: number;
+  seasonPassClaimed?: number[];
+  blockedUsers?: string[];
+  chatMuted?: boolean;
+  publicName?: string;
+  optInLeaderboard?: boolean;
+  updatedAt?: number;
   settings: ProfileSettings;
 }
 
@@ -111,6 +122,16 @@ export function createDefaultProfile(): PlayerProfile {
     preferredAvatar: 'fox',
     equippedTitle: 'auto',
     equippedEffect: 0,
+    equippedFlag: 'classic',
+    equippedSkin: 'classic',
+    ownedCosmetics: [],
+    seasonXp: 0,
+    seasonPassClaimed: [],
+    blockedUsers: [],
+    chatMuted: false,
+    publicName: '',
+    optInLeaderboard: false,
+    updatedAt: 0,
     seeds: 0,
     dice: 0,
     frame: 0,
@@ -246,6 +267,24 @@ function mergeProfile(parsed: Partial<PlayerProfile>): PlayerProfile {
     rivalChallengeLevel: typeof parsed.rivalChallengeLevel === 'number' && Number.isFinite(parsed.rivalChallengeLevel)
       ? Math.max(0, Math.floor(parsed.rivalChallengeLevel))
       : 0,
+    equippedFlag: typeof parsed.equippedFlag === 'string' && parsed.equippedFlag ? parsed.equippedFlag : 'classic',
+    equippedSkin: typeof parsed.equippedSkin === 'string' && parsed.equippedSkin ? parsed.equippedSkin : 'classic',
+    ownedCosmetics: Array.isArray(parsed.ownedCosmetics)
+      ? Array.from(new Set(parsed.ownedCosmetics.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64)))
+      : [],
+    seasonXp: typeof parsed.seasonXp === 'number' && Number.isFinite(parsed.seasonXp)
+      ? Math.max(0, Math.floor(parsed.seasonXp))
+      : 0,
+    seasonPassClaimed: Array.isArray(parsed.seasonPassClaimed)
+      ? Array.from(new Set(parsed.seasonPassClaimed.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20))).sort((a, b) => a - b)
+      : [],
+    blockedUsers: Array.isArray(parsed.blockedUsers)
+      ? Array.from(new Set(parsed.blockedUsers.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 48))).slice(0, 100)
+      : [],
+    chatMuted: Boolean(parsed.chatMuted),
+    publicName: typeof parsed.publicName === 'string' ? parsed.publicName.slice(0, 24) : '',
+    optInLeaderboard: Boolean(parsed.optInLeaderboard),
+    updatedAt: typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt) ? Math.max(0, Math.floor(parsed.updatedAt)) : 0,
     settings: {
       ...fallback.settings,
       ...(parsed.settings ?? {}),
@@ -564,6 +603,7 @@ export const FRAMES = [
   { id: 'royal', name: 'Hacienda Real', seeds: 75, accent: '#7d3a8c' },
   { id: 'emerald', name: 'Esmeralda', seeds: 100, accent: '#1F8A65' },
   { id: 'legend', name: 'Leyenda', seeds: 160, accent: '#D49B2A' },
+  { id: 'sol_dorado', name: 'Sol Dorado', seeds: 120, accent: '#F6C445' },
 ];
 
 export interface BoardThemeDef {
@@ -849,4 +889,210 @@ export function getNextUnlock(profile: PlayerProfile): {
     summary,
   };
 }
+
+export function addSeasonXp(profile: PlayerProfile, amount: number): PlayerProfile {
+  const delta = Math.max(0, Math.floor(Number(amount) || 0));
+  if (delta <= 0) return profile;
+  return {
+    ...profile,
+    seasonXp: (profile.seasonXp ?? 0) + delta,
+    updatedAt: Date.now(),
+  };
+}
+
+export function buyCosmeticWithSeeds(
+  profile: PlayerProfile,
+  cosmeticId: string,
+  priceSeeds: number,
+): { ok: boolean; profile: PlayerProfile; reason?: string } {
+  const owned = new Set(profile.ownedCosmetics ?? []);
+  if (owned.has(cosmeticId)) {
+    return { ok: true, profile };
+  }
+  const price = Math.max(0, Math.floor(Number(priceSeeds) || 0));
+  if (price === 0) {
+    owned.add(cosmeticId);
+    return {
+      ok: true,
+      profile: { ...profile, ownedCosmetics: Array.from(owned), updatedAt: Date.now() },
+    };
+  }
+  if (profile.seeds < price) {
+    return { ok: false, profile, reason: `Te faltan ${price - profile.seeds} semillas.` };
+  }
+  owned.add(cosmeticId);
+  return {
+    ok: true,
+    profile: {
+      ...profile,
+      seeds: profile.seeds - price,
+      ownedCosmetics: Array.from(owned),
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+export function claimSeasonPassTier(
+  profile: PlayerProfile,
+  tierLevel: number,
+): { ok: boolean; profile: PlayerProfile; rewardLabel?: string; reason?: string } {
+  const tier = SEASON_PASS_TIERS.find((t) => t.level === tierLevel);
+  if (!tier) return { ok: false, profile, reason: 'Nivel de pase inválido.' };
+  const seasonXp = profile.seasonXp ?? 0;
+  if (seasonXp < tier.xpRequired) {
+    return { ok: false, profile, reason: `Requiere ${tier.xpRequired} XP de temporada.` };
+  }
+  const claimed = new Set(profile.seasonPassClaimed ?? []);
+  if (claimed.has(tierLevel)) {
+    return { ok: false, profile, reason: 'Ya reclamaste esta recompensa.' };
+  }
+  claimed.add(tierLevel);
+  const owned = new Set(profile.ownedCosmetics ?? []);
+  let bonusSeeds = tier.freeSeeds ?? 0;
+  if (tier.freeCosmeticId) {
+    if (owned.has(tier.freeCosmeticId)) {
+      bonusSeeds += 20;
+    } else {
+      owned.add(tier.freeCosmeticId);
+    }
+  }
+  return {
+    ok: true,
+    rewardLabel: tier.freeLabel,
+    profile: {
+      ...profile,
+      seeds: profile.seeds + bonusSeeds,
+      ownedCosmetics: Array.from(owned),
+      seasonPassClaimed: Array.from(claimed).sort((a, b) => a - b),
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+export function mergeCloudProfiles(localRaw: PlayerProfile, remoteRaw: PlayerProfile): PlayerProfile {
+  const local = mergeProfile(localRaw);
+  const remote = mergeProfile(remoteRaw);
+  const newer = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0) ? remote : local;
+  const older = newer === remote ? local : remote;
+
+  const unionStr = (a: string[] = [], b: string[] = []) => Array.from(new Set([...a, ...b]));
+  const unionNum = (a: number[] = [], b: number[] = []) =>
+    Array.from(new Set([...a, ...b])).sort((x, y) => x - y);
+
+  // Merge rival memory keeping the highest count per rival
+  const rivalMemory: Record<string, { winsAgainst: number; lossesAgainst: number }> = {};
+  const rivalKeys = unionStr(Object.keys(local.rivalMemory ?? {}), Object.keys(remote.rivalMemory ?? {}));
+  for (const key of rivalKeys) {
+    const lv = local.rivalMemory?.[key] ?? { winsAgainst: 0, lossesAgainst: 0 };
+    const rv = remote.rivalMemory?.[key] ?? { winsAgainst: 0, lossesAgainst: 0 };
+    rivalMemory[key] = {
+      winsAgainst: Math.max(lv.winsAgainst, rv.winsAgainst),
+      lossesAgainst: Math.max(lv.lossesAgainst, rv.lossesAgainst),
+    };
+  }
+
+  // Merge daily missions (keep newest date; if same date, take max progress and union claimed)
+  let dailyMissions = local.dailyMissions;
+  if (remote.dailyMissions.date > local.dailyMissions.date) {
+    dailyMissions = remote.dailyMissions;
+  } else if (remote.dailyMissions.date === local.dailyMissions.date) {
+    const progress: Record<string, number> = {};
+    for (const k of unionStr(Object.keys(local.dailyMissions.progress), Object.keys(remote.dailyMissions.progress))) {
+      progress[k] = Math.max(local.dailyMissions.progress[k] ?? 0, remote.dailyMissions.progress[k] ?? 0);
+    }
+    dailyMissions = {
+      date: local.dailyMissions.date,
+      progress,
+      claimed: unionStr(local.dailyMissions.claimed, remote.dailyMissions.claimed),
+    };
+  }
+
+  // Merge weekly missions (same logic)
+  const lw = local.weeklyMissions ?? { week: getWeekKey(), progress: {}, claimed: [] };
+  const rw = remote.weeklyMissions ?? { week: getWeekKey(), progress: {}, claimed: [] };
+  let weeklyMissions = lw;
+  if (rw.week > lw.week) {
+    weeklyMissions = rw;
+  } else if (rw.week === lw.week) {
+    const progress: Record<string, number> = {};
+    for (const k of unionStr(Object.keys(lw.progress), Object.keys(rw.progress))) {
+      progress[k] = Math.max(lw.progress[k] ?? 0, rw.progress[k] ?? 0);
+    }
+    weeklyMissions = {
+      week: lw.week,
+      progress,
+      claimed: unionStr(lw.claimed, rw.claimed),
+    };
+  }
+
+  // Merge daily play streak
+  const ls = local.dailyPlayStreak ?? { lastDate: '', count: 0, best: 0 };
+  const rs = remote.dailyPlayStreak ?? { lastDate: '', count: 0, best: 0 };
+  const streakLatest = rs.lastDate > ls.lastDate ? rs : ls;
+  const dailyPlayStreak: DailyPlayStreak = {
+    lastDate: streakLatest.lastDate,
+    count: rs.lastDate === ls.lastDate ? Math.max(ls.count, rs.count) : streakLatest.count,
+    best: Math.max(ls.best, rs.best, ls.count, rs.count),
+  };
+
+  // Deduplicate and merge match history (newest first, max 20)
+  const historyMap = new Map<string, MatchRecord>();
+  for (const h of [...(newer.matchHistory ?? []), ...(older.matchHistory ?? [])]) {
+    const key = `${h.date}|${h.mode}|${h.map}|${h.netWorth}|${h.rounds}|${h.won ? 1 : 0}`;
+    if (!historyMap.has(key)) historyMap.set(key, h);
+  }
+  const matchHistory = Array.from(historyMap.values())
+    .sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0))
+    .slice(0, 20);
+
+  return {
+    ...newer,
+    playerName: newer.playerName || older.playerName || '',
+    publicName: newer.publicName || older.publicName || '',
+    optInLeaderboard: Boolean(local.optInLeaderboard || remote.optInLeaderboard),
+    seeds: Math.max(local.seeds, remote.seeds),
+    xp: Math.max(local.xp, remote.xp),
+    seasonXp: Math.max(local.seasonXp ?? 0, remote.seasonXp ?? 0),
+    gamesPlayed: Math.max(local.gamesPlayed, remote.gamesPlayed),
+    wins: Math.max(local.wins, remote.wins),
+    bestNetWorth: Math.max(local.bestNetWorth, remote.bestNetWorth),
+    currentStreak: Math.max(local.currentStreak, remote.currentStreak),
+    bestStreak: Math.max(local.bestStreak, remote.bestStreak),
+    dailyBestScore:
+      remote.dailyBestDate > local.dailyBestDate
+        ? remote.dailyBestScore
+        : remote.dailyBestDate < local.dailyBestDate
+          ? local.dailyBestScore
+          : Math.max(local.dailyBestScore, remote.dailyBestScore),
+    dailyBestDate: remote.dailyBestDate > local.dailyBestDate ? remote.dailyBestDate : local.dailyBestDate,
+    tutorialSeen: Boolean(local.tutorialSeen || remote.tutorialSeen),
+    unlockedAchievements: unionStr(local.unlockedAchievements, remote.unlockedAchievements),
+    discoveredSecrets: unionStr(local.discoveredSecrets, remote.discoveredSecrets),
+    ownedCosmetics: unionStr(local.ownedCosmetics, remote.ownedCosmetics),
+    seasonPassClaimed: unionNum(local.seasonPassClaimed, remote.seasonPassClaimed),
+    blockedUsers: unionStr(local.blockedUsers, remote.blockedUsers).slice(0, 100),
+    collectedProperties: {
+      valle: unionNum(local.collectedProperties?.valle, remote.collectedProperties?.valle),
+      mexico: unionNum(local.collectedProperties?.mexico, remote.collectedProperties?.mexico),
+    },
+    stats: {
+      propertiesBought: Math.max(local.stats.propertiesBought, remote.stats.propertiesBought),
+      rentCollected: Math.max(local.stats.rentCollected, remote.stats.rentCollected),
+      timesPassedStart: Math.max(local.stats.timesPassedStart, remote.stats.timesPassedStart),
+      tradesCompleted: Math.max(local.stats.tradesCompleted, remote.stats.tradesCompleted),
+      buildsDone: Math.max(local.stats.buildsDone, remote.stats.buildsDone),
+      auctionsWon: Math.max(local.stats.auctionsWon, remote.stats.auctionsWon),
+      jailEscapes: Math.max(local.stats.jailEscapes ?? 0, remote.stats.jailEscapes ?? 0),
+      jackpotsWon: Math.max(local.stats.jackpotsWon ?? 0, remote.stats.jackpotsWon ?? 0),
+    },
+    dailyMissions,
+    weeklyMissions,
+    dailyPlayStreak,
+    matchHistory,
+    rivalMemory,
+    rivalChallengeLevel: Math.max(local.rivalChallengeLevel ?? 0, remote.rivalChallengeLevel ?? 0),
+    updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
+  };
+}
+
 

@@ -36,11 +36,19 @@ export function clearSession(): void {
   }
 }
 
-export async function createRoom(config?: Partial<GameConfig>): Promise<{ code: string }> {
+export async function createRoom(
+  config?: Partial<GameConfig>,
+  meta?: { isPublic?: boolean; hostName?: string; hostAvatar?: string },
+): Promise<{ code: string }> {
+  const payload: Record<string, unknown> = {};
+  if (config) payload.config = config;
+  if (meta?.isPublic) payload.isPublic = true;
+  if (meta?.hostName) payload.hostName = meta.hostName;
+  if (meta?.hostAvatar) payload.hostAvatar = meta.hostAvatar;
   const res = await fetch('/api/rooms', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(config ? { config } : {}),
+    body: JSON.stringify(payload),
   });
   const data = (await res.json()) as { code?: string; error?: string };
   if (!res.ok || !data.code) {

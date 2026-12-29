@@ -54,10 +54,56 @@ import {
   renderWinnerHtml,
 } from './ui/controls';
 import { renderCharactersModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
+import {
+  renderAccountModalHtml,
+  renderLeaderboardModalHtml,
+  renderPlazaContentHtml,
+  renderShopAndPassModalHtml,
+  type ShopCategory,
+  type ShopTab,
+} from './ui/hubModals';
 import { renderAchievementsModalHtml, renderSettingsModalHtml, renderTradeModalHtml } from './ui/modals';
 import { BOT_PERSONALITY_META, getBotPersonality, getRivalMemoryLine } from '../shared/bots';
 import { getModeIconName, getSeasonIconName, getWeatherIconName, pxIcon, pxPortrait, type PixelIconName } from './ui/pixelArt';
 import { renderTutorialHtml, TUTORIAL_STEPS } from './ui/tutorial';
+import {
+  addSeasonXp,
+  buyCosmeticWithSeeds,
+  claimSeasonPassTier,
+  getAlbumStats,
+  getLevelFromXp,
+  mergeCloudProfiles,
+} from './progression';
+import {
+  claimWeeklyReward,
+  deleteAccountConfirmed,
+  fetchAccountProviders,
+  fetchCurrentAccount,
+  fetchLeaderboard,
+  fetchPlaza,
+  findFriendByCode,
+  loadAccountSession,
+  loginWithCode,
+  logoutAccount,
+  registerAccount,
+  reportMatchComplete,
+  requestQuickMatch,
+  sendPlazaChat,
+  sendPlazaHeartbeat,
+  syncProfileToCloud,
+  updateAccountSettings,
+} from './hubClient';
+import {
+  getLeagueForLevel,
+  type AccountProvidersResponse,
+  type AccountSummary,
+  type LeaderboardMetric,
+  type LeaderboardResponse,
+  type LeaderboardScope,
+  type LeagueId,
+  type PlazaSnapshot,
+} from '../shared/hubTypes';
+import { EMOTES, isCosmeticOwned } from '../shared/cosmetics';
 
 type ModalType =
   | null
@@ -75,7 +121,11 @@ type ModalType =
   | 'settings'
   | 'tutorial'
   | 'modes'
-  | 'characters';
+  | 'characters'
+  | 'account'
+  | 'leaderboard'
+  | 'plaza'
+  | 'shop';
 
 const QUICK_EMOTES = ['👍', '😄', '🎉', '😅', '🤝', '😮'] as const;
 const DEFAULT_HOUSE_RULES: HouseRules = {
@@ -173,6 +223,26 @@ let gameShellMounted = false;
 let isAutoFollowing = true;
 let fxLayerEl: HTMLElement | null = null;
 let diceLayerEl: HTMLElement | null = null;
+
+// v3.14.0 Hub state (account, leaderboard, plaza, shop/pass)
+let currentAccount: AccountSummary | null = loadAccountSession()?.account ?? null;
+let accountProviders: AccountProvidersResponse | null = null;
+let accountNewRecoveryCode: string | null = null;
+let accountConfirmDelete = false;
+let accountBusy = false;
+let accountError: string | null = null;
+let lbScope: LeaderboardScope = 'global';
+let lbMetric: LeaderboardMetric = 'xp';
+let lbLeague: LeagueId | 'all' = 'all';
+let lbData: LeaderboardResponse | null = null;
+let lbLoading = false;
+let lbError: string | null = null;
+let plazaData: PlazaSnapshot | null = null;
+let plazaLoading = false;
+let plazaBusy = false;
+let shopTab: ShopTab = 'pass';
+let shopCategory: ShopCategory = 'flags';
+let matchStartedAt = Date.now();
 let hudLayerEl: HTMLElement | null = null;
 let modalLayerEl: HTMLElement | null = null;
 let returnFocus = '';
@@ -829,7 +899,31 @@ function handleIncomingState(nextState: GameState): void {
           winnerName: winnerObj?.name ?? (state.winnerTeam ? `Equipo ${state.winnerTeam === 'sol' ? 'Sol' : 'Río'}` : 'Empate'),
         });
         profile = recordMissionProgress(profile, 'play_game', 1);
+        profile = addSeasonXp(profile, won ? 110 : 50);
         saveProfile(profile);
+        if (currentAccount) {
+          const durationSec = Math.max(5, Math.round((Date.now() - matchStartedAt) / 1000));
+          const albumCount = getAlbumStats(profile).totalCount;
+          const matchId = `m_${state.roomCode || 'local'}_${Date.now()}`;
+          void syncProfileToCloud(profile).then((synced) => {
+            if (synced) {
+              currentAccount = synced.account;
+              profile = mergeCloudProfiles(profile, synced.profile);
+              saveProfile(profile);
+            }
+            return reportMatchComplete({
+              matchId,
+              mode: state!.config.mode,
+              map: state!.config.map ?? 'valle',
+              won: Boolean(won),
+              rounds: Math.max(1, state!.roundNumber),
+              durationSec,
+              xpEarned: matchXp,
+              albumCount,
+              roomCode: !localCtrl ? (state!.roomCode || undefined) : undefined,
+            });
+          });
+        }
       }
     }
 
@@ -1420,9 +1514,15 @@ function renderModalHtml(): string {
       'Qué bonito clima',
       'Gran partida',
     ];
+    const unlockedEmoteChars = EMOTES.filter((e) =>
+      isCosmeticOwned(`emote:${e.id}`, profile.ownedCosmetics ?? [], e.shopSeeds, profile.seeds),
+    ).map((e) => e.emoji);
+    const allEmotes = Array.from(new Set([...QUICK_EMOTES, ...unlockedEmoteChars]));
+    const blockedChat = new Set(profile.blockedUsers ?? []);
+    const visibleChat = state.chat.filter((c) => !blockedChat.has(c.playerId) && !blockedChat.has(c.playerName));
     body = `
       <div class="emote-bar" aria-label="Reacciones rápidas">
-        ${QUICK_EMOTES.map((em) => `<button type="button" class="emote-btn" data-emote="${esc(em)}" aria-label="Enviar reacción ${esc(em)}">${esc(em)}</button>`).join('')}
+        ${allEmotes.map((em) => `<button type="button" class="emote-btn" data-emote="${esc(em)}" aria-label="Enviar reacción ${esc(em)}">${esc(em)}</button>`).join('')}
       </div>
       <div class="quick-chat-grid">
         ${quickPhrases
@@ -1431,21 +1531,23 @@ function renderModalHtml(): string {
       </div>
       <div class="chat-feed">
         ${
-          state.chat.length === 0
-            ? `<div class="parchment-notice">${pxIcon('chat', 18)} <span>Saluda a tus vecinos en la plaza.</span></div>`
-            : state.chat
-                .map((c) => {
-                  const sender = state?.players.find((p) => p.id === c.playerId);
-                  return `
-                  <div class="chat-bubble ${c.playerId === myPlayerId ? 'is-me' : ''}">
-                    <span class="cb-avatar">${sender ? pxPortrait(sender.avatar, 28) : pxIcon('users', 20)}</span>
-                    <div class="cb-content">
-                      <strong>${esc(c.playerName)}</strong>
-                      <p>${esc(c.text)}</p>
-                    </div>
-                  </div>`;
-                })
-                .join('')
+          profile.chatMuted
+            ? `<div class="parchment-notice">${pxIcon('soundOff', 18)} <span>Chat silenciado. Puedes reactivarlo desde la Plaza.</span></div>`
+            : visibleChat.length === 0
+              ? `<div class="parchment-notice">${pxIcon('chat', 18)} <span>Saluda a tus vecinos en la plaza.</span></div>`
+              : visibleChat
+                  .map((c) => {
+                    const sender = state?.players.find((p) => p.id === c.playerId);
+                    return `
+                    <div class="chat-bubble ${c.playerId === myPlayerId ? 'is-me' : ''}">
+                      <span class="cb-avatar">${sender ? pxPortrait(sender.avatar, 28) : pxIcon('users', 20)}</span>
+                      <div class="cb-content">
+                        <strong>${esc(c.playerName)}</strong>
+                        <p>${esc(c.text)}</p>
+                      </div>
+                    </div>`;
+                  })
+                  .join('')
         }
       </div>
       <form id="chat-form" class="chat-form">
@@ -1453,13 +1555,57 @@ function renderModalHtml(): string {
         <button class="btn btn-primary" type="submit">Enviar</button>
       </form>
     `;
+  } else if (activeModal === 'account') {
+    titleIcon = 'shield';
+    title = 'Cuenta y Nube';
+    body = renderAccountModalHtml({
+      profile,
+      account: currentAccount,
+      providers: accountProviders,
+      newRecoveryCode: accountNewRecoveryCode,
+      confirmDelete: accountConfirmDelete,
+      busy: accountBusy,
+      avatar,
+      error: accountError,
+    });
+  } else if (activeModal === 'leaderboard') {
+    titleIcon = 'trophy';
+    title = 'Tabla de Posiciones';
+    body = renderLeaderboardModalHtml({
+      data: lbData,
+      scope: lbScope,
+      metric: lbMetric,
+      league: lbLeague,
+      account: currentAccount,
+      profile,
+      loading: lbLoading,
+      error: lbError,
+    });
+  } else if (activeModal === 'plaza') {
+    titleIcon = 'globe';
+    title = 'Plaza del Valle';
+    body = renderPlazaContentHtml({
+      plaza: plazaData,
+      profile,
+      account: currentAccount,
+      busy: plazaBusy,
+      loading: plazaLoading,
+    });
+  } else if (activeModal === 'shop') {
+    titleIcon = 'gift';
+    title = 'Tienda y Pase Gratis';
+    body = renderShopAndPassModalHtml({
+      profile,
+      tab: shopTab,
+      category: shopCategory,
+    });
   }
 
   const isCardModal = activeModal === 'card' || activeModal === 'event';
   const isTileModal = activeModal === 'tile';
   const isModesModal = activeModal === 'modes';
   const isCharsModal = activeModal === 'characters';
-  const showBackBtn = ['modes', 'characters', 'achievements', 'settings', 'rules', 'tutorial'].includes(activeModal ?? '');
+  const showBackBtn = ['modes', 'characters', 'achievements', 'settings', 'rules', 'tutorial', 'account', 'leaderboard', 'plaza', 'shop'].includes(activeModal ?? '');
   return `
     <div class="modal-backdrop${isCardModal ? ' is-card-backdrop' : ''}${isModesModal ? ' is-modes-backdrop' : ''}" id="modal-backdrop">
       <div class="modal-sheet${isCardModal ? ' is-card-sheet' : ''}${isTileModal ? ' is-tile-sheet' : ''}${isModesModal ? ' is-modes-sheet' : ''}${isCharsModal ? ' is-characters-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -1496,7 +1642,517 @@ function closeModal(): void {
   else renderLobbyView();
 }
 
+function refreshCurrentView(): void {
+  if (gameShellMounted) renderHudAndModal();
+  else renderLobbyView();
+}
+
+function triggerCloudSyncQuiet(): void {
+  if (!currentAccount) return;
+  void syncProfileToCloud(profile).then((res) => {
+    if (!res) return;
+    currentAccount = res.account;
+    profile = mergeCloudProfiles(profile, res.profile);
+    saveProfile(profile);
+  });
+}
+
+async function loadLeaderboardView(): Promise<void> {
+  lbLoading = true;
+  lbError = null;
+  if (activeModal === 'leaderboard') refreshCurrentView();
+  try {
+    lbData = await fetchLeaderboard({ scope: lbScope, metric: lbMetric, league: lbLeague });
+  } catch (err) {
+    lbError = err instanceof Error ? err.message : 'No se pudo cargar la tabla.';
+  } finally {
+    lbLoading = false;
+    if (activeModal === 'leaderboard') refreshCurrentView();
+  }
+}
+
+async function loadPlazaView(): Promise<void> {
+  plazaLoading = true;
+  if (activeModal === 'plaza') refreshCurrentView();
+  try {
+    await sendPlazaHeartbeat({
+      name: currentAccount?.publicName || name || 'Invitado',
+      avatar,
+      frame: String(profile.frame ?? 0),
+      friendCode: currentAccount?.friendCode,
+      roomCode: roomCode ?? undefined,
+    });
+    plazaData = await fetchPlaza();
+  } catch {
+    // keep previous snapshot
+  } finally {
+    plazaLoading = false;
+    if (activeModal === 'plaza') refreshCurrentView();
+  }
+}
+
+function openAccountModal(): void {
+  accountError = null;
+  accountConfirmDelete = false;
+  activeModal = 'account';
+  refreshCurrentView();
+  if (!accountProviders) {
+    void fetchAccountProviders().then((p) => {
+      accountProviders = p;
+      if (activeModal === 'account') refreshCurrentView();
+    });
+  }
+}
+
+function openLeaderboardModal(): void {
+  const myLeague = getLeagueForLevel(getLevelFromXp(profile.xp).level);
+  lbLeague = myLeague.id;
+  activeModal = 'leaderboard';
+  void loadLeaderboardView();
+}
+
+function openPlazaModal(): void {
+  activeModal = 'plaza';
+  void loadPlazaView();
+}
+
+function openShopModal(): void {
+  activeModal = 'shop';
+  refreshCurrentView();
+}
+
+function bindHubModalEvents(container: HTMLElement): void {
+  if (activeModal === 'account') {
+    container.querySelector('#btn-copy-recovery-code')?.addEventListener('click', () => {
+      const code = accountNewRecoveryCode || '';
+      if (!code) return;
+      navigator.clipboard?.writeText(code).then(
+        () => showToast('Código de recuperación copiado.', 'good', 'copy'),
+        () => showToast(`Código: ${code}`, 'info', 'copy'),
+      );
+    });
+    container.querySelector('#btn-copy-friend-code-acc')?.addEventListener('click', () => {
+      const code = currentAccount?.friendCode || '';
+      if (!code) return;
+      navigator.clipboard?.writeText(code).then(
+        () => showToast(`Código de amigo ${code} copiado.`, 'good', 'copy'),
+        () => showToast(`Código: ${code}`, 'info', 'copy'),
+      );
+    });
+    container.querySelector('#btn-register-account')?.addEventListener('click', async () => {
+      const pubInput = container.querySelector<HTMLInputElement>('#input-reg-public-name');
+      const optInput = container.querySelector<HTMLInputElement>('#chk-reg-optin');
+      const publicName = (pubInput?.value ?? name).trim();
+      const optInLeaderboard = Boolean(optInput?.checked && publicName.length > 0);
+      accountBusy = true;
+      accountError = null;
+      refreshCurrentView();
+      try {
+        const res = await registerAccount({
+          publicName,
+          avatar,
+          optInLeaderboard,
+          profile: { ...profile, publicName, optInLeaderboard, updatedAt: Date.now() },
+        });
+        currentAccount = res.account;
+        accountNewRecoveryCode = res.recoveryCode;
+        profile = mergeCloudProfiles(profile, res.profile);
+        saveProfile(profile);
+        if (publicName && !name.trim()) name = publicName;
+        showToast('¡Cuenta creada! Guarda tu código de recuperación.', 'achievement', 'shield');
+      } catch (err) {
+        accountError = err instanceof Error ? err.message : 'No se pudo crear la cuenta.';
+      } finally {
+        accountBusy = false;
+        refreshCurrentView();
+      }
+    });
+    container.querySelector('#btn-login-account')?.addEventListener('click', async () => {
+      const codeInput = container.querySelector<HTMLInputElement>('#input-login-recovery-code');
+      const code = (codeInput?.value ?? '').trim();
+      if (!code) {
+        accountError = 'Escribe tu código MB-XXXX-XXXX-XXXX.';
+        refreshCurrentView();
+        return;
+      }
+      accountBusy = true;
+      accountError = null;
+      refreshCurrentView();
+      try {
+        const res = await loginWithCode(code, profile);
+        currentAccount = res.account;
+        accountNewRecoveryCode = null;
+        profile = mergeCloudProfiles(profile, res.profile);
+        saveProfile(profile);
+        if (res.account.publicName) name = res.account.publicName;
+        showToast('¡Cuenta conectada! Progreso sincronizado.', 'good', 'shield');
+      } catch (err) {
+        accountError = err instanceof Error ? err.message : 'No se pudo entrar.';
+      } finally {
+        accountBusy = false;
+        refreshCurrentView();
+      }
+    });
+    container.querySelector('#btn-save-account-settings')?.addEventListener('click', async () => {
+      const pubInput = container.querySelector<HTMLInputElement>('#input-account-public-name');
+      const optInput = container.querySelector<HTMLInputElement>('#chk-account-optin');
+      accountBusy = true;
+      accountError = null;
+      refreshCurrentView();
+      try {
+        const res = await updateAccountSettings({
+          publicName: (pubInput?.value ?? '').trim(),
+          optInLeaderboard: Boolean(optInput?.checked),
+          avatar,
+        });
+        currentAccount = res.account;
+        profile = mergeCloudProfiles(profile, res.profile);
+        saveProfile(profile);
+        showToast('Preferencias de cuenta guardadas.', 'good', 'check');
+      } catch (err) {
+        accountError = err instanceof Error ? err.message : 'No se pudo guardar.';
+      } finally {
+        accountBusy = false;
+        refreshCurrentView();
+      }
+    });
+    container.querySelector('#btn-sync-account-now')?.addEventListener('click', async () => {
+      accountBusy = true;
+      accountError = null;
+      refreshCurrentView();
+      const res = await syncProfileToCloud(profile);
+      accountBusy = false;
+      if (res) {
+        currentAccount = res.account;
+        profile = mergeCloudProfiles(profile, res.profile);
+        saveProfile(profile);
+        showToast('Progreso sincronizado en la nube.', 'good', 'check');
+      } else {
+        accountError = 'No se pudo sincronizar ahora.';
+      }
+      refreshCurrentView();
+    });
+    container.querySelector('#btn-logout-account')?.addEventListener('click', async () => {
+      accountBusy = true;
+      refreshCurrentView();
+      await logoutAccount();
+      currentAccount = null;
+      accountNewRecoveryCode = null;
+      accountConfirmDelete = false;
+      accountBusy = false;
+      showToast('Sesión cerrada. Tu progreso local sigue aquí.', 'info', 'door');
+      refreshCurrentView();
+    });
+    container.querySelector('#btn-delete-account-step1')?.addEventListener('click', () => {
+      accountConfirmDelete = true;
+      refreshCurrentView();
+    });
+    container.querySelector('#btn-delete-account-cancel')?.addEventListener('click', () => {
+      accountConfirmDelete = false;
+      refreshCurrentView();
+    });
+    container.querySelector('#btn-delete-account-confirm')?.addEventListener('click', async () => {
+      accountBusy = true;
+      refreshCurrentView();
+      try {
+        await deleteAccountConfirmed();
+        currentAccount = null;
+        accountNewRecoveryCode = null;
+        accountConfirmDelete = false;
+        showToast('Cuenta y datos en la nube borrados.', 'info', 'cross');
+      } catch (err) {
+        accountError = err instanceof Error ? err.message : 'No se pudo borrar.';
+      } finally {
+        accountBusy = false;
+        refreshCurrentView();
+      }
+    });
+  }
+
+  if (activeModal === 'leaderboard') {
+    container.querySelectorAll<HTMLButtonElement>('[data-lb-scope]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        lbScope = btn.dataset.lbScope === 'weekly' ? 'weekly' : 'global';
+        void loadLeaderboardView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-lb-metric]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.lbMetric;
+        lbMetric = m === 'wins' || m === 'album' ? m : 'xp';
+        void loadLeaderboardView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-lb-league]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        lbLeague = (btn.dataset.lbLeague || 'all') as LeagueId | 'all';
+        void loadLeaderboardView();
+      });
+    });
+    container.querySelector('#btn-claim-weekly-lb')?.addEventListener('click', async () => {
+      try {
+        const res = await claimWeeklyReward();
+        profile = mergeCloudProfiles(profile, res.profile);
+        saveProfile(profile);
+        audio.playAchievement();
+        showToast(`¡Premio semanal! +${res.seeds} sem. · +${res.xp} XP`, 'achievement', 'gift');
+        void loadLeaderboardView();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Sin premio disponible.', 'info', 'warning');
+      }
+    });
+    container.querySelector('#btn-lb-enable-optin')?.addEventListener('click', async () => {
+      try {
+        const fallbackName = currentAccount?.publicName || name.trim() || 'Jugador Bravío';
+        const res = await updateAccountSettings({ publicName: fallbackName, optInLeaderboard: true });
+        currentAccount = res.account;
+        profile = mergeCloudProfiles(profile, res.profile);
+        saveProfile(profile);
+        showToast('¡Listo! Ya apareces en tu liga.', 'good', 'trophy');
+        void loadLeaderboardView();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'No se pudo activar.', 'info', 'warning');
+      }
+    });
+    container.querySelector('#btn-lb-open-account')?.addEventListener('click', () => {
+      openAccountModal();
+    });
+  }
+
+  if (activeModal === 'plaza') {
+    container.querySelector('#btn-plaza-refresh')?.addEventListener('click', () => void loadPlazaView());
+    container.querySelector('#btn-plaza-quick-match')?.addEventListener('click', async () => {
+      plazaBusy = true;
+      refreshCurrentView();
+      try {
+        const res = await requestQuickMatch({
+          mode: selectedMode === 'online' ? 'classic' : selectedMode,
+          map: selectedMap,
+          hostName: currentAccount?.publicName || name || 'Anfitrión',
+          hostAvatar: avatar,
+        });
+        activeModal = null;
+        roomCode = res.code;
+        joinCode = res.code;
+        showToast(res.action === 'join' ? `Uniéndote a sala ${res.code}...` : `Sala pública ${res.code} creada.`, 'good', 'globe');
+        connectToRoom(res.code, 'join');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Error en partida rápida.', 'info', 'warning');
+      } finally {
+        plazaBusy = false;
+      }
+    });
+    container.querySelector('#btn-plaza-create-public')?.addEventListener('click', async () => {
+      plazaBusy = true;
+      refreshCurrentView();
+      try {
+        const created = await createRoom(
+          { mode: selectedMode === 'online' ? 'classic' : selectedMode, map: selectedMap, botDifficulty, houseRules },
+          { isPublic: true, hostName: currentAccount?.publicName || name || 'Anfitrión', hostAvatar: avatar },
+        );
+        activeModal = null;
+        roomCode = created.code;
+        joinCode = created.code;
+        showToast(`Sala pública ${created.code} abierta.`, 'good', 'globe');
+        connectToRoom(created.code, 'join');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'No se pudo crear la sala.', 'info', 'warning');
+      } finally {
+        plazaBusy = false;
+      }
+    });
+    container.querySelector('#btn-copy-my-friend-code')?.addEventListener('click', () => {
+      const code = currentAccount?.friendCode || '';
+      if (!code) return;
+      navigator.clipboard?.writeText(code).then(
+        () => showToast(`Código de amigo ${code} copiado.`, 'good', 'copy'),
+        () => showToast(`Código: ${code}`, 'info', 'copy'),
+      );
+    });
+    container.querySelector('#btn-join-friend-code')?.addEventListener('click', async () => {
+      const code = container.querySelector<HTMLInputElement>('#input-friend-code')?.value.trim() || '';
+      if (!code) return;
+      try {
+        const res = await findFriendByCode(code);
+        if (!res.found) {
+          showToast('Código de amigo no encontrado.', 'info', 'warning');
+          return;
+        }
+        if (res.roomCode) {
+          activeModal = null;
+          joinCode = res.roomCode;
+          roomCode = res.roomCode;
+          showToast(`Uniéndote a la sala de ${res.publicName || 'tu amigo'} (${res.roomCode}).`, 'good', 'users');
+          connectToRoom(res.roomCode, 'join');
+        } else {
+          showToast(`${res.publicName || 'Tu amigo'} ${res.online ? 'está en la plaza' : 'no está en sala ahora'}.`, 'info', 'users');
+        }
+      } catch {
+        showToast('No se pudo buscar el código.', 'info', 'warning');
+      }
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-plaza-join]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const code = btn.dataset.plazaJoin;
+        if (!code) return;
+        activeModal = null;
+        joinCode = code;
+        roomCode = code;
+        connectToRoom(code, 'join');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-plaza-spectate]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const code = btn.dataset.plazaSpectate;
+        if (!code) return;
+        activeModal = null;
+        joinCode = code;
+        roomCode = code;
+        connectToRoom(code, 'spectate');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-plaza-ai-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = (btn.dataset.plazaAiMode || 'duel') as GameMode;
+        selectedMode = mode;
+        pickedMode = mode;
+        lobbyTab = 'local';
+        activeModal = null;
+        matchStartedAt = Date.now();
+        requestNewGame();
+      });
+    });
+    container.querySelector('#btn-plaza-mute-chat')?.addEventListener('click', () => {
+      profile = { ...profile, chatMuted: !profile.chatMuted, updatedAt: Date.now() };
+      saveProfile(profile);
+      refreshCurrentView();
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-plaza-block]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.plazaBlock;
+        if (!uid) return;
+        const set = new Set(profile.blockedUsers ?? []);
+        set.add(uid);
+        profile = { ...profile, blockedUsers: Array.from(set), updatedAt: Date.now() };
+        saveProfile(profile);
+        showToast('Usuario silenciado en el chat.', 'info', 'shield');
+        refreshCurrentView();
+      });
+    });
+    container.querySelector('#btn-plaza-unblock-all')?.addEventListener('click', () => {
+      profile = { ...profile, blockedUsers: [], updatedAt: Date.now() };
+      saveProfile(profile);
+      showToast('Lista de bloqueados limpiada.', 'good', 'check');
+      refreshCurrentView();
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-plaza-emote]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const emoteId = btn.dataset.plazaEmote || '';
+        const text = btn.dataset.plazaEmoteText || emoteId;
+        const res = await sendPlazaChat({
+          senderName: currentAccount?.publicName || name || 'Vecino',
+          avatar,
+          text,
+          emoteId,
+        });
+        if (res.ok) void loadPlazaView();
+        else showToast(res.error || 'Espera un momento.', 'info', 'clock');
+      });
+    });
+    container.querySelector('#form-plaza-chat')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = container.querySelector<HTMLInputElement>('#input-plaza-chat');
+      const text = (input?.value ?? '').trim();
+      if (!text) return;
+      const res = await sendPlazaChat({
+        senderName: currentAccount?.publicName || name || 'Vecino',
+        avatar,
+        text,
+      });
+      if (res.ok) {
+        if (input) input.value = '';
+        void loadPlazaView();
+      } else {
+        showToast(res.error || 'No se pudo enviar.', 'info', 'warning');
+      }
+    });
+  }
+
+  if (activeModal === 'shop') {
+    container.querySelectorAll<HTMLButtonElement>('[data-shop-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        shopTab = (btn.dataset.shopTab || 'pass') as ShopTab;
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-shop-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        shopCategory = (btn.dataset.shopCat || 'flags') as ShopCategory;
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-buy-cosmetic]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.buyCosmetic || '';
+        const price = Number(btn.dataset.buyPrice) || 0;
+        const kind = btn.dataset.buyKind || '';
+        const raw = btn.dataset.buyRaw || '';
+        const res = buyCosmeticWithSeeds(profile, id, price);
+        if (!res.ok) {
+          showToast(res.reason || 'Faltan semillas.', 'info', 'warning');
+          return;
+        }
+        profile = res.profile;
+        if (kind === 'flag' && raw) profile.equippedFlag = raw;
+        if (kind === 'skin' && raw) profile.equippedSkin = raw;
+        saveProfile(profile);
+        triggerCloudSyncQuiet();
+        audio.playAchievement();
+        showToast('¡Cosmético desbloqueado y equipado!', 'achievement', 'gift');
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-equip-flag]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        profile = { ...profile, equippedFlag: btn.dataset.equipFlag || 'classic', updatedAt: Date.now() };
+        saveProfile(profile);
+        triggerCloudSyncQuiet();
+        audio.playClick();
+        showToast('Bandera equipada.', 'good', 'flag');
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-equip-skin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        profile = { ...profile, equippedSkin: btn.dataset.equipSkin || 'classic', updatedAt: Date.now() };
+        saveProfile(profile);
+        triggerCloudSyncQuiet();
+        audio.playClick();
+        showToast('Skin equipada.', 'good', 'star');
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-claim-pass-tier]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tier = Number(btn.dataset.claimPassTier) || 0;
+        const res = claimSeasonPassTier(profile, tier);
+        if (!res.ok) {
+          showToast(res.reason || 'No disponible aún.', 'info', 'warning');
+          return;
+        }
+        profile = res.profile;
+        saveProfile(profile);
+        triggerCloudSyncQuiet();
+        audio.playAchievement();
+        showToast(`¡Pase Niv. ${tier}! ${res.rewardLabel ?? ''}`, 'achievement', 'gift');
+        refreshCurrentView();
+      });
+    });
+  }
+}
+
 function bindModalEvents(container: HTMLElement): void {
+  bindHubModalEvents(container);
   container.onkeydown = event => {
     if (event.key === 'Escape' && !handoff && state?.phase !== 'finished') closeModal();
   };
@@ -2260,6 +2916,7 @@ function renderLobbyView(): void {
       isSpectator,
       connected,
       profile,
+      accountName: currentAccount ? (currentAccount.publicName || 'Cuenta') : null,
       muted: audio.getSettings().muted,
     },
     {
@@ -2407,20 +3064,26 @@ function renderLobbyView(): void {
           root.querySelector('#album-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 40);
       },
+      onOpenAccount: openAccountModal,
+      onOpenLeaderboard: openLeaderboardModal,
+      onOpenPlaza: openPlazaModal,
+      onOpenShop: openShopModal,
       onClaimDailyMission: (id, xp, seeds) => {
         audio.unlock();
         audio.playAchievement();
-        profile = claimMissionReward(profile, id, xp, seeds);
+        profile = addSeasonXp(claimMissionReward(profile, id, xp, seeds), 40);
         saveProfile(profile);
-        showToast(`¡Misión diaria reclamada! +${xp} XP · +${seeds} sem.`, 'achievement', 'gift');
+        triggerCloudSyncQuiet();
+        showToast(`¡Misión diaria reclamada! +${xp} XP · +${seeds} sem. · +40 Temp.`, 'achievement', 'gift');
         renderLobbyView();
       },
       onClaimWeeklyMission: (id, xp, seeds) => {
         audio.unlock();
         audio.playAchievement();
-        profile = claimWeeklyMissionReward(profile, id, xp, seeds);
+        profile = addSeasonXp(claimWeeklyMissionReward(profile, id, xp, seeds), 90);
         saveProfile(profile);
-        showToast(`¡Misión semanal reclamada! +${xp} XP · +${seeds} sem.`, 'achievement', 'gift');
+        triggerCloudSyncQuiet();
+        showToast(`¡Misión semanal reclamada! +${xp} XP · +${seeds} sem. · +90 Temp.`, 'achievement', 'gift');
         renderLobbyView();
       },
       onOpenTutorial: () => {
@@ -3027,6 +3690,18 @@ if (saved && saved.roomCode && (!urlCode || urlCode === saved.roomCode)) {
 }
 
 renderLobbyView();
+if (currentAccount) {
+  void fetchCurrentAccount().then((res) => {
+    if (!res) {
+      currentAccount = null;
+      return;
+    }
+    currentAccount = res.account;
+    profile = mergeCloudProfiles(profile, res.profile);
+    saveProfile(profile);
+    if (!gameShellMounted) renderLobbyView();
+  });
+}
 if (streakRes.rewarded) {
   window.setTimeout(() => {
     showToast(`+${streakRes.bonusSeeds} semillas por racha diaria (día ${profile.dailyPlayStreak?.count ?? 1})`, 'good', 'gift');

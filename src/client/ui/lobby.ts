@@ -135,6 +135,10 @@ export interface LobbyCallbacks {
   onOpenCharacters?: () => void;
   onOpenNavHome?: () => void;
   onOpenAlbum?: () => void;
+  onOpenAccount?: () => void;
+  onOpenLeaderboard?: () => void;
+  onOpenPlaza?: () => void;
+  onOpenShop?: () => void;
   onClaimDailyMission?: (id: string, xp: number, seeds: number) => void;
   onClaimWeeklyMission?: (id: string, xp: number, seeds: number) => void;
   onSharedPlayerName?: (index: number, name: string) => void;
@@ -165,6 +169,7 @@ export function renderLobby(
     isSpectator?: boolean;
     connected: boolean;
     profile: PlayerProfile;
+    accountName?: string | null;
     muted: boolean;
     config?: Partial<GameConfig>;
   },
@@ -487,6 +492,20 @@ export function renderLobby(
             </button>
           </div>`;
         })()}
+        <div class="v314-hub-strip" aria-label="Cuenta, comunidad y tienda">
+          <button type="button" class="btn btn-parchment v314-hub-btn" id="btn-open-account">
+            ${pxIcon('shield', 18)} <span>${opts.accountName ? esc(opts.accountName) : 'Cuenta'}</span>
+          </button>
+          <button type="button" class="btn btn-parchment v314-hub-btn" id="btn-open-plaza">
+            ${pxIcon('globe', 18)} <span>Plaza</span>
+          </button>
+          <button type="button" class="btn btn-parchment v314-hub-btn" id="btn-open-leaderboard">
+            ${pxIcon('trophy', 18)} <span>Tabla</span>
+          </button>
+          <button type="button" class="btn btn-gold v314-hub-btn" id="btn-open-shop">
+            ${pxIcon('gift', 18)} <span>Tienda y Pase</span>
+          </button>
+        </div>
         <div class="two-col-fields">
           <button class="btn btn-parchment btn-has-badge" id="collection">${pxIcon('trophy',20)} Vitrina y dados${claimableCount > 0 ? `<em class="nav-badge tabular" aria-label="${claimableCount} misiones listas para reclamar">${claimableCount}</em>` : ''}</button>
           <button class="btn btn-parchment" id="preferences">${pxIcon('gear',20)} Ajustes</button>
@@ -548,8 +567,11 @@ export function renderLobby(
                     ${pxIcon('wheat', 22)} <span>Jugar así · ${esc(activePreview.name)}</span>
                   </button>`
                 : `<div class="mp-online-actions">
-                    <button type="button" class="btn btn-primary btn-hero" id="btn-create-room" ${opts.busy ? 'disabled' : ''}>
-                      ${pxIcon('plus', 20)} <span>${opts.busy ? 'Preparando sala...' : 'Crear Sala Multijugador'}</span>
+                    <button type="button" class="btn btn-primary btn-hero" id="btn-online-open-plaza" ${opts.busy ? 'disabled' : ''}>
+                      ${pxIcon('sparkle', 20)} <span>Plaza y Partida rápida</span>
+                    </button>
+                    <button type="button" class="btn btn-gold" id="btn-create-room" ${opts.busy ? 'disabled' : ''}>
+                      ${pxIcon('plus', 20)} <span>${opts.busy ? 'Preparando sala...' : 'Crear Sala Privada'}</span>
                     </button>
                     <div class="wood-divider"><span>O únete con código</span></div>
                     <div class="join-code-row">
@@ -742,6 +764,11 @@ export function renderLobby(
   root.querySelector('#btn-open-achievements')?.addEventListener('click', cb.onOpenAchievements);
   root.querySelector('#btn-home-all-missions')?.addEventListener('click', cb.onOpenAchievements);
   root.querySelector('#btn-open-album')?.addEventListener('click', () => (cb.onOpenAlbum ?? cb.onOpenAchievements)());
+  root.querySelector('#btn-open-account')?.addEventListener('click', () => cb.onOpenAccount?.());
+  root.querySelector('#btn-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
+  root.querySelector('#btn-online-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
+  root.querySelector('#btn-open-leaderboard')?.addEventListener('click', () => cb.onOpenLeaderboard?.());
+  root.querySelector('#btn-open-shop')?.addEventListener('click', () => cb.onOpenShop?.());
   root.querySelectorAll<HTMLButtonElement>('[data-home-claim-daily]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.homeClaimDaily || '';

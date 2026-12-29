@@ -46,7 +46,7 @@ describe('Progreso persistente', () => {
     expect(profile.frame).toBe(0);
     expect(profile.boardTheme).toBe(0);
     expect(DICE).toHaveLength(11);
-    expect(FRAMES).toHaveLength(7);
+    expect(FRAMES).toHaveLength(8);
     expect(BOARD_THEMES).toHaveLength(8);
     expect(BOARD_THEMES.some((t) => t.id === 'rainy_season')).toBe(true);
     expect(BOARD_THEMES.some((t) => t.id === 'cempasuchil')).toBe(true);

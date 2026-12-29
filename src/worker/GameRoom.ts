@@ -1,14 +1,25 @@
 import { parseMessage } from './protocol';
 import { DurableObject } from 'cloudflare:workers';
+import { MAX_PLAYERS } from '../shared/board';
 import { decideBotAction } from '../shared/bots';
 import { dispatchAction, findPendingBotId } from '../shared/actions';
+import { filterChatText } from '../shared/chatFilter';
 import { addOrReconnectPlayer, createInitialState, handleTurnTimeout, markPlayerDisconnected,
   normalizeState, reconnectPlayer, resolveAuction, sanitizeStateForClient } from '../shared/engine';
-import type { GameConfig, GameState, ServerMessage } from '../shared/types';
+import type { AvatarId, GameConfig, GameState, ServerMessage } from '../shared/types';
+import { HubService } from './hub';
 
 export interface Env {
   GAME_ROOMS: DurableObjectNamespace<GameRoom>;
   ASSETS: Fetcher;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+}
+
+interface RoomMeta {
+  isPublic?: boolean;
+  hostName?: string;
+  hostAvatar?: AvatarId;
 }
 
 interface SocketMeta {
@@ -21,9 +32,71 @@ const BOT_STEP_DELAY_MS = 950;
 
 export class GameRoom extends DurableObject<Env> {
   private stateData: GameState | null = null;
+  private roomMeta: RoomMeta | null = null;
+  private hubService: HubService | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+  }
+
+  private getHub(): HubService {
+    if (!this.hubService) {
+      this.hubService = new HubService(this.ctx.storage);
+    }
+    return this.hubService;
+  }
+
+  private async ensureRoomMeta(): Promise<RoomMeta> {
+    if (this.roomMeta) return this.roomMeta;
+    const saved = await this.ctx.storage.get<RoomMeta>('room_meta');
+    this.roomMeta = saved ?? { isPublic: false };
+    return this.roomMeta;
+  }
+
+  private async syncRoomListingToHub(state: GameState): Promise<void> {
+    try {
+      const meta = await this.ensureRoomMeta();
+      if (!meta.isPublic) return;
+      const hubStub = this.env.GAME_ROOMS.get(this.env.GAME_ROOMS.idFromName('__HUB__'));
+      const host = state.players.find((p) => p.isHost) ?? state.players[0];
+      await hubStub.fetch('https://hub.internal/hub/room-upsert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: state.roomCode,
+          hostName: host?.name || meta.hostName || 'Anfitrión',
+          hostAvatar: host?.avatar || meta.hostAvatar || 'fox',
+          mode: state.config.mode,
+          map: state.config.map,
+          playersCount: state.players.length,
+          maxPlayers: MAX_PLAYERS,
+          phase: state.phase,
+          spectatorCount: this.getSpectatorCount(),
+          updatedAt: Date.now(),
+        }),
+      });
+    } catch {
+      // Never break live room flow if hub update fails
+    }
+  }
+
+  private async notifyRoomFinishedToHub(state: GameState): Promise<void> {
+    try {
+      const hubStub = this.env.GAME_ROOMS.get(this.env.GAME_ROOMS.idFromName('__HUB__'));
+      await hubStub.fetch('https://hub.internal/hub/room-finished', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomCode: state.roomCode,
+          rounds: state.roundNumber,
+          mode: state.config.mode,
+          map: state.config.map,
+          winnerId: state.winnerId,
+        }),
+      });
+    } catch {
+      // ignore
+    }
   }
 
   private async ensureState(roomCode = 'RANCHO', initialConfig?: Partial<GameConfig>): Promise<GameState> {
@@ -151,24 +224,44 @@ export class GameRoom extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/hub/')) {
+      return this.getHub().handleHttpRequest(request);
+    }
     const code = (url.searchParams.get('code') || 'RANCHO').toUpperCase();
 
     if (request.method === 'POST' && url.pathname === '/init') {
       let config: Partial<GameConfig> | undefined;
+      let isPublic = false;
+      let hostName: string | undefined;
+      let hostAvatar: AvatarId | undefined;
       try {
-        const json = await request.json() as { config?: Partial<GameConfig> };
-        if (json && typeof json === 'object' && json.config) {
-          config = json.config;
+        const json = await request.json() as {
+          config?: Partial<GameConfig>;
+          isPublic?: boolean;
+          hostName?: string;
+          hostAvatar?: AvatarId;
+        };
+        if (json && typeof json === 'object') {
+          if (json.config) config = json.config;
+          if (json.isPublic) isPublic = true;
+          if (typeof json.hostName === 'string') hostName = json.hostName.slice(0, 24);
+          if (typeof json.hostAvatar === 'string') hostAvatar = json.hostAvatar as AvatarId;
         }
       } catch {
         // Optional body
       }
       const state = await this.ensureState(code, config);
+      if (isPublic) {
+        this.roomMeta = { isPublic: true, hostName, hostAvatar };
+        await this.ctx.storage.put('room_meta', this.roomMeta);
+        await this.syncRoomListingToHub(state);
+      }
       return Response.json({
         ok: true,
         code: state.roomCode,
         phase: state.phase,
         players: state.players.length,
+        isPublic,
       });
     }
 
@@ -227,6 +320,7 @@ export class GameRoom extends DurableObject<Env> {
         roomCode: state.roomCode,
         spectatorCount,
       });
+      await this.syncRoomListingToHub(state);
       this.broadcastState(state);
       return;
     }
@@ -244,6 +338,7 @@ export class GameRoom extends DurableObject<Env> {
       }
       ws.serializeAttachment({ playerId: res.session.playerId } satisfies SocketMeta);
       await this.saveState(res.state);
+      await this.syncRoomListingToHub(res.state);
       this.send(ws, {
         type: 'SESSION',
         playerId: res.session.playerId,
@@ -274,7 +369,7 @@ export class GameRoom extends DurableObject<Env> {
 
     if (meta.spectator) {
       if (parsed.type === 'CHAT' || parsed.type === 'REACTION') {
-        const rawText = parsed.type === 'REACTION' ? parsed.emoji.slice(0, 8) : parsed.text.trim().slice(0, 80);
+        const rawText = parsed.type === 'REACTION' ? parsed.emoji.slice(0, 8) : filterChatText(parsed.text).text;
         if (rawText) {
           const entry = {
             id: `sp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -301,7 +396,11 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
-    const res = dispatchAction(state, playerId, parsed);
+    const sanitizedParsed = parsed.type === 'CHAT'
+      ? { ...parsed, text: filterChatText(parsed.text).text }
+      : parsed;
+
+    const res = dispatchAction(state, playerId, sanitizedParsed);
     if (!res) {
       this.send(ws, { type: 'ERROR', message: 'Acción desconocida.' });
       return;
@@ -313,7 +412,18 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     await this.saveState(res.state);
-    if (parsed.type !== 'CHAT' && parsed.type !== 'REACTION') await this.scheduleAlarm(res.state);
+    if (parsed.type !== 'CHAT' && parsed.type !== 'REACTION') {
+      await this.scheduleAlarm(res.state);
+      if (res.state.phase === 'finished' && state.phase !== 'finished') {
+        await this.notifyRoomFinishedToHub(res.state);
+      } else if (
+        res.state.phase !== state.phase ||
+        res.state.players.length !== state.players.length ||
+        parsed.type === 'UPDATE_CONFIG'
+      ) {
+        await this.syncRoomListingToHub(res.state);
+      }
+    }
     this.broadcastState(res.state);
   }
 
