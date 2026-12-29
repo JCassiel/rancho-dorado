@@ -7024,7 +7024,7 @@ html[data-contrast='high'] .hud-event-chip {
 }
 
 .cam-corner-rail.is-dimmed {
-  opacity: 0.36;
+  opacity: 0.52;
 }
 
 .cam-corner-rail:hover,
@@ -7104,7 +7104,7 @@ html[data-contrast='high'] .hud-event-chip {
 @media (min-width: 960px) {
   .cam-corner-rail {
     top: 76px;
-    right: 16px;
+    right: 420px;
   }
 }
 
