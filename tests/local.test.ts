@@ -120,4 +120,50 @@ describe('Partida en el dispositivo', () => {
       expect(readLocalSave()).toBeUndefined();
     },
   );
+  it('preserva nombres y avatares únicos para 3 jugadores reales en el mismo dispositivo', () => {
+    const g = new LocalController({
+      shared: true,
+      sharedPlayers: [
+        { name: 'Cassiel', avatar: 'fox' },
+        { name: 'Elena', avatar: 'cat' },
+        { name: 'Mateo', avatar: 'cow' },
+      ],
+      name: 'Cassiel',
+      avatar: 'fox',
+      config: { mode: 'classic', map: 'valle' },
+      botCount: 0,
+      botDifficulty: 'medium',
+      onState: () => {},
+      onError: () => {},
+    });
+    const players = g.getState().players;
+    expect(players).toHaveLength(3);
+    expect(players.every((p) => !p.isBot)).toBe(true);
+    expect(players.map((p) => p.name)).toEqual(['Cassiel', 'Elena', 'Mateo']);
+    expect(new Set(players.map((p) => p.avatar)).size).toBe(3);
+    g.dispose();
+  });
+  it('permite sumar vecinos IA a una partida con jugadores reales en el mismo dispositivo', () => {
+    const g = new LocalController({
+      shared: true,
+      sharedPlayers: [
+        { name: 'Ana', avatar: 'fox' },
+        { name: 'Luis', avatar: 'cat' },
+      ],
+      sharedBotCount: 1,
+      name: 'Ana',
+      avatar: 'fox',
+      config: { mode: 'classic', map: 'valle' },
+      botCount: 0,
+      botDifficulty: 'medium',
+      onState: () => {},
+      onError: () => {},
+    });
+    const players = g.getState().players;
+    expect(players).toHaveLength(3);
+    expect(players.filter((p) => !p.isBot).map((p) => p.name)).toEqual(['Ana', 'Luis']);
+    expect(players.filter((p) => p.isBot)).toHaveLength(1);
+    g.dispose();
+  });
 });
+

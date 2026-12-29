@@ -8409,6 +8409,405 @@ html[data-contrast='high'] .hud-event-chip {
   color: #fff6ea;
 }
 
+/* =========================================================
+   v3.14.2 — Tres formas de jugar, Con amigos aquí y turno
+   ========================================================= */
+.home-continue-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.home-play-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.play-way-btn {
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 2.5px solid #6b4324;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  color: #2b1a0e;
+  background: #fffaf0;
+  box-shadow: 0 4px 0 rgba(77, 44, 22, 0.22);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.play-way-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 rgba(77, 44, 22, 0.26);
+  filter: brightness(1.02);
+}
+
+.play-way-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(77, 44, 22, 0.22);
+}
+
+.play-way-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.play-way-solo {
+  background: linear-gradient(180deg, #4db35f 0%, #318a43 100%);
+  border-color: #1f5c2b;
+  color: #fffdf8;
+  box-shadow: 0 5px 0 #1f5c2b;
+}
+
+.play-way-friends {
+  background: linear-gradient(180deg, #ffe08a 0%, #f2b749 100%);
+  border-color: #8b5414;
+  color: #3a1f05;
+  box-shadow: 0 5px 0 #8b5414;
+}
+
+.play-way-online {
+  background: linear-gradient(180deg, #59a8e8 0%, #2f7ac0 100%);
+  border-color: #1b4c7a;
+  color: #f7fcff;
+  box-shadow: 0 5px 0 #1b4c7a;
+}
+
+.pwb-ico {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.play-way-friends .pwb-ico {
+  background: rgba(255, 250, 232, 0.55);
+}
+
+.pwb-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pwb-copy strong {
+  font-size: 1.12rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.pwb-copy small {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.92;
+}
+
+.pwb-go {
+  flex: 0 0 auto;
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+/* Modal: Con amigos aquí */
+.fh-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fh-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fh-step-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.fh-count-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fh-count-btn {
+  min-height: 48px;
+  border-radius: 14px;
+  border: 2.5px solid #8c6540;
+  background: #fff7e6;
+  color: #3a2314;
+  font-size: 1.18rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.fh-count-btn.selected {
+  background: #318a43;
+  border-color: #1f5c2b;
+  color: #fffdf8;
+  box-shadow: 0 3px 0 #1f5c2b;
+}
+
+.fh-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fh-player-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2.5px solid var(--p-color, #8c6540);
+  background: color-mix(in srgb, var(--p-color, #8c6540) 8%, #fffaf0);
+}
+
+.fh-player-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fh-player-badge {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.fh-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.fh-avatar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fh-avatar-btn {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-radius: 12px;
+  border: 2px solid rgba(107, 67, 36, 0.3);
+  background: #fffdf8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.fh-avatar-btn.taken {
+  opacity: 0.55;
+}
+
+.fh-avatar-btn.selected {
+  opacity: 1;
+  border: 3px solid var(--p-color, #318a43);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 3px 8px rgba(0, 0, 0, 0.16);
+  transform: scale(1.05);
+}
+
+.fh-bots-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fh-bot-chip {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid #8c6540;
+  background: #fff7e6;
+  color: #3a2314;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fh-bot-chip.selected {
+  background: #2f7ac0;
+  border-color: #1b4c7a;
+  color: #fff;
+}
+
+.fh-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.fh-mode-note {
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+}
+
+.fh-start-btn {
+  width: 100%;
+  min-height: 54px;
+  font-size: 1.15rem;
+}
+
+/* Color-coded turn handoff modal */
+.handoff-sheet {
+  border: 4px solid var(--p-color, #d97706);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25), 0 22px 48px rgba(0, 0, 0, 0.45);
+}
+
+.handoff-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 24px 18px 20px;
+}
+
+.handoff-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--p-color, #d97706);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.handoff-portrait {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  border: 4px solid var(--p-color, #d97706);
+  background: color-mix(in srgb, var(--p-color, #d97706) 16%, #fffaf0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
+}
+
+.handoff-title {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.handoff-title strong {
+  color: var(--p-color, #d97706);
+}
+
+.handoff-sub {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ink-soft);
+}
+
+.handoff-btn {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 4px;
+  font-size: 1.1rem;
+}
+
+/* Dark theme overrides for v3.14.2 */
+[data-theme='dark'] .fh-count-btn,
+[data-theme='dark'] .fh-bot-chip {
+  background: #2b2019;
+  border-color: #7c593e;
+  color: #fff6ea;
+}
+
+[data-theme='dark'] .fh-count-btn.selected {
+  background: #318a43;
+  border-color: #65c977;
+  color: #fff;
+}
+
+[data-theme='dark'] .fh-bot-chip.selected {
+  background: #2f7ac0;
+  border-color: #72b8f5;
+  color: #fff;
+}
+
+[data-theme='dark'] .fh-player-card {
+  background: color-mix(in srgb, var(--p-color, #8c6540) 14%, #241b15);
+}
+
+[data-theme='dark'] .fh-avatar-btn {
+  background: #33261d;
+  border-color: rgba(255, 240, 220, 0.22);
+}
+
+[data-theme='dark'] .handoff-portrait {
+  background: color-mix(in srgb, var(--p-color, #d97706) 24%, #241b15);
+}
+
+[data-theme='dark'] .handoff-title {
+  color: #fff6ea;
+}
+
+[data-theme='dark'] .handoff-title strong {
+  color: color-mix(in srgb, var(--p-color, #fbbf24) 82%, #ffffff);
+}
+
+@media (max-width: 420px) {
+  .play-way-btn {
+    min-height: 62px;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .pwb-ico {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+  }
+  .pwb-copy strong {
+    font-size: 1.04rem;
+  }
+  .pwb-copy small {
+    font-size: 0.8rem;
+  }
+}
+
+
 [data-theme='dark'] .mode-custom-box > summary small {
   color: #d6c3ac;
 }

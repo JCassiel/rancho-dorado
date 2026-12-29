@@ -5,7 +5,7 @@ import { addBotPlayer, addOrReconnectPlayer, createInitialState, handleTurnTimeo
 import { getDailySeedString, hashSeed, mulberry32 } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, GameConfig, GameState } from '../shared/types';
 
-import { roster } from '../shared/board';
+import { MAX_PLAYERS, roster } from '../shared/board';
 
 const SLOT = 'rancho.local.v1';
 export interface LocalSave {
@@ -49,6 +49,7 @@ export class LocalController {
   constructor(opts: {
     shared?: boolean;
     sharedPlayers?: Array<{ name: string; avatar: AvatarId }>;
+    sharedBotCount?: number;
     resume?: LocalSave;
     name: string;
     avatar: AvatarId;
@@ -90,17 +91,28 @@ export class LocalController {
 
     const usedAvatars = new Set<AvatarId>([hostAvatar]);
     const choices = roster(s.config.map).filter((a) => !usedAvatars.has(a.id) && a.name !== hostName);
-    const count = Math.max(opts.config.mode === 'teams' ? 3 : 1, Math.min(5, opts.botCount));
-    for (let i = 0; i < count; i++) {
-      if (this.shared) {
-        const custom = opts.sharedPlayers?.[i + 1];
-        const fallback = choices.find((c) => !usedAvatars.has(c.id)) ?? roster(s.config.map)[i + 1] ?? roster(s.config.map)[0];
+    if (this.shared) {
+      const requestedHumans = opts.sharedPlayers?.length
+        ? opts.sharedPlayers.length
+        : Math.max(2, opts.botCount + 1);
+      const totalHumans = Math.max(2, Math.min(MAX_PLAYERS, requestedHumans));
+      for (let i = 1; i < totalHumans; i++) {
+        const custom = opts.sharedPlayers?.[i];
+        const fallback = choices.find((c) => !usedAvatars.has(c.id)) ?? roster(s.config.map)[i] ?? roster(s.config.map)[0];
         const chosenAvatar = custom?.avatar && !usedAvatars.has(custom.avatar) ? custom.avatar : fallback.id;
         usedAvatars.add(chosenAvatar);
-        const chosenName = (custom?.name || '').trim() || `Jugador ${i + 2}`;
+        const chosenName = (custom?.name || '').trim() || `Jugador ${i + 1}`;
         const b = addOrReconnectPlayer(s, { name: chosenName, avatar: chosenAvatar });
         if (!b.error) s = b.state;
-      } else {
+      }
+      const extraBots = Math.max(0, Math.min(opts.sharedBotCount ?? 0, MAX_PLAYERS - s.players.length));
+      for (let i = 0; i < extraBots; i++) {
+        const b = addBotPlayer(s, this.myPlayerId, opts.botDifficulty);
+        if (!b.error) s = b.state;
+      }
+    } else {
+      const count = Math.max(opts.config.mode === 'teams' ? 3 : 1, Math.min(5, opts.botCount));
+      for (let i = 0; i < count; i++) {
         const b = addBotPlayer(s, this.myPlayerId, opts.botDifficulty);
         if (!b.error) s = b.state;
       }

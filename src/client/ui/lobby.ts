@@ -133,6 +133,7 @@ export interface LobbyCallbacks {
   onOpenTutorial: () => void;
   onOpenSettings?: () => void;
   onOpenModes?: () => void;
+  onOpenFriendsHere?: () => void;
   onOpenCharacters?: () => void;
   onOpenNavHome?: () => void;
   onOpenAlbum?: () => void;
@@ -424,20 +425,40 @@ export function renderLobby(
 
           <div class="home-min-card">
             ${opts.savedRound ? `
-              <button type="button" class="btn btn-primary btn-hero home-min-play-btn" id="continue-local">
-                ${pxIcon('sunflower', 24)}
-                <span>Continuar · Ronda ${opts.savedRound}</span>
+              <button type="button" class="btn btn-gold btn-compact home-continue-btn" id="continue-local">
+                ${pxIcon('sunflower', 20)}
+                <span>Continuar partida · Ronda ${opts.savedRound}</span>
               </button>
-              <button type="button" class="btn btn-parchment home-min-new-btn" id="btn-start-local">
-                ${pxIcon('wheat', 18)}
-                <span>Nueva partida</span>
+            ` : ''}
+
+            <div class="home-play-ways" role="group" aria-label="¿Cómo quieres jugar?">
+              <button type="button" class="play-way-btn play-way-solo" id="btn-start-local">
+                <span class="pwb-ico">${pxIcon('wheat', 28)}</span>
+                <span class="pwb-copy">
+                  <strong>Jugar solo</strong>
+                  <small>Contra vecinos IA, al instante</small>
+                </span>
+                <span class="pwb-go" aria-hidden="true">›</span>
               </button>
-            ` : `
-              <button type="button" class="btn btn-primary btn-hero home-min-play-btn" id="btn-start-local">
-                ${pxIcon('wheat', 24)}
-                <span>Jugar</span>
+
+              <button type="button" class="play-way-btn play-way-friends" id="btn-open-friends-here">
+                <span class="pwb-ico">${pxIcon('users', 28)}</span>
+                <span class="pwb-copy">
+                  <strong>Con amigos aquí</strong>
+                  <small>2 a 6 en este cel, pasando el turno</small>
+                </span>
+                <span class="pwb-go" aria-hidden="true">›</span>
               </button>
-            `}
+
+              <button type="button" class="play-way-btn play-way-online" id="btn-open-plaza" ${opts.busy ? 'disabled' : ''}>
+                <span class="pwb-ico">${pxIcon('globe', 28)}</span>
+                <span class="pwb-copy">
+                  <strong>Online</strong>
+                  <small>Plaza y salas por internet</small>
+                </span>
+                <span class="pwb-go" aria-hidden="true">›</span>
+              </button>
+            </div>
 
             <button
               type="button"
@@ -448,18 +469,13 @@ export function renderLobby(
               aria-label="Modo: ${esc(activePreview.name)}. Cambiar modo de juego"
             >
               <span class="msb-ico" style="background:color-mix(in srgb, ${activePreview.color} 16%, #fff5dd);">
-                ${pxIcon(getModeIconName(activePreview.id), 24)}
+                ${pxIcon(getModeIconName(activePreview.id), 22)}
               </span>
               <span class="msb-copy">
                 <span class="msb-title">Modo: <strong>${esc(activePreview.name)}</strong></span>
                 <span class="msb-meta tabular">${esc(activePreview.duration)} · ${esc(mapLabel)}</span>
               </span>
               <span class="msb-action">Cambiar</span>
-            </button>
-
-            <button type="button" class="btn btn-gold home-min-plaza-btn" id="btn-open-plaza" ${opts.busy ? 'disabled' : ''}>
-              ${pxIcon('globe', 20)}
-              <span>Sala Online y Plaza</span>
             </button>
           </div>
         </section>
@@ -470,6 +486,7 @@ export function renderLobby(
 
   root.querySelector('#btn-open-modes')?.addEventListener('click', () => cb.onOpenModes?.());
   root.querySelector('#btn-start-local')?.addEventListener('click', cb.onStartLocal);
+  root.querySelector('#btn-open-friends-here')?.addEventListener('click', () => cb.onOpenFriendsHere?.());
   root.querySelector('#btn-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
   root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
   root.querySelector('#btn-home-settings')?.addEventListener('click', () => cb.onOpenSettings?.());
@@ -604,7 +621,7 @@ export function renderModePickerModalHtml(opts: {
               <button type="button" class="btn btn-parchment btn-compact" id="btn-mode-open-chars">
                 ${pxIcon('users', 16)} <span>Personaje y nombre${opts.playerName ? ` · ${esc(opts.playerName)}` : ''}</span>
               </button>
-              <label class="setting-toggle"><input type="checkbox" id="mode-shared" ${opts.shared ? 'checked' : ''} /> Pasar el móvil (sin IA)</label>
+              <label class="setting-toggle"><input type="checkbox" id="mode-shared" ${opts.shared ? 'checked' : ''} /> Con amigos aquí (pasando el cel)</label>
               <div class="two-col-fields">
                 <div class="field-group">
                   <label class="field-label" for="mode-sel-bots">${opts.shared ? 'Acompañantes' : 'Vecinos IA'}</label>
@@ -702,6 +719,116 @@ export function renderCharactersModalHtml(opts: {
             <span class="at-role">${unlocked ? esc(a.title.split(' ')[0]) : `${a.unlockSeeds} sem.`}</span>
           </button>`;
         }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+export function renderFriendsHereModalHtml(opts: {
+  map: MapId;
+  humanCount: number;
+  botCount: number;
+  players: Array<{ name: string; avatar: AvatarId }>;
+  profile: PlayerProfile;
+  selectedMode: GameMode;
+}): string {
+  const mapRoster = roster(opts.map);
+  const unlockedRoster = mapRoster.filter((a) => isAvatarUnlocked(a, opts.profile));
+  const pool = unlockedRoster.length >= 2 ? unlockedRoster : mapRoster;
+  const maxBots = Math.max(0, MAX_PLAYERS - opts.humanCount);
+  const safeBotCount = Math.min(Math.max(0, opts.botCount), maxBots);
+  const activeMode = MODE_DESCRIPTIONS.find((m) => m.id === opts.selectedMode && !m.isOnlineOnly && m.id !== 'solo_bots')
+    ?? MODE_DESCRIPTIONS.find((m) => m.id === 'classic')
+    ?? MODE_DESCRIPTIONS[0];
+
+  const rows = Array.from({ length: opts.humanCount }, (_, i) => {
+    const entry = opts.players[i];
+    const fallbackDef = pool[i % pool.length] ?? mapRoster[i % mapRoster.length];
+    const avDef = mapRoster.find((a) => a.id === entry?.avatar) ?? fallbackDef;
+    const playerName = entry?.name ?? '';
+    return `
+      <div class="fh-player-card" style="--p-color:${avDef.color};">
+        <div class="fh-player-head">
+          <span class="fh-player-badge" style="background:${avDef.color};">${i + 1}</span>
+          <input
+            type="text"
+            class="parchment-input fh-name-input"
+            data-fh-name="${i}"
+            maxlength="${MAX_PLAYER_NAME_LENGTH}"
+            placeholder="Jugador ${i + 1}"
+            value="${esc(playerName)}"
+            aria-label="Nombre del jugador ${i + 1}"
+            autocomplete="off"
+          />
+        </div>
+        <div class="fh-avatar-row" role="group" aria-label="Personaje del jugador ${i + 1}">
+          ${pool.slice(0, 8).map((a) => {
+            const isSel = a.id === avDef.id;
+            const takenByOther = opts.players.slice(0, opts.humanCount).some((p, pi) => pi !== i && p.avatar === a.id);
+            return `
+              <button
+                type="button"
+                class="fh-avatar-btn ${isSel ? 'selected' : ''} ${takenByOther ? 'taken' : ''}"
+                data-fh-avatar="${i}:${a.id}"
+                style="--p-color:${a.color};"
+                aria-label="${esc(a.name)}${takenByOther ? ' (en uso, toca para cambiar)' : ''}"
+                aria-pressed="${isSel}"
+                title="${esc(a.name)}"
+              >
+                ${pxPortrait(a.id, 34)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="fh-modal">
+      <section class="fh-step">
+        <h3 class="fh-step-title">1. ¿Cuántos juegan aquí?</h3>
+        <div class="fh-count-row" role="group" aria-label="Número de jugadores">
+          ${[2, 3, 4, 5, 6].map((n) => `
+            <button
+              type="button"
+              class="fh-count-btn ${opts.humanCount === n ? 'selected' : ''}"
+              data-fh-count="${n}"
+              aria-pressed="${opts.humanCount === n}"
+            >${n}</button>
+          `).join('')}
+        </div>
+      </section>
+
+      <section class="fh-step">
+        <h3 class="fh-step-title">2. Nombres y personajes</h3>
+        <div class="fh-players-list">
+          ${rows}
+        </div>
+      </section>
+
+      ${maxBots > 0 ? `
+        <section class="fh-step">
+          <h3 class="fh-step-title">3. ¿Sumar vecinos IA?</h3>
+          <div class="fh-bots-row" role="group" aria-label="Vecinos IA extra">
+            ${Array.from({ length: maxBots + 1 }, (_, b) => `
+              <button
+                type="button"
+                class="fh-bot-chip ${safeBotCount === b ? 'selected' : ''}"
+                data-fh-bots="${b}"
+                aria-pressed="${safeBotCount === b}"
+              >${b === 0 ? 'Sin IA' : `+${b} IA`}</button>
+            `).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      <div class="fh-footer">
+        <small class="fh-mode-note">Modo: <strong>${esc(activeMode.name)}</strong> · Al cambiar de turno verás «Pasa el cel a…»</small>
+        <button type="button" class="btn btn-primary btn-hero fh-start-btn" id="btn-start-friends-here">
+          ${pxIcon('users', 22)}
+          <span>¡A jugar!</span>
+        </button>
       </div>
     </div>
   `;

@@ -53,7 +53,7 @@ import {
   renderTuristaBillsHtml,
   renderWinnerHtml,
 } from './ui/controls';
-import { renderCharactersModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
+import { renderCharactersModalHtml, renderFriendsHereModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
 import {
   renderAccountModalHtml,
   renderLeaderboardModalHtml,
@@ -125,6 +125,7 @@ type ModalType =
   | 'settings'
   | 'tutorial'
   | 'modes'
+  | 'friends_here'
   | 'characters'
   | 'account'
   | 'profile'
@@ -176,6 +177,9 @@ let pickedMode: GameMode = initialLastMode;
 let botCount = 2;
 let shared = false;
 let sharedPlayers: Array<{ name: string; avatar: AvatarId }> = [];
+let sharedHumanCount = 3;
+let sharedBotCount = 0;
+let lastHumanPlayerId: string | null = null;
 let moving = false;
 let handoff = false;
 let botDifficulty: BotDifficulty = 'medium';
@@ -1098,6 +1102,21 @@ function requestNewGame(): void {
   dialog.showModal();
 }
 
+function ensureSharedPlayers(count: number): void {
+  const mapRoster = roster(selectedMap);
+  const unlocked = mapRoster.filter((a) => isAvatarUnlocked(a, profile));
+  const pool = unlocked.length >= 2 ? unlocked : mapRoster;
+  while (sharedPlayers.length < count) {
+    const idx = sharedPlayers.length;
+    const used = new Set(sharedPlayers.map((p) => p.avatar));
+    const pick = pool.find((a) => !used.has(a.id)) ?? pool[idx % pool.length] ?? mapRoster[idx % mapRoster.length];
+    sharedPlayers.push({
+      name: idx === 0 ? (name.trim() || '') : '',
+      avatar: idx === 0 && isAvatarUnlocked(mapRoster.find((a) => a.id === avatar) ?? pick, profile) && !used.has(avatar) ? avatar : pick.id,
+    });
+  }
+}
+
 function startLocalGame(resume?: LocalSave): void {
   audio.unlock();
   audio.playClick();
@@ -1125,9 +1144,16 @@ function startLocalGame(resume?: LocalSave): void {
   activeModal = null;
 
   const weeklyEvent = getWeeklySeasonEvent(getWeekKey());
+  const activeSharedPlayers = shared
+    ? sharedPlayers.slice(0, sharedHumanCount).map((p, i) => ({
+        name: p.name.trim() || (i === 0 ? (name.trim() || 'Jugador 1') : `Jugador ${i + 1}`),
+        avatar: p.avatar,
+      }))
+    : undefined;
   localCtrl = new LocalController({
     shared,
-    sharedPlayers: shared ? sharedPlayers : undefined,
+    sharedPlayers: activeSharedPlayers,
+    sharedBotCount: shared ? sharedBotCount : 0,
     resume,
     name: name.trim() || 'Granjero',
     avatar,
@@ -1138,7 +1164,11 @@ function startLocalGame(resume?: LocalSave): void {
       connected = true;
       const nextId = localCtrl!.getPlayerId();
       if (myPlayerId !== nextId) {
-        handoff = s.phase !== 'finished';
+        const nextPlayer = s.players.find((p) => p.id === nextId);
+        if (localCtrl!.shared && s.phase !== 'finished' && nextPlayer && !nextPlayer.isBot && nextId !== lastHumanPlayerId) {
+          handoff = true;
+          lastHumanPlayerId = nextId;
+        }
         myPlayerId = nextId;
         lastMyMoney = null;
         activeModal = null;
@@ -1149,6 +1179,7 @@ function startLocalGame(resume?: LocalSave): void {
   });
   localCtrl.setFastMode(Boolean(profile.settings.fastAnimations));
   myPlayerId = localCtrl.getPlayerId();
+  lastHumanPlayerId = localCtrl.getState().players.find((p) => p.id === myPlayerId && !p.isBot)?.id ?? null;
   handleIncomingState(localCtrl.getState());
   if (!resume) {
     const botWithMem = localCtrl.getState().players.find((p) => {
@@ -1432,6 +1463,18 @@ function renderModalHtml(): string {
       turnTimerSec,
       playerName: name,
       customOpen: modesCustomOpen,
+    });
+  } else if (activeModal === 'friends_here') {
+    ensureSharedPlayers(sharedHumanCount);
+    titleIcon = 'users';
+    title = 'Con amigos aquí';
+    body = renderFriendsHereModalHtml({
+      map: selectedMap,
+      humanCount: sharedHumanCount,
+      botCount: sharedBotCount,
+      players: sharedPlayers,
+      profile,
+      selectedMode,
     });
   } else if (activeModal === 'characters') {
     titleIcon = 'users';
@@ -2388,6 +2431,70 @@ function bindModalEvents(container: HTMLElement): void {
     activeModal = null;
     requestNewGame();
   });
+  if (activeModal === 'friends_here') {
+    const rerenderFriendsHere = () => {
+      const ml = root.querySelector<HTMLElement>('#modal-layer');
+      if (!ml) return;
+      const scrollTop = ml.querySelector('.modal-body')?.scrollTop ?? 0;
+      ml.innerHTML = renderModalHtml();
+      bindModalEvents(ml);
+      const nextScroll = ml.querySelector('.modal-body');
+      if (nextScroll) nextScroll.scrollTop = scrollTop;
+    };
+    container.querySelectorAll<HTMLButtonElement>('[data-fh-count]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextCount = Number(btn.dataset.fhCount) || 2;
+        sharedHumanCount = Math.max(2, Math.min(6, nextCount));
+        ensureSharedPlayers(sharedHumanCount);
+        sharedBotCount = Math.min(sharedBotCount, Math.max(0, 6 - sharedHumanCount));
+        audio.unlock();
+        audio.playClick();
+        rerenderFriendsHere();
+      });
+    });
+    container.querySelectorAll<HTMLInputElement>('[data-fh-name]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const idx = Number(input.dataset.fhName);
+        if (!Number.isFinite(idx) || idx < 0) return;
+        ensureSharedPlayers(idx + 1);
+        sharedPlayers[idx].name = input.value;
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-fh-avatar]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [idxStr, avId] = (btn.dataset.fhAvatar ?? '').split(':');
+        const idx = Number(idxStr);
+        if (!Number.isFinite(idx) || idx < 0 || !avId) return;
+        ensureSharedPlayers(Math.max(sharedHumanCount, idx + 1));
+        const swapIdx = sharedPlayers.findIndex((p, i) => i < sharedHumanCount && i !== idx && p.avatar === avId);
+        const prev = sharedPlayers[idx].avatar;
+        sharedPlayers[idx].avatar = avId as AvatarId;
+        if (swapIdx >= 0) sharedPlayers[swapIdx].avatar = prev;
+        audio.unlock();
+        audio.playClick();
+        rerenderFriendsHere();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-fh-bots]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bots = Number(btn.dataset.fhBots) || 0;
+        sharedBotCount = Math.max(0, Math.min(bots, Math.max(0, 6 - sharedHumanCount)));
+        audio.unlock();
+        audio.playClick();
+        rerenderFriendsHere();
+      });
+    });
+    container.querySelector('#btn-start-friends-here')?.addEventListener('click', () => {
+      ensureSharedPlayers(sharedHumanCount);
+      shared = true;
+      if (selectedMode === 'solo_bots') selectedMode = 'classic';
+      pickedMode = selectedMode;
+      profile.lastMode = selectedMode;
+      saveProfile(profile);
+      activeModal = null;
+      startLocalGame();
+    });
+  }
   if (activeModal === 'modes') {
     const rerenderModesModal = () => {
       const ml = root.querySelector<HTMLElement>('#modal-layer');
@@ -3195,6 +3302,7 @@ function renderLobbyView(): void {
         }
       },
       onStartLocal: () => {
+        shared = false;
         profile.lastMode = selectedMode;
         saveProfile(profile);
         requestNewGame();
@@ -3272,6 +3380,11 @@ function renderLobbyView(): void {
       onOpenModes: () => {
         pickedMode = lobbyTab === 'online' ? 'online' : selectedMode;
         activeModal = 'modes';
+        renderLobbyView();
+      },
+      onOpenFriendsHere: () => {
+        ensureSharedPlayers(sharedHumanCount);
+        activeModal = 'friends_here';
         renderLobbyView();
       },
       onOpenCharacters: () => {
@@ -3818,8 +3931,9 @@ function renderHudAndModal(): void {
   });
 
   if (handoff && state.phase !== 'finished') {
+    const pColor = me?.color ?? '#d97706';
     modalLayerEl.classList.add('open');
-    modalLayerEl.innerHTML = `<div class="modal-backdrop"><div class="modal-sheet"><div class="modal-body"><h2>Pasa el móvil a ${esc(me?.name ?? '')}</h2><button id="ready" class="btn btn-primary btn-hero">${me ? pxPortrait(me.avatar, 32) : ''} ¡Estoy listo!</button></div></div></div>`;
+    modalLayerEl.innerHTML = `<div class="modal-backdrop handoff-backdrop"><div class="modal-sheet handoff-sheet" style="--p-color:${pColor}"><div class="modal-body handoff-card"><span class="handoff-badge">Siguiente turno</span><div class="handoff-portrait">${me ? pxPortrait(me.avatar, 76) : ''}</div><h2 class="handoff-title">Pasa el cel a <strong>${esc(me?.name ?? '')}</strong></h2><p class="handoff-sub tabular">Tienes <strong>$${me?.money ?? 0}</strong> · Toca cuando ya lo tengas en la mano</p><button id="ready" class="btn btn-primary btn-hero handoff-btn">¡Listo, es mi turno!</button></div></div></div>`;
     modalLayerEl.querySelector('#ready')?.addEventListener('click', () => {
       handoff = false;
       renderHudAndModal();
