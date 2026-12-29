@@ -10,6 +10,7 @@ import type {
   Season,
   SecretMissionId,
   WeatherType,
+  WeeklySeasonEventId,
 } from './types';
 
 export interface VillagerDef {
@@ -720,4 +721,91 @@ export const CHARACTER_PERKS_META: Record<CharacterPerkId, { label: string; shor
   transport_bonus: { label: 'Rutas +$15', short: 'Cobra $15 extra en tus casillas de transporte.' },
   jail_discount: { label: 'Fianza −50%', short: 'Paga 50% menos de fianza y +$15 en Feria/Kiosco.' },
 };
+
+export interface WeeklySeasonEventDef {
+  id: WeeklySeasonEventId;
+  title: string;
+  icon: string;
+  ruleShort: string;
+  weather: WeatherType;
+  rentMultiplier: number;
+  upgradeDiscount: number;
+  buyDiscount: number;
+  startBonus: number;
+  bonusStartPot: number;
+}
+
+export const WEEKLY_SEASON_EVENTS: WeeklySeasonEventDef[] = [
+  {
+    id: 'feria',
+    title: 'Semana de Feria',
+    icon: 'festival',
+    ruleShort: 'Rentas +10% y bote inicial +$100 en Feria/Kiosco.',
+    weather: 'atardecer',
+    rentMultiplier: 1.1,
+    upgradeDiscount: 0,
+    buyDiscount: 0,
+    startBonus: 0,
+    bonusStartPot: 100,
+  },
+  {
+    id: 'lluvia',
+    title: 'Semana de Lluvia',
+    icon: 'drop',
+    ruleShort: 'Construir mejoras cuesta 15% menos en todo el mapa.',
+    weather: 'lluvia',
+    rentMultiplier: 1,
+    upgradeDiscount: 0.15,
+    buyDiscount: 0,
+    startBonus: 0,
+    bonusStartPot: 0,
+  },
+  {
+    id: 'cosecha',
+    title: 'Semana de Cosecha',
+    icon: 'wheat',
+    ruleShort: 'Cada vuelta por Salida paga +$40 extra.',
+    weather: 'sol',
+    rentMultiplier: 1,
+    upgradeDiscount: 0,
+    buyDiscount: 0,
+    startBonus: 40,
+    bonusStartPot: 0,
+  },
+  {
+    id: 'dia_plaza',
+    title: 'Día de Plaza',
+    icon: 'coin',
+    ruleShort: 'Las propiedades libres cuestan 10% menos al comprarlas.',
+    weather: 'sol',
+    rentMultiplier: 1,
+    upgradeDiscount: 0,
+    buyDiscount: 0.1,
+    startBonus: 0,
+    bonusStartPot: 0,
+  },
+];
+
+function isoWeekNumber(date = new Date()): number {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+}
+
+export function getWeeklySeasonEvent(weekKey?: string): WeeklySeasonEventDef {
+  let weekNum = 0;
+  if (weekKey) {
+    const m = /^(\d{4})-W(\d{2})$/.exec(weekKey);
+    if (m) weekNum = Number(m[1]) * 53 + Number(m[2]);
+  }
+  if (!weekNum) {
+    const now = new Date();
+    weekNum = now.getUTCFullYear() * 53 + isoWeekNumber(now);
+  }
+  const idx = ((weekNum % WEEKLY_SEASON_EVENTS.length) + WEEKLY_SEASON_EVENTS.length) % WEEKLY_SEASON_EVENTS.length;
+  return WEEKLY_SEASON_EVENTS[idx];
+}
+
 

@@ -23,6 +23,43 @@ export function getBotPersonality(player: Pick<Player, 'id' | 'avatar' | 'name'>
   return PERSONALITIES[(h >>> 0) % PERSONALITIES.length];
 }
 
+export function getRivalMemoryLine(
+  name: string,
+  personality: BotPersonality,
+  record?: { winsAgainst: number; lossesAgainst: number },
+): string {
+  const wins = record?.winsAgainst ?? 0;
+  const losses = record?.lossesAgainst ?? 0;
+  if (wins > losses && wins > 0) {
+    const winLines: Record<BotPersonality, string> = {
+      ahorrador: `“Hoy no me confío, ya me ganaste ${wins} ${wins === 1 ? 'vez' : 'veces'}.”`,
+      inversionista: `“Revancha pendiente: llevas ${wins} arriba sobre ${name}.”`,
+      constructor: `“Esta vez voy a levantar obra más rápido que tú.”`,
+      negociador: `“Buen rival: ya me sacaste ventaja en ${wins} partidas.”`,
+    };
+    return winLines[personality];
+  }
+  if (losses > wins && losses > 0) {
+    const lossLines: Record<BotPersonality, string> = {
+      ahorrador: `“Mi alcancía te lleva ${losses}-${wins}. ¿Te animas a empatar?”`,
+      inversionista: `“Ya te vencí ${losses} ${losses === 1 ? 'vez' : 'veces'}, vamos por otra.”`,
+      constructor: `“Mis fincas mandan (${losses}-${wins}). ¡A ver si remontas!”`,
+      negociador: `“La suerte me ha sonreído ${losses}-${wins} contra ti.”`,
+    };
+    return lossLines[personality];
+  }
+  if (wins > 0 && wins === losses) {
+    return `“Vamos empatados ${wins}-${losses}. ¡El desempate es hoy!”`;
+  }
+  const freshLines: Record<BotPersonality, string> = {
+    ahorrador: '“Prefiero cuidar cada peso y comprar con calma.”',
+    inversionista: '“Me encanta pujar fuerte por los mejores terrenos.”',
+    constructor: '“Apenas completo un grupo, empiezo a construir.”',
+    negociador: '“Siempre escucho un buen trueque entre vecinos.”',
+  };
+  return freshLines[personality];
+}
+
 function getDifficultyReserve(diff: BotDifficulty): number {
   switch (diff) {
     case 'easy':

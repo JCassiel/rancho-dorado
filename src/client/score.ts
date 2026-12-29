@@ -9,6 +9,7 @@ export type Scene = {
   zone: number;
   weather: WeatherType;
   season: Season;
+  myTurn?: boolean;
 };
 
 const THEME_LABELS: Record<string, string> = {
@@ -42,7 +43,7 @@ function themeFor(mood: Scene['mood'], city: boolean): string {
 
 export function menu(mode: GameMode, city: boolean): Scene {
   const themeId = themeFor('menu', city);
-  return { mood: 'menu', themeId, themeLabel: THEME_LABELS[themeId], city, mode, zone: 0, weather: 'sol', season: 'primavera' };
+  return { mood: 'menu', themeId, themeLabel: THEME_LABELS[themeId], city, mode, zone: 0, weather: 'sol', season: 'primavera', myTurn: false };
 }
 
 export function sceneFor(state: GameState, id: string | null): Scene {
@@ -87,6 +88,7 @@ export function sceneFor(state: GameState, id: string | null): Scene {
     zone: Math.floor((active?.position ?? 0) / 5),
     season: state.season,
     weather: state.weather,
+    myTurn: Boolean(id && active?.id === id),
   };
 }
 
@@ -194,62 +196,78 @@ const calls = [
   ],
 ];
 
-// Catchy original motifs (eighth-note offsets in 6/8 and MIDI pitches)
-const MAIN_HOOK_MAJOR: Array<Array<[number, number, number]>> = [
-  [[0, 72, 1], [1, 76, 1], [2, 79, 1.5], [3.5, 76, 0.8], [4.5, 74, 1.2]],
-  [[0, 74, 1.2], [1.5, 71, 0.8], [2.5, 67, 1.5], [4.5, 71, 1]],
-  [[0, 72, 1], [1, 74, 1], [2, 76, 1.2], [3.5, 72, 1], [5, 69, 0.8]],
-  [[0, 76, 1.5], [2, 77, 1], [3, 79, 1.5], [5, 76, 0.8]],
-  [[0, 74, 1], [1.5, 77, 1], [3, 76, 1.5], [4.5, 74, 1.2]],
-  [[0, 71, 1], [1, 74, 1], [2.5, 76, 1.2], [4, 74, 1.5]],
-  [[0, 72, 1.2], [1.5, 74, 1], [3, 76, 1.2], [4.5, 74, 1]],
-  [[0, 72, 4.2]],
+// Gentle, original parlor board-game motifs (eighth-note offsets in 6/8, MIDI, length)
+// Natural rests between phrases keep long tabletop matches relaxing and elegant.
+const PARLOR_A: Array<Array<[number, number, number]>> = [
+  [[0, 67, 1.8], [2, 72, 1.6], [4, 71, 1.4]],
+  [[0, 69, 2.2], [3, 67, 2.0]],
+  [[0, 64, 1.8], [2, 67, 1.8], [4.2, 69, 1.2]],
+  [[0, 67, 3.6]],
+  [[0, 69, 1.6], [2, 72, 1.8], [4, 74, 1.4]],
+  [[0, 72, 2.0], [3, 71, 1.8]],
+  [[0, 67, 1.8], [2.5, 69, 1.5], [4.2, 71, 1.2]],
+  [[0, 72, 4.4]],
 ];
 
-const B_SECTION_MAJOR: Array<Array<[number, number, number]>> = [
-  [[0, 77, 1], [1.5, 76, 1], [3, 74, 1.5], [4.5, 72, 1.2]],
-  [[0, 76, 1], [1, 79, 1.5], [3, 76, 1.5], [5, 72, 0.8]],
-  [[0, 74, 1.2], [1.5, 76, 1], [3, 77, 1.5], [4.5, 74, 1]],
-  [[0, 79, 1.8], [2.5, 76, 1], [4, 74, 1.5]],
-  [[0, 77, 1], [1, 74, 1], [2, 72, 1.5], [4, 76, 1.2]],
-  [[0, 74, 1.5], [2, 72, 1], [3.5, 71, 1.5]],
-  [[0, 71, 1], [1.5, 74, 1], [3, 79, 1.5], [4.5, 76, 1]],
-  [[0, 72, 3.8]],
+const PARLOR_B: Array<Array<[number, number, number]>> = [
+  [[0, 72, 2.0], [2.5, 76, 1.8], [4.5, 74, 1.1]],
+  [[0, 71, 2.4], [3, 67, 2.0]],
+  [[0, 69, 1.8], [2, 72, 1.8], [4, 71, 1.4]],
+  [[0, 69, 3.4]],
+  [[0, 67, 1.8], [2, 69, 1.6], [4, 72, 1.5]],
+  [[0, 74, 2.2], [3, 72, 1.8]],
+  [[0, 71, 1.8], [2.5, 69, 1.6], [4.2, 67, 1.2]],
+  [[0, 72, 4.6]],
 ];
 
-const MINOR_HOOK: Array<Array<[number, number, number]>> = [
-  [[0, 69, 1.2], [1.5, 72, 1], [3, 76, 1.5], [4.5, 74, 1.2]],
-  [[0, 72, 1], [1.5, 71, 1], [3, 69, 2]],
-  [[0, 69, 1], [1, 71, 1], [2, 72, 1.2], [3.5, 74, 1], [4.5, 72, 1]],
-  [[0, 76, 1.5], [2, 74, 1], [3.5, 71, 1.8]],
-  [[0, 72, 1.2], [1.5, 74, 1], [3, 76, 1.2], [4.5, 72, 1]],
-  [[0, 71, 1], [1.5, 68, 1], [3, 71, 1.8]],
-  [[0, 74, 1], [1.5, 72, 1], [3, 71, 1.2], [4.5, 68, 1]],
-  [[0, 69, 4.0]],
+const PARLOR_C: Array<Array<[number, number, number]>> = [
+  [[0, 64, 2.0], [3, 67, 2.0]],
+  [[0, 71, 1.8], [2.5, 74, 1.8]],
+  [[0, 72, 2.2], [3, 69, 2.0]],
+  [[0, 67, 3.8]],
+  [[0, 65, 2.0], [3, 69, 1.8]],
+  [[0, 67, 2.0], [3, 72, 1.8]],
+  [[0, 69, 1.8], [2.5, 71, 1.8], [4.5, 74, 1.1]],
+  [[0, 72, 4.6]],
+];
+
+const MINOR_GENTLE: Array<Array<[number, number, number]>> = [
+  [[0, 64, 2.2], [3, 69, 2.0]],
+  [[0, 67, 2.4], [3.5, 64, 1.8]],
+  [[0, 65, 2.0], [3, 69, 2.0]],
+  [[0, 64, 3.6]],
+  [[0, 62, 2.0], [3, 65, 2.0]],
+  [[0, 64, 2.2], [3, 62, 1.8]],
+  [[0, 64, 1.8], [2.5, 67, 1.6], [4.2, 64, 1.2]],
+  [[0, 69, 4.4]],
 ];
 
 export function bar(scene: Scene, index: number) {
-  const { mood, city, zone, weather, mode } = scene;
+  const { mood, city, zone, weather, mode, myTurn } = scene;
   const dark = mood === 'debt' || mood === 'loss' || mood === 'jail';
-  const urgent = mood === 'auction' || mood === 'debt' || mood === 'finale';
-  const quiet = mood === 'offer' || mood === 'loss' || weather === 'niebla';
-  const festive = mood === 'win' || mode === 'fiesta' || mood === 'finale' || mood === 'event';
-  const baseBpm = city ? 98 : 88;
+  const isAuction = mood === 'auction';
+  const isMenu = mood === 'menu';
+  const isWin = mood === 'win';
+  const isQuiet = isMenu || mood === 'offer' || mood === 'loss' || mood === 'jail' || weather === 'niebla';
+  const isActiveTurn = Boolean(myTurn && !isQuiet && !dark);
+  const festive = isWin || mood === 'finale' || mood === 'event';
+
+  const baseBpm = city ? 82 : 76;
   const bpm =
     baseBpm +
-    (urgent ? 14 : mood === 'event' ? 9 : mood === 'jail' ? -6 : quiet ? -10 : mood === 'menu' ? 2 : mode === 'duel' || mode === 'sprint' ? 10 : festive ? 7 : 0) +
-    { primavera: 0, verano: 4, otono: -3, invierno: -5 }[scene.season];
+    (isAuction ? 8 : mood === 'debt' || mood === 'finale' ? 9 : isWin ? 6 : mood === 'jail' ? -10 : mood === 'offer' || mood === 'loss' ? -8 : isMenu ? -4 : isActiveTurn ? 4 : mode === 'duel' ? 4 : 0) +
+    { primavera: 0, verano: 2, otono: -2, invierno: -4 }[scene.season];
   const pulse = 20 / bpm;
 
   const phrase = Math.floor(index / 8);
-  const section = phrase % 4; // A - A' - B - C
+  const section = phrase % 4; // 32-bar parlor cycle: A - B - C - A'
   const beat = index % 8;
   const verse = dark
     ? [2, 4, 2, 5, 3, 4, 5, 2]
     : mood === 'event'
       ? [0, 3, 1, 0, 2, 3, 4, 0]
       : verses[phrase % verses.length];
-  // Guarantee tonic resolution on bar 7 for mayor (C=36) / minor (A=33)
+  // Guarantee tonic resolution on bar 7 for major (C=36) / minor (A=33)
   const chordIdx = beat === 7 ? (dark ? 2 : 0) : verse[beat];
   const chord = chords[chordIdx];
   const notes: Note[] = [];
@@ -259,113 +277,106 @@ export function bar(scene: Scene, index: number) {
     notes.push({ at: at * pulse, voice, midi: safeMidi, length: length * pulse, level });
   }
 
-  // Bouncy tololoche bass line (root + walking fifth/octave)
-  const bassVoice: Voice = mood === 'loss' ? 'bass' : 'tololoche';
-  add(0, bassVoice, chord[0], 2.2, 0.27);
-  if (mood === 'jail') {
-    add(2, bassVoice, chord[0] + 7, 1.3, 0.16);
-    add(4, bassVoice, chord[0] + 12, 1.2, 0.18);
-  } else if (!quiet) {
-    add(3, bassVoice, chord[0] + (city ? 12 : 7), 1.5, 0.18);
-    if (urgent || festive || section === 2 || (city && beat % 2 === 1)) {
-      add(4.5, bassVoice, chord[0] + 7, 0.9, 0.13);
-    }
+  // Layer 1: Warm acoustic bass foundation (always gentle)
+  const bassVoice: Voice = isMenu || mood === 'loss' || mood === 'jail' ? 'bass' : 'tololoche';
+  add(0, bassVoice, chord[0], 3.2, isMenu ? 0.16 : mood === 'jail' ? 0.14 : 0.19);
+  if (isAuction) {
+    add(2, 'bass', chord[0] + 7, 1.4, 0.11);
+    add(4, 'bass', chord[0] + 12, 1.2, 0.12);
+  } else if (isActiveTurn || mood === 'finale' || (festive && !isMenu)) {
+    add(3, bassVoice, chord[0] + (city ? 12 : 7), 1.8, 0.125);
+  } else if (mood === 'walk' && beat % 2 === 1) {
+    add(3, bassVoice, chord[0] + 7, 1.6, 0.1);
   }
 
-  // Syncopated jarana strum & sparkling marimba accompaniment
-  if (mood === 'menu' || mood === 'offer') {
-    [0.5, 2, 3.5, 5].forEach((t, i) =>
-      add(t, 'marimba', chord[1 + (i % 3)] + (i % 2 ? 12 : 0), 0.72, 0.105),
+  // Layer 2: Soft parlor piano & harp chord bed
+  const chordVoice: Voice = isMenu || mood === 'offer' ? 'harp' : isQuiet ? 'piano' : 'guitar';
+  if (isMenu) {
+    // Calm rolling harp arpeggio in menu — zero percussion
+    chord.slice(1).forEach((n, s) => add(0.5 + s * 1.15, 'harp', n, 2.2, 0.055));
+    add(4.2, 'piano', chord[1], 1.6, 0.052);
+  } else if (isAuction) {
+    // Subtle rhythmic pulse for auction tension (never harsh)
+    [0, 1.5, 3, 4.5].forEach((t, i) =>
+      add(t, 'piano', chord[1 + (i % 3)], 1.0, i % 2 === 0 ? 0.075 : 0.052),
     );
-    [1, 2.5, 4, 5].forEach((t) =>
-      chord.slice(1).forEach((n, s) => add(t + s * 0.035, 'jarana', n, 0.78, 0.048)),
-    );
-  } else if (mood === 'event' || city || mood === 'walk' || mood === 'finale') {
-    [0.5, 1.5, 3, 4.5].forEach((t, i) =>
-      add(t, 'marimba', chord[1 + ((i + beat) % 3)] + (i % 2 ? 12 : 0), 0.68, 0.105),
-    );
-    for (const t of [1, 2.5, 4, 5]) {
-      for (let s = 1; s <= 3; s++) {
-        add(
-          t + (t % 2 ? s : 4 - s) * 0.042,
-          'jarana',
-          chord[s],
-          t % 2 ? 1.05 : 0.68,
-          t % 2 ? 0.072 : 0.048,
-        );
-      }
+    add(2.5, 'bell', chord[3] + 12, 0.9, 0.042);
+    if (beat % 2 === 0) add(5, 'marimba', chord[2] + 12, 0.7, 0.048);
+  } else if (mood === 'jail' || mood === 'debt') {
+    // Low hushed minor chords
+    add(0.5, 'piano', chord[1], 2.8, 0.062);
+    add(2.2, 'piano', chord[2], 2.4, 0.05);
+    if (mood === 'debt' && beat % 2 === 1) add(4.5, 'bell', chord[3], 1.1, 0.036);
+  } else if (mood === 'offer' || mood === 'event') {
+    chord.slice(1).forEach((n, s) => add(0.4 + s * 0.95, 'harp', n, 2.0, 0.058));
+    if (isActiveTurn || mood === 'event') {
+      [1.5, 4.0].forEach((t, i) => add(t, 'marimba', chord[1 + ((i + beat) % 3)] + 12, 0.85, 0.058));
+    }
+  } else if (isWin) {
+    chord.slice(1).forEach((n, s) => add(0.2 + s * 0.55, 'harp', n + 12, 2.2, 0.068));
+    if (beat % 2 === 0) {
+      add(0, 'bell', chord[3] + 12, 1.6, 0.062);
+      add(3, 'piano', chord[2] + 12, 1.4, 0.07);
+      add(1.5, 'trompeta', chord[1] + 12, 1.2, 0.042);
     }
   } else {
-    for (const t of [1, 2, 4, 5]) {
-      for (let s = 1; s <= 3; s++) {
-        add(
-          t + (t % 2 ? s : 4 - s) * 0.045,
-          'vihuela',
-          chord[s],
-          t % 2 ? 1.2 : 0.7,
-          t % 2 ? 0.068 : 0.045,
-        );
-      }
+    // Walking / calm gameplay: gentle guitar/piano/jarana comping; livelier shimmer on your turn
+    const compVoice: Voice = city ? 'jarana' : chordVoice;
+    chord.slice(1).forEach((n, s) => add(0.5 + s * 0.8, compVoice, n, 1.9, isActiveTurn ? 0.056 : 0.044));
+    if (isActiveTurn || city) {
+      [1.5, 3.5, 5.0].forEach((t, i) =>
+        add(t, 'marimba', chord[1 + ((i + beat) % 3)] + (city && i === 1 ? 12 : 0), 0.78, isActiveTurn ? 0.068 : 0.052),
+      );
     }
   }
 
-  // Lively brush percussion
-  if (!quiet) {
-    const hits = urgent ? [0, 1, 2, 3, 4, 5] : mood === 'jail' ? [0, 2, 4] : [0, 2, 3, 5];
+  // Layer 3: Ultra-gentle brush pulse ONLY during active moments (never in menu/jail/loss)
+  if (isActiveTurn || isAuction || mood === 'finale') {
+    const hits = isAuction ? [0, 3, 4.5] : [0, 3];
     for (const t of hits) {
-      add(t, 'brush', 0, 0.32, t % 3 ? 0.045 : 0.09);
+      add(t, 'brush', 0, 0.28, t === 0 ? 0.036 : 0.024);
     }
   }
 
-  // Special accents per phase
-  if (mood === 'auction' && beat % 2 === 0) {
-    add(0, 'bell', chord[3] + 12, 1.0, 0.08);
-    add(3, 'bell', chord[2] + 12, 0.85, 0.065);
-    add(1.5, 'trompeta', chord[1] + 12, 0.65, 0.11);
-  } else if (mood === 'win' && beat % 2 === 0) {
-    add(0.5, 'bell', chord[3] + 12, 1.3, 0.09);
-    add(0, 'trompeta', chord[2] + 12, 0.9, 0.14);
-  }
+  // Layer 4: Lyrical lead melody rotating across sections and resting naturally
+  const lead: Voice = isWin
+    ? 'flauta'
+    : dark
+      ? (beat % 2 === 0 ? 'flauta' : 'violin')
+      : isMenu
+        ? (section % 2 === 0 ? 'piano' : 'flauta')
+        : isAuction
+          ? 'marimba'
+          : mood === 'offer'
+            ? 'harp'
+            : (['piano', 'flauta', 'marimba', colours[(zone + section) % colours.length] === 'brass' ? 'violin' : colours[(zone + section) % colours.length]] as Voice[])[section];
 
-  // Lead voice rotation across sections so it never feels like one monotonous loop
-  const lead: Voice =
-    mood === 'win' || mood === 'finale'
-      ? 'trompeta'
-      : mood === 'jail'
-        ? (beat % 2 === 0 ? 'accordion' : 'flauta')
-        : mood === 'menu'
-          ? (section % 2 === 0 ? 'marimba' : 'flauta')
-          : mood === 'event'
-            ? (beat % 4 < 2 ? 'marimba' : 'trompeta')
-            : mood === 'offer'
-              ? 'harp'
-              : dark
-                ? 'violin'
-                : (['flauta', 'marimba', 'trompeta', colours[(zone + section) % colours.length]] as Voice[])[section];
-
-  const motifTable = dark ? MINOR_HOOK : section === 2 ? B_SECTION_MAJOR : MAIN_HOOK_MAJOR;
+  const motifTable = dark
+    ? MINOR_GENTLE
+    : section === 0
+      ? PARLOR_A
+      : section === 1
+        ? PARLOR_B
+        : section === 2
+          ? PARLOR_C
+          : PARLOR_A;
   const motif = motifTable[beat];
-  const octaveShift = !dark && section === 1 && beat < 7 ? 0 : city && !dark && beat === 4 ? 0 : 0;
 
-  if (motif && (!quiet || beat % 2 === 0)) {
+  // Rest slightly more during quiet waiting turns so it stays ambient
+  const playLead = Boolean(motif) && (!isQuiet || beat % 2 === 0 || isWin || isMenu);
+  if (playLead && motif) {
     motif.forEach(([t, midi, len], i) => {
       const variation = section === 3 && !dark && i === 1 && beat < 6 ? 2 : 0;
-      add(t, lead, midi + octaveShift + variation, len * 0.92, i === 0 ? 0.185 : 0.145);
+      const level = isMenu ? 0.088 : isWin ? 0.125 : isActiveTurn ? 0.115 : dark ? 0.075 : 0.092;
+      add(t, lead, midi + variation, len * 0.96, i === 0 ? level : level * 0.82);
     });
-  } else {
+  } else if (isActiveTurn && beat % 2 === 1) {
     const pattern = calls[(phrase * 7 + zone + beat * 3) % calls.length];
-    pattern.forEach(([t, s], i) => {
-      const end = pattern[i + 1]?.[0] ?? 5.85;
-      add(t, lead, chord[s] + (dark ? 0 : 12), (end - t) * 0.9, i ? 0.13 : 0.17);
+    pattern.slice(0, 2).forEach(([t, s], i) => {
+      add(t, 'harp', chord[s] + 12, 1.4, i ? 0.055 : 0.07);
     });
-  }
-
-  // Answer harmony in bar 3 or bar 7 for festive feel
-  if (beat === 3 || (festive && beat === 7)) {
-    [3, 2, 1].forEach((s, i) =>
-      add(1 + i * 1.25, city ? 'marimba' : mood === 'win' ? 'trompeta' : 'flauta', chord[s] + 12, 1.2, 0.115),
-    );
   }
 
   return { seconds: pulse * 6, notes: notes.sort((a, b) => a.at - b.at) };
 }
+

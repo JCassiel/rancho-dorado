@@ -1,4 +1,5 @@
 import { getWeekKey, PLAYER_TITLES } from '../shared/achievements';
+import { AVATARS, BUYABLE_TYPES, tilesFor } from '../shared/board';
 import type { AvatarDef, AvatarId, GameMode, MapId } from '../shared/types';
 import type { CameraMode } from './scene3d/camera';
 export type GraphicsQuality = 'auto' | 'high' | 'medium' | 'low';
@@ -90,6 +91,9 @@ export interface PlayerProfile {
   weeklyMissions?: WeeklyMissionsState;
   dailyPlayStreak?: DailyPlayStreak;
   matchHistory?: MatchRecord[];
+  collectedProperties?: { valle: number[]; mexico: number[] };
+  rivalMemory?: Record<string, { winsAgainst: number; lossesAgainst: number }>;
+  rivalChallengeLevel?: number;
   settings: ProfileSettings;
 }
 
@@ -148,6 +152,9 @@ export function createDefaultProfile(): PlayerProfile {
       best: 0,
     },
     matchHistory: [],
+    collectedProperties: { valle: [], mexico: [] },
+    rivalMemory: {},
+    rivalChallengeLevel: 0,
     settings: {
       vibrate: true,
       masterVolume: 0.85,
@@ -214,6 +221,31 @@ function mergeProfile(parsed: Partial<PlayerProfile>): PlayerProfile {
       best: Number.isFinite(parsed.dailyPlayStreak?.best) ? Math.max(0, Math.floor(parsed.dailyPlayStreak!.best)) : 0,
     },
     matchHistory: Array.isArray(parsed.matchHistory) ? parsed.matchHistory.slice(0, 20) : [],
+    collectedProperties: {
+      valle: Array.isArray(parsed.collectedProperties?.valle)
+        ? Array.from(new Set(parsed.collectedProperties!.valle.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 40)))
+        : [],
+      mexico: Array.isArray(parsed.collectedProperties?.mexico)
+        ? Array.from(new Set(parsed.collectedProperties!.mexico.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 40)))
+        : [],
+    },
+    rivalMemory: (() => {
+      const out: Record<string, { winsAgainst: number; lossesAgainst: number }> = {};
+      if (parsed.rivalMemory && typeof parsed.rivalMemory === 'object' && !Array.isArray(parsed.rivalMemory)) {
+        for (const [k, v] of Object.entries(parsed.rivalMemory)) {
+          if (v && typeof v === 'object') {
+            out[k] = {
+              winsAgainst: Math.max(0, Math.floor(Number(v.winsAgainst) || 0)),
+              lossesAgainst: Math.max(0, Math.floor(Number(v.lossesAgainst) || 0)),
+            };
+          }
+        }
+      }
+      return out;
+    })(),
+    rivalChallengeLevel: typeof parsed.rivalChallengeLevel === 'number' && Number.isFinite(parsed.rivalChallengeLevel)
+      ? Math.max(0, Math.floor(parsed.rivalChallengeLevel))
+      : 0,
     settings: {
       ...fallback.settings,
       ...(parsed.settings ?? {}),
@@ -724,3 +756,97 @@ export const EFFECTS = [
   { id: 'emerald_mist', name: 'Brisa Esmeralda', seeds: 65, colors: ['#2EC4B6', '#52B788', '#95D5B2', '#E9F5DB'] },
   { id: 'royal_fiesta', name: 'Feria Real', seeds: 110, colors: ['#FF4D6D', '#FFD166', '#06D6A0', '#118AB2', '#C77DFF'] },
 ];
+
+export function recordCollectedProperty(
+  profile: PlayerProfile,
+  map: MapId,
+  tileId: number,
+): { profile: PlayerProfile; isNew: boolean } {
+  const current = profile.collectedProperties ?? { valle: [], mexico: [] };
+  const list = map === 'mexico' ? current.mexico : current.valle;
+  if (list.includes(tileId)) return { profile, isNew: false };
+  const updatedList = [...list, tileId].sort((a, b) => a - b);
+  return {
+    profile: {
+      ...profile,
+      collectedProperties: {
+        valle: map === 'valle' ? updatedList : current.valle,
+        mexico: map === 'mexico' ? updatedList : current.mexico,
+      },
+    },
+    isNew: true,
+  };
+}
+
+export function getAlbumStats(profile: PlayerProfile): {
+  valleCount: number;
+  valleTotal: number;
+  mexicoCount: number;
+  mexicoTotal: number;
+  totalCount: number;
+  totalPossible: number;
+  pct: number;
+} {
+  const valleIds = new Set(tilesFor('valle').filter((t) => BUYABLE_TYPES.has(t.type)).map((t) => t.id));
+  const mexicoIds = new Set(tilesFor('mexico').filter((t) => BUYABLE_TYPES.has(t.type)).map((t) => t.id));
+  const collected = profile.collectedProperties ?? { valle: [], mexico: [] };
+  const valleCount = collected.valle.filter((id) => valleIds.has(id)).length;
+  const mexicoCount = collected.mexico.filter((id) => mexicoIds.has(id)).length;
+  const valleTotal = valleIds.size;
+  const mexicoTotal = mexicoIds.size;
+  const totalCount = valleCount + mexicoCount;
+  const totalPossible = valleTotal + mexicoTotal;
+  const pct = totalPossible > 0 ? Math.round((totalCount / totalPossible) * 100) : 0;
+  return { valleCount, valleTotal, mexicoCount, mexicoTotal, totalCount, totalPossible, pct };
+}
+
+export function recordRivalMatchResult(
+  profile: PlayerProfile,
+  avatarId: string,
+  playerWon: boolean,
+): PlayerProfile {
+  const mem = { ...(profile.rivalMemory ?? {}) };
+  const prev = mem[avatarId] ?? { winsAgainst: 0, lossesAgainst: 0 };
+  mem[avatarId] = {
+    winsAgainst: prev.winsAgainst + (playerWon ? 1 : 0),
+    lossesAgainst: prev.lossesAgainst + (playerWon ? 0 : 1),
+  };
+  return { ...profile, rivalMemory: mem };
+}
+
+export function getNextUnlock(profile: PlayerProfile): {
+  xpToNextLevel: number;
+  nextLevel: number;
+  rewardLabel: string | null;
+  seedsNeeded: number;
+  summary: string;
+} {
+  const lvl = getLevelFromXp(profile.xp);
+  const xpToNextLevel = Math.max(0, lvl.nextLevelXp - lvl.currentXp);
+  const nextLevel = lvl.level + 1;
+
+  const candidates: Array<{ label: string; seeds: number }> = [
+    ...DICE.map((d) => ({ label: `Dado ${d.name}`, seeds: d.seeds })),
+    ...FRAMES.map((f) => ({ label: `Marco ${f.name}`, seeds: f.seeds })),
+    ...BOARD_THEMES.map((t) => ({ label: `Tema ${t.name}`, seeds: t.seeds })),
+    ...EFFECTS.map((e) => ({ label: `Efecto ${e.name}`, seeds: e.seeds })),
+    ...AVATARS.filter((a) => Boolean(a.unlockSeeds)).map((a) => ({ label: `Vecino ${a.name}`, seeds: a.unlockSeeds! })),
+  ]
+    .filter((c) => c.seeds > profile.seeds)
+    .sort((a, b) => a.seeds - b.seeds);
+
+  const next = candidates[0] ?? null;
+  const seedsNeeded = next ? next.seeds - profile.seeds : 0;
+  const summary = next
+    ? `Te faltan ${xpToNextLevel} XP para Niv. ${nextLevel} · Próximo: ${next.label} (${seedsNeeded} sem.)`
+    : `Te faltan ${xpToNextLevel} XP para Niv. ${nextLevel} · ¡Todo desbloqueado!`;
+
+  return {
+    xpToNextLevel,
+    nextLevel,
+    rewardLabel: next?.label ?? null,
+    seedsNeeded,
+    summary,
+  };
+}
+

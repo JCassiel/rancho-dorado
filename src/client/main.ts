@@ -2,7 +2,7 @@ import './style.css';
 import { dismissRoll, receipts, showEventCue, showRoll, ReceiptQueue } from './ui/feedback';
 import { AVATARS, tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions, getWeekKey, getWeeklyMissions } from '../shared/achievements';
-import { LUCKY_DIE_META, MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META } from '../shared/content';
+import { LUCKY_DIE_META, MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META, WEEKLY_SEASON_EVENTS, getWeeklySeasonEvent } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, DealCardId, GameMode, GameState, HouseRules, MoneyEvent } from '../shared/types';
 import { menu, sceneFor } from './score';
@@ -24,9 +24,11 @@ import {
   isAvatarUnlocked,
   isTitleUnlocked,
   loadProfile,
+  recordCollectedProperty,
   recordGameStart,
   recordMatchHistory,
   recordMissionProgress,
+  recordRivalMatchResult,
   recordWeeklyMissionProgress,
   resetDailyMissionsIfNeeded,
   resetWeeklyMissionsIfNeeded,
@@ -44,6 +46,7 @@ import {
   renderEventCardHtml,
   renderMyPropertiesHtml,
   type PropsListFilter,
+  type RematchChallenge,
   renderPlayersModalHtml,
   renderRulesHtml,
   renderTileInspectorHtml,
@@ -52,7 +55,7 @@ import {
 } from './ui/controls';
 import { renderCharactersModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
 import { renderAchievementsModalHtml, renderSettingsModalHtml, renderTradeModalHtml } from './ui/modals';
-import { BOT_PERSONALITY_META, getBotPersonality } from '../shared/bots';
+import { BOT_PERSONALITY_META, getBotPersonality, getRivalMemoryLine } from '../shared/bots';
 import { getModeIconName, getSeasonIconName, getWeatherIconName, pxIcon, pxPortrait, type PixelIconName } from './ui/pixelArt';
 import { renderTutorialHtml, TUTORIAL_STEPS } from './ui/tutorial';
 
@@ -124,6 +127,9 @@ let botDifficulty: BotDifficulty = 'medium';
 let houseRules: HouseRules = { ...DEFAULT_HOUSE_RULES };
 let turnTimerSec: number | null = null;
 let lobbyPreview3d: CharacterPreview3D | null = null;
+let activeChallenge: RematchChallenge | null = null;
+let lastMatchChallenge: RematchChallenge | null = null;
+let lastMatchXpEarned = 0;
 let botCardTimer: number | null = null;
 let preMoveMoney: number | null = null;
 let lastTurnOwnerId = '';
@@ -700,8 +706,9 @@ function handleIncomingState(nextState: GameState): void {
           profile.stats[key] += delta(key);
         profile.seeds += 5 * delta('propertiesBought') + 3 * delta('buildsDone');
         const today = getDailySeedString();
-        for (const m of getDailyMissions(today))
-          profile = recordMissionProgress(profile, m.id, delta(m.metric));
+        for (const m of getDailyMissions(today)) {
+          if (m.metric !== 'wins') profile = recordMissionProgress(profile, m.id, delta(m.metric));
+        }
         const weekKey = getWeekKey();
         for (const wm of getWeeklyMissions(weekKey)) {
           if (wm.metric !== 'wins') profile = recordWeeklyMissionProgress(profile, wm.id, delta(wm.metric));
@@ -727,6 +734,19 @@ function handleIncomingState(nextState: GameState): void {
         }
         saveProfile(profile);
       }
+      // Record newly owned properties into the player's collectible album
+      const activeMap = state.config.map ?? 'valle';
+      for (const [tidStr, prop] of Object.entries(state.properties)) {
+        if (prop.ownerId === profileId) {
+          const albRes = recordCollectedProperty(profile, activeMap, Number(tidStr));
+          if (albRes.isNew) {
+            profile = albRes.profile;
+            const tName = tilesFor(activeMap)[Number(tidStr)]?.shortName ?? tilesFor(activeMap)[Number(tidStr)]?.name ?? 'propiedad';
+            showToast(`Álbum: ¡${tName} coleccionada!`, 'good', 'book');
+            saveProfile(profile);
+          }
+        }
+      }
       if (state.phase === 'finished' && prev && prev.phase !== 'finished') {
         world3d?.setCameraMode('overview');
         if (sceneFor(state, profileId).mood === 'win') audio.playWin();
@@ -745,19 +765,58 @@ function handleIncomingState(nextState: GameState): void {
           state.coopWon ||
           (state.config.mode !== 'coop' &&
             (state.winnerId === profileId || (player?.team && state.winnerTeam === player.team)));
+        let matchXp = won ? 120 : 40;
         if (won) {
           profile.seeds += 10;
           profile.wins += 1;
           profile.currentStreak += 1;
           profile.bestStreak = Math.max(profile.bestStreak, profile.currentStreak);
           profile.xp += 120;
+          for (const dm of getDailyMissions(getDailySeedString())) {
+            if (dm.metric === 'wins') profile = recordMissionProgress(profile, dm.id, 1);
+          }
           for (const wm of getWeeklyMissions(getWeekKey())) {
             if (wm.metric === 'wins') profile = recordWeeklyMissionProgress(profile, wm.id, 1);
+          }
+          if (activeChallenge) {
+            profile.rivalChallengeLevel = (profile.rivalChallengeLevel ?? 0) + 1;
+            profile.xp += 25;
+            profile.seeds += 8;
+            matchXp += 25;
+            showToast(`¡Reto superado vs ${activeChallenge.rivalName}! +25 XP, +8 sem.`, 'achievement', 'trophy');
           }
         } else {
           profile.currentStreak = 0;
           profile.xp += 40;
         }
+        lastMatchXpEarned = matchXp;
+        activeChallenge = null;
+
+        // Record rival AI memory for each bot in the match
+        for (const p of state.players) {
+          if (p.isBot) {
+            profile = recordRivalMatchResult(profile, p.avatar, Boolean(won));
+          }
+        }
+
+        // Prepare concrete rematch challenge against winner bot or top bot rival
+        const botPlayers = state.players.filter((p) => p.isBot);
+        if (localCtrl && botPlayers.length > 0) {
+          const winnerBot = botPlayers.find((b) => b.id === state!.winnerId);
+          const targetBot = winnerBot ?? [...botPlayers].sort((a, b) => calculateNetWorth(state!, b.id) - calculateNetWorth(state!, a.id))[0];
+          const lvlStep = profile.rivalChallengeLevel ?? 0;
+          const nextDiff: BotDifficulty = lvlStep >= 2 ? 'hard' : lvlStep >= 1 ? 'medium' : (won ? 'medium' : 'easy');
+          lastMatchChallenge = {
+            rivalName: targetBot.name,
+            rivalAvatar: targetBot.avatar,
+            mode: 'duel',
+            difficulty: nextDiff,
+            label: `Gánale a ${targetBot.name} en Relámpago`,
+          };
+        } else {
+          lastMatchChallenge = null;
+        }
+
         const winnerObj = state.players.find((p) => p.id === state!.winnerId);
         profile = recordMatchHistory(profile, {
           date: getDailySeedString(),
@@ -964,13 +1023,14 @@ function startLocalGame(resume?: LocalSave): void {
   unreadChatCount = 0;
   activeModal = null;
 
+  const weeklyEvent = getWeeklySeasonEvent(getWeekKey());
   localCtrl = new LocalController({
     shared,
     sharedPlayers: shared ? sharedPlayers : undefined,
     resume,
     name: name.trim() || 'Granjero',
     avatar,
-    config: { ...preset, mode: selectedMode, map: selectedMap, turnTimerSec, houseRules: { ...houseRules } },
+    config: { ...preset, mode: selectedMode, map: selectedMap, turnTimerSec, houseRules: { ...houseRules }, weeklyEventId: weeklyEvent.id },
     botCount,
     botDifficulty,
     onState: (s) => {
@@ -989,6 +1049,17 @@ function startLocalGame(resume?: LocalSave): void {
   localCtrl.setFastMode(Boolean(profile.settings.fastAnimations));
   myPlayerId = localCtrl.getPlayerId();
   handleIncomingState(localCtrl.getState());
+  if (!resume) {
+    const botWithMem = localCtrl.getState().players.find((p) => {
+      if (!p.isBot) return false;
+      const m = profile.rivalMemory?.[p.avatar];
+      return Boolean(m && (m.winsAgainst > 0 || m.lossesAgainst > 0));
+    });
+    if (botWithMem) {
+      const mem = profile.rivalMemory?.[botWithMem.avatar];
+      showToast(`${botWithMem.name}: ${getRivalMemoryLine(botWithMem.name, getBotPersonality(botWithMem), mem)}`, 'info', 'bot');
+    }
+  }
 }
 
 function connectToRoom(code: string, mode: 'join' | 'reconnect' | 'spectate'): void {
@@ -1098,6 +1169,7 @@ async function handleCreateRoom(): Promise<void> {
       maxRounds: 20,
       turnTimerSec,
       houseRules: { ...houseRules },
+      weeklyEventId: getWeeklySeasonEvent(getWeekKey()).id,
     });
     joinCode = data.code;
     connectToRoom(data.code, 'join');
@@ -1215,7 +1287,7 @@ function renderModalHtml(): string {
           <div class="modal-header">
             <span class="modal-title">${pxIcon('trophy', 22)} <span>Fin de la Partida</span></span>
           </div>
-          <div class="modal-body">${renderWinnerHtml(state, { myPlayerId, isSpectator, isLocal: !!localCtrl })}</div>
+          <div class="modal-body">${renderWinnerHtml(state, { myPlayerId, isSpectator, isLocal: !!localCtrl, profile, xpEarned: lastMatchXpEarned, challenge: lastMatchChallenge })}</div>
         </div>
       </div>
     `;
@@ -1269,7 +1341,7 @@ function renderModalHtml(): string {
   } else if (activeModal === 'players' && state) {
     titleIcon = 'users';
     title = 'Vecinos en Partida';
-    body = renderPlayersModalHtml(state, myPlayerId ?? '');
+    body = renderPlayersModalHtml(state, myPlayerId ?? '', profile.rivalMemory);
   } else if (activeModal === 'props' && state && myPlayerId) {
     titleIcon = 'barn';
     title = state?.config.map==='mexico'?'Locales y Fincas':'Propiedades';
@@ -2119,6 +2191,17 @@ function bindModalEvents(container: HTMLElement): void {
       () => showToast('No se pudo copiar', 'info', 'warning'),
     );
   });
+  container.querySelector('#btn-challenge-rematch')?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    if (!lastMatchChallenge || !localCtrl) return;
+    activeChallenge = lastMatchChallenge;
+    selectedMode = 'duel';
+    botCount = 1;
+    botDifficulty = lastMatchChallenge.difficulty;
+    shared = false;
+    startLocalGame();
+  });
   container.querySelector('#btn-rematch')?.addEventListener('click', () => {
     audio.unlock();
     audio.playClick();
@@ -2164,6 +2247,7 @@ function renderLobbyView(): void {
       shared,
       sharedPlayers,
       savedRound:readLocalSave()?.state.roundNumber,
+      savedMap:readLocalSave()?.state.config.map ?? 'valle',
       selectedMode,
       botCount,
       botDifficulty,
@@ -2316,6 +2400,29 @@ function renderLobbyView(): void {
         activeModal = 'achievements';
         renderLobbyView();
       },
+      onOpenAlbum: () => {
+        activeModal = 'achievements';
+        renderLobbyView();
+        setTimeout(() => {
+          root.querySelector('#album-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 40);
+      },
+      onClaimDailyMission: (id, xp, seeds) => {
+        audio.unlock();
+        audio.playAchievement();
+        profile = claimMissionReward(profile, id, xp, seeds);
+        saveProfile(profile);
+        showToast(`¡Misión diaria reclamada! +${xp} XP · +${seeds} sem.`, 'achievement', 'gift');
+        renderLobbyView();
+      },
+      onClaimWeeklyMission: (id, xp, seeds) => {
+        audio.unlock();
+        audio.playAchievement();
+        profile = claimWeeklyMissionReward(profile, id, xp, seeds);
+        saveProfile(profile);
+        showToast(`¡Misión semanal reclamada! +${xp} XP · +${seeds} sem.`, 'achievement', 'gift');
+        renderLobbyView();
+      },
       onOpenTutorial: () => {
         tutorialStep = 0;
         activeModal = 'tutorial';
@@ -2348,19 +2455,24 @@ function renderLobbyView(): void {
     },
   );
 
-  // Mount/re-parent the single reusable 3D rotating character preview in the lobby banner
+  // Defer reusable 3D rotating character preview by a frame so initial home paint is snappy
   const previewSlot = root.querySelector<HTMLElement>('.svb-stage-3d');
   if (previewSlot) {
-    if (!lobbyPreview3d) {
-      lobbyPreview3d = new CharacterPreview3D(108, 118);
-    }
-    lobbyPreview3d.setReducedMotion(profile.settings.reducedMotion);
-    if (lobbyPreview3d.supported) {
-      const def = AVATARS.find((a) => a.id === avatar) ?? AVATARS[0];
-      previewSlot.innerHTML = '';
-      previewSlot.appendChild(lobbyPreview3d.canvas);
-      lobbyPreview3d.setAvatar(avatar, def.color, def.accentColor);
-    }
+    const mountPreview = () => {
+      if (!previewSlot.isConnected) return;
+      if (!lobbyPreview3d) {
+        lobbyPreview3d = new CharacterPreview3D(108, 118);
+      }
+      lobbyPreview3d.setReducedMotion(profile.settings.reducedMotion);
+      if (lobbyPreview3d.supported) {
+        const def = AVATARS.find((a) => a.id === avatar) ?? AVATARS[0];
+        previewSlot.innerHTML = '';
+        previewSlot.appendChild(lobbyPreview3d.canvas);
+        lobbyPreview3d.setAvatar(avatar, def.color, def.accentColor);
+      }
+    };
+    if (lobbyPreview3d) mountPreview();
+    else requestAnimationFrame(() => window.setTimeout(mountPreview, 50));
   }
 
   // Immediately clear boot loader once the first view mounts
@@ -2488,6 +2600,10 @@ function renderHudAndModal(): void {
       <div class="game-notices">
       <div class="hud-sub-ribbons"><div class="hud-event-chip hud-mode-chip" style="--mode-color:${modeSummary.color}">${pxIcon(getModeIconName(state.config.mode), 14)} <strong>${esc(modeSummary.name)}</strong> <span class="tabular">· ${esc(modeSummary.progress)}</span></div></div>
       ${state.activeEvent ? `<div class="hud-sub-ribbons"><div class="hud-event-chip">${pxIcon('sunflower',15)} ${esc(state.activeEvent.title)}</div></div>` : ''}
+      ${state.config.weeklyEventId ? (() => {
+        const w = WEEKLY_SEASON_EVENTS.find((e) => e.id === state!.config.weeklyEventId);
+        return w ? `<div class="hud-sub-ribbons"><div class="hud-event-chip" title="${esc(w.ruleShort)}">${pxIcon(w.icon as PixelIconName, 14)} ${esc(w.title)}</div></div>` : '';
+      })() : ''}
       ${state.config.houseRules?.secretMissions && me?.secretMission ? `<div class="hud-sub-ribbons"><button type="button" class="hud-event-chip notice-mission" id="btn-hud-mission">${pxIcon('star', 14)} ${me.secretMission.completed ? 'Misión cumplida' : `Misión ${me.secretMission.progress}/${me.secretMission.target}`}</button></div>` : ''}
       ${state.config.map==='mexico' ? `<div class="hud-sub-ribbons"><div class="hud-event-chip street-chip">
         Barrio del Comal <span aria-hidden="true">·</span>

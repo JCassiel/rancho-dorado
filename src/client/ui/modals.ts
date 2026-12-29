@@ -1,6 +1,6 @@
 import { canTradeTile } from '../../shared/engine';
-import { BOARD_THEMES, DICE, EFFECTS, FRAMES, getDisplayTitle, isTitleUnlocked } from '../progression';
-import { GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
+import { BOARD_THEMES, DICE, EFFECTS, FRAMES, getAlbumStats, getDisplayTitle, isTitleUnlocked } from '../progression';
+import { BUYABLE_TYPES, GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
 import { ACHIEVEMENTS, getAchievementProgress, getDailyMissions, getLevelFromXp, getWeekKey, getWeeklyMissions, PLAYER_TITLES } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
 import { RANCH_DISCOVERIES } from '../../shared/content';
@@ -244,6 +244,42 @@ export function renderAchievementsModalHtml(
           <button type="submit" class="btn btn-gold btn-compact">Restaurar</button>
         </form>
       </details>
+
+      ${(() => {
+        const album = getAlbumStats(profile);
+        const collected = profile.collectedProperties ?? { valle: [], mexico: [] };
+        const renderMapAlbum = (mapId: 'valle' | 'mexico', label: string, count: number, total: number) => {
+          const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+          const tiles = tilesFor(mapId).filter((t) => BUYABLE_TYPES.has(t.type));
+          const ownedSet = new Set(mapId === 'mexico' ? collected.mexico : collected.valle);
+          return `<div class="field-group" style="margin-top:8px;">
+            <div class="v313-prog-head">
+              <strong>${esc(label)}</strong>
+              <span class="tabular v313-prog-xp">${count}/${total} (${pct}%)</span>
+            </div>
+            <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${pct}%;"></div></div>
+            <div class="v313-album-grid">
+              ${tiles.map((t) => {
+                const got = ownedSet.has(t.id);
+                const gColor = t.group ? GROUP_META[t.group].color : '#865138';
+                return `<div class="v313-album-tile ${got ? '' : 'is-missing'}" style="--tile-group:${gColor}" title="${esc(t.name)}">
+                  ${pxIcon(getTileIconName(t.id, t.type, mapId), 16)}
+                  <span class="v313-album-tile-copy">
+                    <strong>${esc(t.shortName ?? t.name)}</strong>
+                    <small class="tabular">${got ? `✓ $${t.price ?? 0}` : 'Por comprar'}</small>
+                  </span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+        };
+        return `<div class="field-group" id="album-section">
+          <div class="field-label">${pxIcon('book', 16)} Álbum de propiedades · ${album.totalCount}/${album.totalPossible} (${album.pct}%)</div>
+          <small>Cada propiedad que compras alguna vez queda registrada aquí. ¡Completa ambos mapas!</small>
+          ${renderMapAlbum('valle', 'Valle del Agave', album.valleCount, album.valleTotal)}
+          ${renderMapAlbum('mexico', 'Barrio del Comal', album.mexicoCount, album.mexicoTotal)}
+        </div>`;
+      })()}
 
       <div class="field-group">
         <div class="field-label">Vitrina · ${unlockedCount} de ${totalCount} trofeos (${achPct}%)</div>

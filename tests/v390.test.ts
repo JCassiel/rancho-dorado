@@ -81,6 +81,6 @@ describe('Monopolio Bravío v3.9.0', () => {
     const html = renderWinnerHtml(state, { myPlayerId: p1Id, isLocal: true });
     expect(html).toContain('winner-mode-banner');
     expect(html).toContain('Relámpago');
-    expect(html).toContain('Revancha · Relámpago');
+    expect(html).toContain('Otra partida · Relámpago');
   });
 });

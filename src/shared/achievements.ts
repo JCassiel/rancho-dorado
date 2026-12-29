@@ -115,7 +115,7 @@ export interface DailyMissionDef {
   description: string;
   icon: string;
   target: number;
-  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes' | 'timesPassedStart';
+  metric: 'propertiesBought' | 'buildsDone' | 'rentCollected' | 'turnsTaken' | 'tradesCompleted' | 'jailEscapes' | 'timesPassedStart' | 'wins';
   rewardXp: number;
   rewardSeeds?: number;
 }
@@ -142,6 +142,7 @@ const MISSION_POOL: DailyMissionDef[] = [
   { id: 'm_turns_12', title: 'Jornada Completa', description: 'Juega 12 turnos en el valle.', icon: 'clock', target: 12, metric: 'turnsTaken', rewardXp: 95, rewardSeeds: 9 },
   { id: 'm_trade_1', title: 'Vecino Amigable', description: 'Completa 1 trueque hoy.', icon: 'trade', target: 1, metric: 'tradesCompleted', rewardXp: 95, rewardSeeds: 10 },
   { id: 'm_laps_3', title: 'Ruta del Valle', description: 'Pasa por Salida 3 veces hoy.', icon: 'sun', target: 3, metric: 'timesPassedStart', rewardXp: 100, rewardSeeds: 11 },
+  { id: 'm_win_1', title: 'Victoria del Día', description: 'Gana 1 partida hoy.', icon: 'trophy', target: 1, metric: 'wins', rewardXp: 120, rewardSeeds: 12 },
 ];
 
 const WEEKLY_POOL: WeeklyMissionDef[] = [

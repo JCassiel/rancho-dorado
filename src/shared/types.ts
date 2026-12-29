@@ -151,6 +151,8 @@ export interface HouseRules {
   modernBank?: boolean;
 }
 
+export type WeeklySeasonEventId = 'feria' | 'lluvia' | 'cosecha' | 'dia_plaza';
+
 export interface GameConfig {
   map?: MapId;
   mode: GameMode;
@@ -163,6 +165,7 @@ export interface GameConfig {
   seed?: string;
   coopTarget?: number;
   houseRules?: HouseRules;
+  weeklyEventId?: WeeklySeasonEventId;
 }
 
 export interface Tile {

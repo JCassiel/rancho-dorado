@@ -1,10 +1,10 @@
 import { AVATARS, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
-import { MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
+import { getWeeklySeasonEvent, MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
 import { getDailyMissions, getLevelFromXp, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
-import { getDisplayTitle, isAvatarUnlocked, type PlayerProfile } from '../progression';
-import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
+import { getAlbumStats, getDisplayTitle, getNextUnlock, isAvatarUnlocked, type PlayerProfile } from '../progression';
+import { getModeIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
 import { renderVillageBackdropHtml } from './villageBackdrop';
 
 function esc(str: string): string {
@@ -134,6 +134,9 @@ export interface LobbyCallbacks {
   onOpenModes?: () => void;
   onOpenCharacters?: () => void;
   onOpenNavHome?: () => void;
+  onOpenAlbum?: () => void;
+  onClaimDailyMission?: (id: string, xp: number, seeds: number) => void;
+  onClaimWeeklyMission?: (id: string, xp: number, seeds: number) => void;
   onSharedPlayerName?: (index: number, name: string) => void;
   onSharedPlayerAvatar?: (index: number, avatar: AvatarId) => void;
   onToggleMute: () => void;
@@ -150,6 +153,7 @@ export function renderLobby(
     shared: boolean;
     sharedPlayers?: Array<{ name: string; avatar: AvatarId }>;
     savedRound?: number;
+    savedMap?: MapId;
     botCount: number;
     botDifficulty: BotDifficulty;
     houseRules?: HouseRules;
@@ -408,7 +412,7 @@ export function renderLobby(
           </div>
         </div>
 
-        ${opts.savedRound ? `<button class="btn btn-primary btn-hero" id="continue-local">${pxIcon('sunflower',22)} Continuar · Ronda ${opts.savedRound}</button>` : ''}
+        ${opts.savedRound ? `<button class="btn btn-primary btn-hero" id="continue-local">${pxIcon('sunflower',22)} Continuar partida · Ronda ${opts.savedRound} · ${opts.savedMap === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'}</button>` : ''}
         <header class="brand-sign">
           <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
           <div class="brand-emblem">${pxIcon('sunflower', 36)}</div>
@@ -417,6 +421,72 @@ export function renderLobby(
             <p>Compra negocios. Haz tratos. Domina el valle.</p>
           </div>
         </header>
+        ${(() => {
+          const nextUnlock = getNextUnlock(opts.profile);
+          const album = getAlbumStats(opts.profile);
+          const weekKey = getWeekKey();
+          const weeklyEvent = getWeeklySeasonEvent(weekKey);
+          const dailyList = getDailyMissions(getDailySeedString()).slice(0, 2);
+          const weeklyOne = getWeeklyMissions(weekKey).slice(0, 1);
+          const streakLabel = playStreak > 0 ? `Racha ${playStreak} día${playStreak === 1 ? '' : 's'}` : 'Empieza tu racha hoy';
+          const missionRow = (m: { id: string; title: string; target: number; rewardXp: number; rewardSeeds?: number }, isWeekly: boolean) => {
+            const prog = isWeekly ? (opts.profile.weeklyMissions?.progress[m.id] ?? 0) : (opts.profile.dailyMissions.progress[m.id] ?? 0);
+            const claimed = isWeekly ? (opts.profile.weeklyMissions?.claimed ?? []).includes(m.id) : opts.profile.dailyMissions.claimed.includes(m.id);
+            const done = prog >= m.target;
+            const seeds = m.rewardSeeds ?? 8;
+            const pct = Math.min(100, Math.round((prog / m.target) * 100));
+            return `<div class="v313-mission-row">
+              <div class="v313-mission-info">
+                <div class="v313-mission-top">
+                  <span><em class="v313-mission-tag ${isWeekly ? 'is-weekly' : ''}">${isWeekly ? 'Semanal' : 'Diaria'}</em>${esc(m.title)}</span>
+                  <span class="tabular">${Math.min(prog, m.target)}/${m.target}</span>
+                </div>
+                <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${pct}%;"></div></div>
+              </div>
+              ${done && !claimed
+                ? `<button type="button" class="btn btn-gold btn-compact" ${isWeekly ? `data-home-claim-weekly="${m.id}"` : `data-home-claim-daily="${m.id}"`} data-claim-xp="${m.rewardXp}" data-claim-seeds="${seeds}">+${seeds} sem.</button>`
+                : claimed
+                  ? `<span class="claimed-note">${pxIcon('check', 14)}</span>`
+                  : `<small class="tabular v313-prog-xp">+${m.rewardXp} XP</small>`}
+            </div>`;
+          };
+          return `<div class="v313-home-stack">
+            <div class="v313-prog-card" aria-label="Progresión del jugador">
+              <div class="v313-prog-head">
+                <span class="v313-prog-title">Niv. ${lvl.level} · ${esc(displayTitle)}</span>
+                <span class="v313-prog-xp tabular">${lvl.currentXp}/${lvl.nextLevelXp} XP · ${pxIcon('seed', 13)} ${opts.profile.seeds}</span>
+              </div>
+              <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${lvl.progressPct}%;"></div></div>
+              <p class="v313-prog-sub">${esc(nextUnlock.summary)}</p>
+            </div>
+            <div class="v313-event-banner" role="note" aria-label="Evento de la semana">
+              <span class="v313-event-ico">${pxIcon(weeklyEvent.icon as PixelIconName, 20)}</span>
+              <div class="v313-event-copy">
+                <strong>Evento de la semana · ${esc(weeklyEvent.title)}</strong>
+                <small>${esc(weeklyEvent.ruleShort)}</small>
+              </div>
+            </div>
+            <div class="v313-missions-card" aria-label="Misiones y racha">
+              <div class="v313-missions-head">
+                <span class="v313-prog-title">Misiones</span>
+                <span class="v313-streak-pill">${pxIcon('sun', 13)} ${esc(streakLabel)}</span>
+                <button type="button" class="btn btn-parchment btn-compact" id="btn-home-all-missions">Ver todas</button>
+              </div>
+              <div class="v313-missions-list">
+                ${dailyList.map((m) => missionRow(m, false)).join('')}
+                ${weeklyOne.map((m) => missionRow(m, true)).join('')}
+              </div>
+            </div>
+            <button type="button" class="v313-album-card" id="btn-open-album">
+              <span class="v313-event-ico">${pxIcon('book', 20)}</span>
+              <span class="v313-album-copy">
+                <strong>Álbum: ${album.totalCount}/${album.totalPossible} cartas (${album.pct}%)</strong>
+                <small>Colecciona propiedades de Valle y Barrio al comprarlas.</small>
+              </span>
+              <span class="msb-action">Abrir</span>
+            </button>
+          </div>`;
+        })()}
         <div class="two-col-fields">
           <button class="btn btn-parchment btn-has-badge" id="collection">${pxIcon('trophy',20)} Vitrina y dados${claimableCount > 0 ? `<em class="nav-badge tabular" aria-label="${claimableCount} misiones listas para reclamar">${claimableCount}</em>` : ''}</button>
           <button class="btn btn-parchment" id="preferences">${pxIcon('gear',20)} Ajustes</button>
@@ -670,6 +740,20 @@ export function renderLobby(
   root.querySelector('#btn-spectate-room')?.addEventListener('click', cb.onSpectateRoom);
   root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
   root.querySelector('#btn-open-achievements')?.addEventListener('click', cb.onOpenAchievements);
+  root.querySelector('#btn-home-all-missions')?.addEventListener('click', cb.onOpenAchievements);
+  root.querySelector('#btn-open-album')?.addEventListener('click', () => (cb.onOpenAlbum ?? cb.onOpenAchievements)());
+  root.querySelectorAll<HTMLButtonElement>('[data-home-claim-daily]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.homeClaimDaily || '';
+      if (id) cb.onClaimDailyMission?.(id, Number(btn.dataset.claimXp) || 0, Number(btn.dataset.claimSeeds) || 0);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-home-claim-weekly]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.homeClaimWeekly || '';
+      if (id) cb.onClaimWeeklyMission?.(id, Number(btn.dataset.claimXp) || 0, Number(btn.dataset.claimSeeds) || 0);
+    });
+  });
   root.querySelector('#btn-open-tutorial')?.addEventListener('click', cb.onOpenTutorial);
   root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);
   root.querySelector('#nav-home')?.addEventListener('click', () => cb.onOpenNavHome?.());

@@ -16,14 +16,17 @@ import {
   RENT_INSURANCE_COST, RENT_INSURANCE_THRESHOLD,
   getBuildingSupply,
   getJailFine,
+  getPropertyBuyPrice,
   getUpgradeCost,
   groupHasImprovements,
   groupHasMortgaged,
   ownsFullGroup,
 } from '../../shared/engine';
 import { DEAL_CARDS_META, GROUP_SPECIALTY_COST, GROUP_SPECIALTY_META, MODE_DESCRIPTIONS } from '../../shared/content';
-import { BOT_PERSONALITY_META, getBotPersonality } from '../../shared/bots';
-import type { ActiveEvent, CardEffect, DealCardId, GameState, LastCardDrawn, MapId } from '../../shared/types';
+import { BOT_PERSONALITY_META, getBotPersonality, getRivalMemoryLine } from '../../shared/bots';
+import { getLevelFromXp } from '../../shared/achievements';
+import { getNextUnlock, type PlayerProfile } from '../progression';
+import type { ActiveEvent, BotDifficulty, CardEffect, DealCardId, GameState, LastCardDrawn, MapId } from '../../shared/types';
 import { getModeIconName, getTileIconName, pxIcon, pxPortrait, type PixelIconName } from './pixelArt';
 
 function groupSeal(tile: ReturnType<typeof tilesFor>[number]) {
@@ -249,7 +252,9 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
 
   if (state.phase === 'awaiting_buy' && state.pendingTileId !== null) {
     const tile = tilesFor(state.config.map)[state.pendingTileId];
-    const price = tile.price ?? 0;
+    const basePrice = tile.price ?? 0;
+    const price = getPropertyBuyPrice(state, tile);
+    const hasPlazaDiscount = price < basePrice;
     const canBuy = me.money >= price;
     const hasCoupon = Boolean(state.config.houseRules?.dealCards && me.dealCards?.includes('descuento_25'));
     const couponPrice = Math.max(10, Math.round(price * 0.75));
@@ -269,6 +274,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
       `Renta ${rentLabel}`,
       canBuy ? `Saldo $${balanceAfter}${bonus ? ` (+$${bonus})` : ''}` : `Faltan $${price - me.money}`,
     ];
+    if (hasPlazaDiscount) metaParts.unshift(`Día de Plaza −10% (antes $${basePrice})`);
     if (completes) metaParts.push('¡Completa grupo!');
     else if (groupTiles) metaParts.push(`Grupo ${ownedAfter}/${groupTiles.length}`);
     if (lowCash) metaParts.push(`⚠ Te quedan $${balanceAfter}`);
@@ -312,7 +318,11 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
   return `<div class="dock-status-pill">${pxIcon('sunflower', 18)} <span>Listo para continuar...</span></div>`;
 }
 
-export function renderPlayersModalHtml(state: GameState, myPlayerId: string): string {
+export function renderPlayersModalHtml(
+  state: GameState,
+  myPlayerId: string,
+  rivalMemory?: Record<string, { winsAgainst: number; lossesAgainst: number }>,
+): string {
   const currentId = state.turnOrder[state.currentTurnIndex];
   return `
     <div class="villager-roster">
@@ -324,7 +334,10 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
           const isTurn = p.id === currentId;
           const tile = tilesFor(state.config.map)[p.position];
           const monopolies = Object.values(GROUP_META).filter((g) => g.tiles.every((tid) => state.properties[tid]?.ownerId === p.id)).length;
-          const botMeta = p.isBot ? BOT_PERSONALITY_META[getBotPersonality(p)] : null;
+          const botPersonality = p.isBot ? getBotPersonality(p) : null;
+          const botMeta = botPersonality ? BOT_PERSONALITY_META[botPersonality] : null;
+          const mem = p.isBot ? rivalMemory?.[p.avatar] : undefined;
+          const memLine = botPersonality ? getRivalMemoryLine(p.name, botPersonality, mem) : '';
           return `
           <div class="villager-card ${isTurn ? 'is-turn' : ''} ${p.id === myPlayerId ? 'is-me' : ''} ${p.bankrupt ? 'is-bankrupt' : ''}" style="--p-color:${p.color};" data-focus-player="${p.id}">
             <div class="vc-portrait-frame">
@@ -336,10 +349,12 @@ export function renderPlayersModalHtml(state: GameState, myPlayerId: string): st
                 ${isTurn ? '<span class="pill-tag pill-turn">Turno actual</span>' : ''}
                 ${p.id === myPlayerId ? '<span class="pill-tag pill-me">Tú</span>' : ''}
                 ${botMeta ? `<span class="pill-tag pill-bot" title="${esc(botMeta.trait)}">${pxIcon('bot', 12)} IA · ${esc(botMeta.label)}</span>` : ''}
+                ${mem && (mem.winsAgainst > 0 || mem.lossesAgainst > 0) ? `<span class="pill-tag v313-wl-pill tabular">${mem.winsAgainst}V-${mem.lossesAgainst}D</span>` : ''}
                 ${p.inJail ? `<span class="pill-tag pill-warn">${pxIcon('jail', 12)} Cárcel</span>` : ''}
                 ${monopolies > 0 ? `<span class="pill-tag pill-mono">★ ${monopolies}</span>` : ''}
               </div>
               <div class="vc-sub">${esc(av.title)} · En ${esc(tile?.name ?? 'Plaza')}</div>
+              ${botMeta ? `<div class="v313-rival-line">${esc(memLine)}</div>` : ''}
               <div class="vc-stats">
                 <span class="vc-stat money tabular">${pxIcon('coin', 15)} $${p.money}</span>
                 <span class="vc-stat wealth-stat tabular">Pat. $${netWorth}</span>
@@ -1086,10 +1101,21 @@ export function renderRulesHtml(map?:string): string {
   `;
 }
 
+export interface RematchChallenge {
+  rivalName: string;
+  rivalAvatar: string;
+  mode: 'duel';
+  difficulty: BotDifficulty;
+  label: string;
+}
+
 export interface WinnerOptions {
   myPlayerId?: string | null;
   isSpectator?: boolean;
   isLocal?: boolean;
+  profile?: PlayerProfile;
+  xpEarned?: number;
+  challenge?: RematchChallenge | null;
 }
 
 export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): string {
@@ -1097,6 +1123,13 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
     (a, b) => calculateNetWorth(state, b.id) - calculateNetWorth(state, a.id),
   );
   const winner = state.players.find((p) => p.id === state.winnerId) ?? ranked[0];
+  const me = opts.myPlayerId ? state.players.find((p) => p.id === opts.myPlayerId) : undefined;
+  const didIWin = Boolean(
+    me &&
+      (state.coopWon ||
+        (state.config.mode !== 'coop' &&
+          (state.winnerId === me.id || (me.team && state.winnerTeam === me.team)))),
+  );
   const isCoop = state.config.mode === 'coop';
   const isTeams = state.config.mode === 'teams';
   const isHost = Boolean(
@@ -1128,6 +1161,40 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
           ? `✓ Líder en patrimonio al cierre de R${state.config.maxRounds}`
           : '✓ Último vecino en pie';
 
+  // Build concise 1-line replayability insights
+  const myWorth = me ? calculateNetWorth(state, me.id) : 0;
+  const winnerWorth = winner ? calculateNetWorth(state, winner.id) : 0;
+  const myProps = me ? countPlayerProperties(state, me.id) : 0;
+  const bestPlayText = me
+    ? state.moments?.biggestPurchase?.playerName === me.name
+      ? `Compra clave: ${state.moments.biggestPurchase.tileName} ($${state.moments.biggestPurchase.amount}).`
+      : state.moments?.biggestRent?.ownerName === me.name
+        ? `Renta cobrada de $${state.moments.biggestRent.amount} en ${state.moments.biggestRent.tileName}.`
+        : me.stats.buildsDone > 0
+          ? `Levantaste ${me.stats.buildsDone} obra${me.stats.buildsDone === 1 ? '' : 's'} en el mapa.`
+          : me.stats.propertiesBought > 0
+            ? `Sumaste ${me.stats.propertiesBought} propiedad${me.stats.propertiesBought === 1 ? '' : 'es'} a tu álbum.`
+            : `Completaste ${me.stats.turnsTaken} turnos en ${modeMeta.name}.`
+    : '¡Gran partida entre vecinos!';
+
+  const runnerUp = ranked[1];
+  const runnerUpWorth = runnerUp ? calculateNetWorth(state, runnerUp.id) : 0;
+  const missingText = !me
+    ? 'Juega otra ronda para subir de nivel.'
+    : didIWin
+      ? `Ventaja final: +$${Math.max(0, myWorth - runnerUpWorth)} sobre el segundo lugar.`
+      : myWorth < winnerWorth
+        ? `Te faltaron $${winnerWorth - myWorth} de patrimonio para alcanzar a ${winner?.name ?? 'la cima'}.`
+        : myProps < 3
+          ? 'Comprar un grupo completo temprano te dará más rentas.'
+          : '¡Estuviste muy cerca! Intenta mejorar antes tus grupos.';
+
+  const diffLabels: Record<BotDifficulty, string> = {
+    easy: 'Tranquilo',
+    medium: 'Equilibrado',
+    hard: 'Experto',
+  };
+
   return `
     <div class="winner-showcase">
       <div class="winner-crest">
@@ -1141,6 +1208,31 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
       </div>
       <p>Ronda ${state.roundNumber} · ${state.turnNumber} turnos</p>
       ${isCoop ? `<div class="winner-coop tabular">Fondo vecinal: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
+
+      <div class="v313-winner-insights">
+        <div class="v313-insight-card">
+          <small>Tu mejor jugada</small>
+          <strong>${esc(bestPlayText)}</strong>
+        </div>
+        <div class="v313-insight-card">
+          <small>${didIWin ? 'Tu margen de victoria' : 'Qué te faltó para ganar'}</small>
+          <strong>${esc(missingText)}</strong>
+        </div>
+      </div>
+
+      ${opts.profile ? (() => {
+        const lvl = getLevelFromXp(opts.profile.xp);
+        const nextUnlock = getNextUnlock(opts.profile);
+        return `<div class="v313-prog-card" style="text-align:left;margin:8px 0;">
+          <div class="v313-prog-head">
+            <span class="v313-prog-title">Niv. ${lvl.level}${opts.xpEarned ? ` · +${opts.xpEarned} XP` : ''}</span>
+            <span class="v313-prog-xp tabular">${lvl.currentXp}/${lvl.nextLevelXp} XP · ${pxIcon('seed', 13)} ${opts.profile.seeds}</span>
+          </div>
+          <div class="v313-prog-track"><div class="v313-prog-fill" style="width:${lvl.progressPct}%;"></div></div>
+          <p class="v313-prog-sub">${esc(nextUnlock.summary)}</p>
+        </div>`;
+      })() : ''}
+
       <div class="winner-highlights">
         <div>${pxIcon('coin', 16)} <span>Rentas</span><strong>${topRent && topRent.stats.rentCollected > 0 ? `${esc(topRent.name)} · $${topRent.stats.rentCollected}` : 'Sin cobros'}</strong></div>
         <div>${pxIcon('house', 16)} <span>Propiedades</span><strong>${topProps ? `${esc(topProps.name)} · ${countPlayerProperties(state, topProps.id)}` : '—'}</strong></div>
@@ -1211,11 +1303,22 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
           </tbody>
         </table>
       </div>
+
+      ${canRematch && opts.challenge ? `
+        <div class="v313-challenge-card">
+          <strong>${pxIcon('trophy', 15)} Reto de revancha: ${esc(opts.challenge.label)}</strong>
+          <small>Dificultad IA: ${esc(diffLabels[opts.challenge.difficulty])} · Si ganas, sube el reto y ganas +25 XP extra.</small>
+          <button type="button" class="btn btn-gold btn-hero" id="btn-challenge-rematch">
+            ${pxIcon('sparkle', 18)} <span>Aceptar reto y revancha</span>
+          </button>
+        </div>
+      ` : ''}
+
       <div class="two-col-actions">
         ${
           canRematch
             ? `<button type="button" class="btn btn-primary btn-hero" id="btn-rematch">
-                ${pxIcon('refresh', 18)} <span>Revancha · ${esc(modeMeta.name)}</span>
+                ${pxIcon('refresh', 18)} <span>Otra partida · ${esc(modeMeta.name)}</span>
               </button>`
             : `<button type="button" class="btn btn-parchment btn-hero" id="btn-rematch-wait" disabled>
                 ${pxIcon('clock', 18)} <span>${opts.isSpectator ? 'Observando cierre' : 'Esperando al anfitrión'}</span>

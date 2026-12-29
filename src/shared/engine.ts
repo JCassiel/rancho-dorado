@@ -34,6 +34,7 @@ import {
   RANCH_DISCOVERIES,
   SEASON_ORDER,
   SECRET_MISSIONS_POOL,
+  WEEKLY_SEASON_EVENTS,
   createActiveEvent,
 } from './content';
 import { getDailySeedString, hashSeed, mulberry32 } from './rng';
@@ -415,11 +416,23 @@ export function playerHasPerk(state: GameState, player: Player | undefined, perk
   return getAvatarPerkId(player.avatar) === perkId;
 }
 
+export function getPropertyBuyPrice(state: GameState, tile: Tile): number {
+  const base = tile.price ?? 0;
+  if (!base) return 0;
+  if (state.config.weeklyEventId === 'dia_plaza') {
+    return Math.max(10, Math.round((base * 0.9) / 5) * 5);
+  }
+  return base;
+}
+
 export function getUpgradeCost(state: GameState, player: Player | undefined, tile: Tile): number {
-  const base = tile.upgradeCost ?? 0;
+  let base = tile.upgradeCost ?? 0;
   if (!base) return 0;
   if (playerHasPerk(state, player, 'build_discount')) {
-    return Math.max(20, Math.round((base * 0.9) / 5) * 5);
+    base = Math.max(20, Math.round((base * 0.9) / 5) * 5);
+  }
+  if (state.config.weeklyEventId === 'lluvia') {
+    base = Math.max(10, Math.round((base * 0.85) / 5) * 5);
   }
   return base;
 }
@@ -485,16 +498,19 @@ function awardDealCard(state: GameState, player: Player, rng?: RngFn): void {
 function awardPlazaPass(state: GameState, player: Player, landedExactly = false, rng?: RngFn): void {
   const doubleBonus = landedExactly && state.config.houseRules?.doubleOnStart ? PASS_START_REWARD : 0;
   const startPerk = playerHasPerk(state, player, 'start_bonus') ? 20 : 0;
-  const amount = PASS_START_REWARD + doubleBonus + startPerk;
+  const harvestBonus = state.config.weeklyEventId === 'cosecha' ? 40 : 0;
+  const amount = PASS_START_REWARD + doubleBonus + startPerk + harvestBonus;
   player.money += amount;
   player.stats.timesPassedStart += 1;
   collectHarvest(state, player);
   const startName = tilesFor(state.config.map)[0]?.name ?? 'Plaza del Gallo';
   const reason = doubleBonus
     ? 'Caída exacta en Salida (×2)'
-    : startPerk
-      ? `Paso por ${startName} · Bono de personaje`
-      : `Paso por ${startName}`;
+    : harvestBonus
+      ? `Paso por ${startName} · Cosecha (+$40)`
+      : startPerk
+        ? `Paso por ${startName} · Bono de personaje`
+        : `Paso por ${startName}`;
   recordMoneyEvent(state, player.id, amount, reason, 'start', { tileId: 0 });
   addLog(state, `${player.emoji} ${player.name} ${doubleBonus ? 'cayó exacto en' : 'pasó por'} ${startName} y cobró $${amount}.`, 'good');
 
@@ -558,6 +574,9 @@ export function calculateRent(state: GameState, tileId: number, diceTotal: numbe
     if (state.activeEvent.bonusGroup && tile.group === state.activeEvent.bonusGroup) {
       mult *= 1.25;
     }
+  }
+  if (state.config.weeklyEventId === 'feria') {
+    mult *= 1.1;
   }
   if (state.config.mode === 'quick') {
     mult *= 1.15;
@@ -957,6 +976,16 @@ export function startGame(inputState: GameState, requesterId: string, rng: RngFn
       }
     }
     state.config.maxRounds = state.config.maxRounds ?? 20;
+  }
+
+  if (state.config.weeklyEventId) {
+    const weeklyDef = WEEKLY_SEASON_EVENTS.find((e) => e.id === state.config.weeklyEventId);
+    if (weeklyDef) {
+      if (weeklyDef.bonusStartPot > 0 && state.config.houseRules?.freeParkingPot) {
+        state.freeParkingPot = (state.freeParkingPot ?? 0) + weeklyDef.bonusStartPot;
+      }
+      if (!state.activeEvent) state.weather = weeklyDef.weather;
+    }
   }
 
   if ((state.config.mode === 'fiesta' || state.config.houseRules?.valleyEvents) && state.config.weatherEvents) {
@@ -1582,7 +1611,7 @@ export function buyProperty(inputState: GameState, playerId: string): EngineResu
   if (!prop || prop.ownerId) {
     return { state: inputState, error: 'Esta propiedad ya tiene dueño.' };
   }
-  const price = tile.price ?? 0;
+  const price = getPropertyBuyPrice(state, tile);
   if (current.money < price) {
     return { state: inputState, error: 'No tienes suficiente dinero para comprar esta propiedad.' };
   }
@@ -2486,7 +2515,7 @@ export function playDealCard(
     const tile = getTile(state, state.pendingTileId);
     const prop = state.properties[tile.id];
     if (!prop || prop.ownerId) return { state: inputState, error: 'Esta propiedad ya tiene dueño.' };
-    const discounted = Math.max(10, Math.round((tile.price ?? 0) * 0.75));
+    const discounted = Math.max(10, Math.round(getPropertyBuyPrice(state, tile) * 0.75));
     if (player.money < discounted) {
       return { state: inputState, error: `Necesitas $${discounted} para comprar con descuento.` };
     }
