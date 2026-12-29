@@ -388,9 +388,7 @@ export function renderCardDrawnModalHtml(lastCard: LastCardDrawn, map?: MapId, p
   const isChance = lastCard.card.deck === 'chance';
   const iconKey = (lastCard.card.icon || 'card') as PixelIconName;
   const badge = cardEffectBadge(lastCard.card.effect, map);
-  const deckLabel = isChance
-    ? (map === 'mexico' ? 'Pregón del Barrio' : 'Pregón del Rancho')
-    : (map === 'mexico' ? 'Buzón de la Plaza' : 'Correo de la Feria');
+  const deckLabel = isChance ? 'Pregón de la Suerte' : 'Buzón del Ministerio';
   return `
     <div class="card-flip-stage ${isChance ? 'deck-chance' : 'deck-community'}">
       <div class="card-flip-inner ${flipped ? 'is-flipped' : ''}">

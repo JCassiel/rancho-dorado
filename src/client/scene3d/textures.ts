@@ -223,22 +223,230 @@ function getTileHeaderAccent(tile: Tile): { color: string; label: string } {
     case 'utility':
       return { color: '#2E7C99', label: 'SERVICIO' };
     case 'chance':
-      return { color: '#3F8B4F', label: tile.name==='Pregón'?'PREGÓN':'TABLÓN' };
+      return { color: '#2E8B57', label: 'SUERTE' };
     case 'community':
-      return { color: '#C98218', label: 'BUZÓN' };
+      return { color: '#C97B12', label: 'MINISTERIO' };
     case 'tax':
-      return { color: '#B8442C', label: 'TRIBUTO' };
+      return { color: '#B83E28', label: tile.name.toUpperCase() };
     case 'start':
-      return { color: '#D69412', label: 'PLAZA DEL SOL' };
+      return { color: '#D69412', label: 'SALIDA' };
     case 'jail':
-      return { color: '#4B5563', label: 'CÁRCEL' };
+      return { color: '#475569', label: 'CÁRCEL' };
     case 'rest':
-      return { color: '#3F8B4F', label: tile.name==='Kiosco'?'KIOSCO':'LA FERIA' };
+      return { color: '#2F855A', label: tile.name.toUpperCase() };
     case 'go_to_jail':
-      return { color: '#B8382C', label: 'VE A LA CÁRCEL' };
+      return { color: '#B82C2C', label: 'A LA CÁRCEL' };
     default:
       return { color: '#7A4E2D', label: tile.zone.toUpperCase() };
   }
+}
+
+/**
+ * Draw a large, high-contrast original vector icon for special tiles so they
+ * are immediately recognizable from afar without reading text.
+ */
+function drawSpecialTileIcon(
+  ctx: CanvasRenderingContext2D,
+  tile: Tile,
+  cx: number,
+  cy: number,
+  size: number,
+): void {
+  if (typeof ctx.beginPath !== 'function') return;
+  ctx.save();
+  ctx.translate(cx, cy);
+  const s = size / 100;
+  ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  const outline = '#2B1508';
+
+  if (tile.type === 'chance') {
+    // Bold tilted die + sparkle star (Pregón de la Suerte)
+    ctx.save();
+    ctx.rotate(-0.16);
+    ctx.fillStyle = '#FFFDF5';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6;
+    roundRect(ctx, -32, -32, 64, 64, 14);
+    ctx.fill();
+    ctx.stroke();
+    // Pips in rich emerald
+    ctx.fillStyle = '#1E7A44';
+    const pips: Array<[number, number]> = [[-16, -16], [16, -16], [0, 0], [-16, 16], [16, 16]];
+    for (const [px, py] of pips) {
+      ctx.beginPath();
+      ctx.arc(px, py, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // Golden sparkle star at top-right
+    ctx.fillStyle = '#FFD447';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const rad = i % 2 === 0 ? 18 : 7;
+      const sx = 30 + Math.cos(ang) * rad;
+      const sy = -28 + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (tile.type === 'community') {
+    // Bold sealed envelope with red wax seal (Buzón del Ministerio)
+    ctx.fillStyle = '#FFF8E7';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6;
+    roundRect(ctx, -40, -26, 80, 52, 8);
+    ctx.fill();
+    ctx.stroke();
+    // Envelope flap
+    ctx.fillStyle = '#F6DFB0';
+    ctx.beginPath();
+    ctx.moveTo(-38, -24);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(38, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Red wax seal
+    ctx.fillStyle = '#C9382E';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 6, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFE4A3';
+    ctx.beginPath();
+    ctx.arc(0, 6, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (tile.type === 'start') {
+    // Golden sun/coin emblem + bold forward arrow (Salida)
+    ctx.fillStyle = '#FFD447';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF4C4';
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    // Bold arrow pointing left-to-right
+    ctx.fillStyle = '#C9382E';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-24, -8);
+    ctx.lineTo(4, -8);
+    ctx.lineTo(4, -20);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(4, 20);
+    ctx.lineTo(4, 8);
+    ctx.lineTo(-24, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (tile.type === 'jail') {
+    // Crisp prison window bars + padlock (Cárcel)
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6;
+    roundRect(ctx, -36, -30, 72, 60, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#E2E8F0';
+    for (let i = -2; i <= 2; i++) {
+      ctx.fillRect(i * 13 - 3, -27, 6, 54);
+    }
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(-33, -3, 66, 6);
+  } else if (tile.type === 'go_to_jail') {
+    // Bold warning triangle / arrow with handcuffs feel (Ve a la Cárcel)
+    ctx.fillStyle = '#DC2626';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FEF08A';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(22, 16);
+    ctx.lineTo(-22, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = outline;
+    ctx.font = '900 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, 4);
+  } else if (tile.type === 'rest') {
+    // Festive kiosk/pavilion awning + golden star (Feria / Kiosco)
+    ctx.fillStyle = '#F59E0B';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(-40, -2);
+    ctx.lineTo(0, -34);
+    ctx.lineTo(40, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Awning pillars + base
+    ctx.fillStyle = '#FFFDF5';
+    roundRect(ctx, -32, -2, 64, 30, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Festive bunting stripes
+    ctx.fillStyle = '#16A34A';
+    ctx.fillRect(-30, -2, 20, 12);
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(-10, -2, 20, 12);
+    ctx.fillStyle = '#2563EB';
+    ctx.fillRect(10, -2, 20, 12);
+    // Star peak
+    ctx.fillStyle = '#FFD447';
+    ctx.beginPath();
+    ctx.arc(0, -36, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (tile.type === 'tax') {
+    // Bold coin pouch with $ sign (Predial / Semilla / Tributo / Cuota)
+    ctx.fillStyle = '#D97706';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 6, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#B45309';
+    ctx.beginPath();
+    ctx.moveTo(-14, -20);
+    ctx.lineTo(0, -34);
+    ctx.lineTo(14, -20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFDF5';
+    ctx.font = '900 36px "Fredoka", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, 8);
+  }
+
+  ctx.restore();
 }
 
 export function createTileTexture(
@@ -355,36 +563,39 @@ export function createTileTexture(
   }
 
   ctx.fillStyle = '#372114';
+  const tileLabel = tile.shortName ?? tile.name;
   if (tile.price != null) {
     // Keep the text cleanly above the price tag and below the pawn footprint while visited.
     const box = visual.occupied
       ? { x: 16, y: 146, width: 224, height: 54 }
       : { x: 16, y: 97, width: 224, height: 96 };
-    drawFittedName(ctx, tile.name, box, visual.occupied ? 30 : 40, 3);
+    drawFittedName(ctx, tileLabel, box, visual.occupied ? 30 : 40, 3);
     ctx.fillStyle = visual.mortgaged ? '#8D2F22' : '#372114';
     ctx.font = '800 30px "Nunito", sans-serif';
     ctx.fillText(visual.mortgaged ? 'Hip.' : '$' + tile.price, 128, 226);
   } else if (tile.type === 'jail') {
+    drawSpecialTileIcon(ctx, tile, 128, visual.occupied ? 128 : 136, visual.occupied ? 52 : 76);
     const box = visual.occupied
-      ? { x: 18, y: 146, width: 220, height: 48 }
-      : { x: 18, y: 100, width: 220, height: 92 };
-    drawFittedName(ctx, tile.name, box, visual.occupied ? 38 : 48, 2);
+      ? { x: 18, y: 158, width: 220, height: 40 }
+      : { x: 18, y: 170, width: 220, height: 34 };
+    drawFittedName(ctx, tileLabel, box, visual.occupied ? 30 : 34, 1);
     if (canPath) {
       ctx.save();
       ctx.fillStyle = '#38414E';
-      roundRect(ctx, 48, 204, 160, 30, 12);
+      roundRect(ctx, 48, 206, 160, 28, 12);
       ctx.fill();
       ctx.fillStyle = '#FFFDF7';
-      ctx.font = '800 18px "Nunito", sans-serif';
+      ctx.font = '800 17px "Nunito", sans-serif';
       ctx.fillText('SOLO VISITA', 128, 220);
       ctx.restore();
     }
     ctx.fillStyle = '#372114';
   } else {
+    drawSpecialTileIcon(ctx, tile, 128, visual.occupied ? 136 : 142, visual.occupied ? 60 : 86);
     const box = visual.occupied
-      ? { x: 18, y: 182, width: 220, height: 54 }
-      : { x: 18, y: 102, width: 220, height: 132 };
-    drawFittedName(ctx, tile.name, box, visual.occupied ? 38 : 50, 2);
+      ? { x: 18, y: 186, width: 220, height: 48 }
+      : { x: 18, y: 186, width: 220, height: 50 };
+    drawFittedName(ctx, tileLabel, box, visual.occupied ? 34 : 38, 2);
   }
 
   if (visual.ownerColor || (visual.highlighted && visual.highlighted !== 'none')) {

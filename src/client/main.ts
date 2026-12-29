@@ -1284,7 +1284,7 @@ function renderModalHtml(): string {
     body = renderTileInspectorHtml(state, inspectedTileId, myPlayerId ?? '');
   } else if (activeModal === 'card' && state?.lastCard) {
     titleIcon = state.lastCard.card.deck === 'chance' ? 'board' : 'mailbox';
-    title = state.lastCard.card.deck === 'chance' ? 'Carta del Tablón' : 'Carta del Buzón';
+    title = state.lastCard.card.deck === 'chance' ? 'Pregón de la Suerte' : 'Buzón del Ministerio';
     const drawer = state.players.find((p) => p.id === state!.lastCard?.playerId);
     const key = `card:${state.lastCard.seq}`;
     const flipped = Boolean(profile.settings.reducedMotion) || flippedCardKey === key;

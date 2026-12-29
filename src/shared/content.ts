@@ -118,7 +118,7 @@ export const VILLAGERS: VillagerDef[] = [
     hatColor: '#3E335C',
     activity: 'wave',
     pos: [2.2, 3.3],
-    greetings: ['Las estrellas sobre la Torre del Mago anuncian buena cosecha.', 'El valle guarda grandes historias hoy.'],
+    greetings: ['Las estrellas sobre la Torre “El Sombrero Azul” anuncian buena cosecha.', 'El valle guarda grandes historias hoy.'],
     onBuy: ['Una elección digna de las crónicas del valle.'],
     onStart: ['Un nuevo ciclo comienza en el pueblo.'],
   },

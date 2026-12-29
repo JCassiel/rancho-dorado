@@ -168,6 +168,8 @@ export interface GameConfig {
 export interface Tile {
   id: number;
   name: string;
+  /** Short 2-4 word label drawn on the 3D board tile without clipping. */
+  shortName?: string;
   type: TileType;
   icon: string;
   zone: string;
