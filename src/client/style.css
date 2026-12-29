@@ -6819,8 +6819,9 @@ html[data-contrast='high'] .hud-event-chip {
   color: #ffe8c8;
   border-color: rgba(255, 214, 138, 0.45);
 }
+[data-theme='dark'] .pill-tag.pill-missing,
 [data-theme='dark'] .pill-missing {
-  background: rgba(240, 173, 78, 0.2);
-  color: #ffd992;
-  border-color: rgba(240, 173, 78, 0.45);
+  background: rgba(96, 56, 12, 0.92);
+  color: #ffe2a8;
+  border-color: rgba(240, 173, 78, 0.65);
 }
