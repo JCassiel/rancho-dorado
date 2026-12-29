@@ -6511,5 +6511,42 @@ html[data-contrast='high'] .hud-event-chip {
   border-color: #d96452;
 }
 
+/* === v3.10.6: Evento del Valle / Gaceta y Ver propiedades en oscuro === */
+
+/* 1) Tarjetas de Evento del Valle / Gaceta / Suerte / Comunidad */
+[data-theme='dark'] .drawn-card-showcase .dc-title,
+[data-theme='dark'] .drawn-card-showcase.is-hero-card .dc-title {
+  color: #fff6ea;
+}
+[data-theme='dark'] .drawn-card-showcase .dc-body,
+[data-theme='dark'] .drawn-card-showcase.is-hero-card .dc-body {
+  color: #eadbc8;
+}
+[data-theme='dark'] .drawn-card-showcase .dc-who,
+[data-theme='dark'] .drawn-card-showcase.is-hero-card .dc-who {
+  color: #d6c3ac;
+}
+
+/* 2) Vecinos en Partida -> Ver propiedades (lista expandida) */
+[data-theme='dark'] .prop-card-name,
+[data-theme='dark'] .prop-card-name strong {
+  color: #fff4e4;
+}
+[data-theme='dark'] .prop-meta-line,
+[data-theme='dark'] .prop-meta-line span {
+  color: #dfd0be;
+}
+[data-theme='dark'] .prop-meta-line strong {
+  color: #fff4e4;
+}
+[data-theme='dark'] .prop-hint {
+  color: #cbb69f;
+}
+[data-theme='dark'] .prop-card.is-mortgaged-card {
+  background: #231c18;
+  border-color: #6b5241;
+}
+
+
 
 
