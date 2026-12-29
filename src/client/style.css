@@ -6189,3 +6189,182 @@ html[data-contrast='high'] .hud-event-chip {
   color: #ffe9b3;
   border-color: #c8942d;
 }
+
+/* === v3.10.3: Auditoría completa de contraste oscuro/claro y ajustes de texto === */
+
+/* Ajustes menores de envoltura de texto (ambos temas) */
+.three-col-actions .btn,
+[data-ui-theme] {
+  padding-inline: 6px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.svb-perk b {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Aviso de turno con fondo de píldora legible sobre casillas claras (ambos temas) */
+.dock-turn-cue {
+  display: inline-block;
+  align-self: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 250, 238, 0.94);
+  border: 1.5px solid var(--meadow);
+  color: var(--meadow-dark);
+  box-shadow: 0 2px 6px rgba(30, 18, 8, 0.18);
+}
+[data-theme='dark'] .dock-turn-cue {
+  background: rgba(22, 34, 25, 0.94);
+  border-color: #56a866;
+  color: #b7f5c6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+}
+
+/* Etiquetas, títulos y nombres en oscuro (Ajustes, Lobby, Personajes, Trueque, Compra, Vecinos) */
+[data-theme='dark'] .field-label,
+[data-theme='dark'] .field-label-row,
+[data-theme='dark'] .svb-name,
+[data-theme='dark'] .svb-perk,
+[data-theme='dark'] .preview-3d-hint,
+[data-theme='dark'] .ap-title,
+[data-theme='dark'] .ap-heading,
+[data-theme='dark'] .buy-bar-title,
+[data-theme='dark'] .vc-name,
+[data-theme='dark'] .villager-card strong,
+[data-theme='dark'] .ach-lvl-title,
+[data-theme='dark'] .ach-title,
+[data-theme='dark'] .ach-section-title,
+[data-theme='dark'] .bank-card-head strong,
+[data-theme='dark'] .portfolio summary {
+  color: #fff4e4;
+}
+[data-theme='dark'] .svb-sub,
+[data-theme='dark'] .ap-sub,
+[data-theme='dark'] .vc-meta,
+[data-theme='dark'] .villager-card small,
+[data-theme='dark'] .ach-lvl-sub,
+[data-theme='dark'] .ach-desc,
+[data-theme='dark'] .ach-xp,
+[data-theme='dark'] .backup-note {
+  color: #d6c3ac;
+}
+
+/* Pestaña activa del lobby ("Jugar Ahora") */
+[data-theme='dark'] .segmented-btn.active,
+[data-theme='dark'] .lobby-tab.active,
+[data-theme='dark'] .tab-btn.active,
+[data-theme='dark'] [role='tab'][aria-selected='true'] {
+  background: #3f8b4f;
+  color: #fffaf0;
+  border-color: #6cc47e;
+}
+
+/* Botones de cámara y reacciones en HUD (oscuro) */
+[data-theme='dark'] .cam-ctrl-btn,
+[data-theme='dark'] .cam-follow-btn,
+[data-theme='dark'] #btn-cam-reset,
+[data-theme='dark'] .quick-emote-btn,
+[data-theme='dark'] .btn-emote {
+  background: #2f241e;
+  border-color: #755943;
+  color: #fff6ea;
+}
+[data-theme='dark'] .cam-follow-btn.is-following {
+  background: #235334;
+  border-color: #5cc474;
+  color: #ecfff1;
+}
+[data-theme='dark'] .cam-follow-btn.needs-refollow {
+  background: #5a3812;
+  border-color: #e0a038;
+  color: #fff0cc;
+}
+
+/* Diario y Cartas, Movimientos de dinero, Evento de temporada */
+[data-theme='dark'] .invite,
+[data-theme='dark'] .portfolio,
+[data-theme='dark'] .ledger,
+[data-theme='dark'] .harvest {
+  background: #2b211b;
+  border: 1.5px solid #544134;
+  color: #f7ecdd;
+}
+[data-theme='dark'] .ledger summary {
+  color: #fff4e4;
+}
+[data-theme='dark'] .ledger p {
+  border-top-color: #4f3c2f;
+  color: #eadbc8;
+}
+[data-theme='dark'] .ledger small {
+  color: #cbb69f;
+}
+
+/* Logros: tarjetas, XP, respaldo y dados/cosméticos */
+[data-theme='dark'] .ach-card {
+  background: #29201a;
+  border-color: #544134;
+  color: #f7ecdd;
+}
+[data-theme='dark'] .ach-card.unlocked {
+  background: #213426;
+  border-color: #4fa061;
+}
+[data-theme='dark'] .ach-xp-pill,
+[data-theme='dark'] .prop-stage-badge {
+  background: #3a2d22;
+  border-color: #7a5f46;
+  color: #ffe8b8;
+}
+[data-theme='dark'] .profile-backup-box {
+  background: #2b211b;
+  border: 1.5px solid #5e4736;
+  color: #f7ecdd;
+}
+[data-theme='dark'] .profile-backup-box summary {
+  color: #fff4e4;
+}
+[data-theme='dark'] .cosmetic-card {
+  background: #29201a;
+  border-color: #544134;
+  color: #f7ecdd;
+}
+[data-theme='dark'] .cosmetic-card.selected {
+  background: #203828;
+  border-color: #5cc474;
+  color: #eefbf1;
+}
+
+/* Insignias y píldoras en Banca, Evento del Valle y compra rápida */
+[data-theme='dark'] .pill-tag,
+[data-theme='dark'] .ap-badge,
+[data-theme='dark'] .visit-chip,
+[data-theme='dark'] .card-effect-pill {
+  background: #362920;
+  border-color: #735742;
+  color: #fff0d8;
+}
+[data-theme='dark'] .pill-tag.pill-me,
+[data-theme='dark'] .pill-tag.pill-turn {
+  background: #23492e;
+  border-color: #56b36c;
+  color: #e2fcec;
+}
+[data-theme='dark'] .pill-tag.pill-warn {
+  background: #4e2b14;
+  border-color: #d98934;
+  color: #ffe2bd;
+}
+[data-theme='dark'] .pill-tag.pill-mono {
+  background: #3f3112;
+  border-color: #d6a428;
+  color: #ffefc2;
+}
+[data-theme='dark'] .pill-tag.pill-bot {
+  background: #233349;
+  border-color: #5b82b8;
+  color: #d4e6ff;
+}
+
