@@ -137,6 +137,7 @@ export class RanchoWorld3D {
   private selectedTileId: number | null = null;
   private myPlayerId: string | null = null;
   private hasSyncedOnce = false;
+  private lastTurnPlayerId: string | null = null;
 
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
@@ -594,6 +595,11 @@ export class RanchoWorld3D {
       const activeId = state.turnOrder[state.currentTurnIndex];
       const activePlayer = state.players.find((p) => p.id === activeId && !p.bankrupt);
       if (activePlayer) {
+        const turnChanged = Boolean(activeId && activeId !== this.lastTurnPlayerId);
+        this.lastTurnPlayerId = activeId;
+        if (turnChanged && this.cameraCtrl.getMode() !== 'overview') {
+          this.cameraCtrl.enableFollow(false);
+        }
         const activePos = getTileWorldPos(activePlayer.position);
         this.cameraCtrl.setFollowFraming(activePos, null, this.reducedMotion || !this.hasSyncedOnce);
         this.hasSyncedOnce = true;
@@ -610,17 +616,19 @@ export class RanchoWorld3D {
     onDone?: () => void,
   ): void {
     const startTileId = this.playerPositions.get(playerId) ?? path[0] ?? 0;
-    const destTileId = path.length > 0 ? path[path.length - 1] : startTileId;
+    const perimeterPath = expandPerimeterPath(startTileId, path);
+    const destTileId = perimeterPath.length > 0 ? perimeterPath[perimeterPath.length - 1] : startTileId;
     const startPos = getTileWorldPos(startTileId);
     const destPos = getTileWorldPos(destTileId);
 
+    this.cameraCtrl.enableFollow(false);
     this.destinationTileId = destTileId;
     if (this.lastState) this.refreshTileTextures(this.lastState);
 
     const startMove = () => {
       this.diceRollFollowPos = null;
       this.diceRollDestPos = null;
-      if (path.length === 0) {
+      if (perimeterPath.length === 0) {
         this.destinationTileId = null;
         if (this.lastState) this.refreshTileTextures(this.lastState);
         this.cameraCtrl.setFollowFraming(destPos, null);
@@ -631,11 +639,11 @@ export class RanchoWorld3D {
       rig?.setMood('walk');
       this.activeMove = {
         playerId,
-        path,
+        path: perimeterPath,
         origin: rig?.group.position.clone() ?? getPawnAnchorPos(startTileId),
         stepIndex: 0,
         stepT: 0,
-        stepDuration: this.reducedMotion ? 0.015 : this.fastAnimations ? 0.13 : 0.25,
+        stepDuration: this.reducedMotion ? 0.015 : perimeterPath.length > 14 ? 0.11 : this.fastAnimations ? 0.13 : 0.25,
         passedStart,
         destTileId,
         destPos,
@@ -783,8 +791,14 @@ export class RanchoWorld3D {
   }
 
   public resumeAutoFollowForRoll(): void {
-    const mode = this.cameraCtrl.getMode();
-    if (!this.reducedMotion && mode === 'trail') this.setCameraMode('trail');
+    this.cameraCtrl.enableFollow(false);
+    if (this.lastState) {
+      const activeId = this.lastState.turnOrder[this.lastState.currentTurnIndex];
+      const activePlayer = this.lastState.players.find((p) => p.id === activeId && !p.bankrupt);
+      if (activePlayer) {
+        this.cameraCtrl.setFollowFraming(getTileWorldPos(activePlayer.position), null, this.reducedMotion);
+      }
+    }
   }
 
   public isAutoFollowing(): boolean {
@@ -1021,4 +1035,32 @@ export class RanchoWorld3D {
     this.sunLight.shadow.dispose();
     this.renderer?.dispose();
   }
+}
+
+/**
+ * Guarantees every step in a movement path moves strictly tile-by-tile
+ * (±1 mod boardSize) along the board perimeter — never cutting across the center.
+ */
+export function expandPerimeterPath(startTile: number, rawPath: number[], boardSize = 40): number[] {
+  const norm = (n: number) => ((n % boardSize) + boardSize) % boardSize;
+  const out: number[] = [];
+  let cur = norm(startTile);
+  for (const rawTarget of rawPath) {
+    const target = norm(rawTarget);
+    if (target === cur) continue;
+    const fwd = (target - cur + boardSize) % boardSize;
+    const bwd = (cur - target + boardSize) % boardSize;
+    if (fwd === 1 || bwd === 1) {
+      out.push(target);
+      cur = target;
+      continue;
+    }
+    const step = bwd <= 5 ? -1 : 1;
+    let safety = boardSize;
+    while (cur !== target && safety-- > 0) {
+      cur = norm(cur + step);
+      out.push(cur);
+    }
+  }
+  return out;
 }

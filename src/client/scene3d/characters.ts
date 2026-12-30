@@ -597,6 +597,8 @@ export class CharacterRig {
       this.bodyPivot.rotation.y = 0.28 * Math.sin(t * 2.1);
       this.rightLeg.rotation.x = Math.max(0, Math.sin(t * 6.5)) * 0.26;
     } else if (this.mood === 'idle') {
+      const breath = Math.sin(t * 2.4) * 0.025;
+      this.bodyPivot.scale.set(1 - breath * 0.4, 1 + breath, 1 - breath * 0.4);
       this.bodyPivot.position.y = Math.sin(t * 2.4) * 0.03;
       this.bodyPivot.rotation.y = this.active ? .11*Math.sin(t*1.7) : .22*Math.sin(t*.87);
       this.leftArm.rotation.x = this.rightArm.rotation.x = 0;
@@ -616,13 +618,16 @@ export class CharacterRig {
       }
     } else if (this.mood === 'walk') {
       this.stride += dt * 16.5;
-      this.bodyPivot.position.y = Math.abs(Math.sin(this.stride)) * 0.06;
-      this.bodyPivot.rotation.x = 0.11;
+      const bounce = Math.abs(Math.sin(this.stride));
+      const squash = 1 + (bounce - 0.5) * 0.14;
+      this.bodyPivot.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+      this.bodyPivot.position.y = bounce * 0.075;
+      this.bodyPivot.rotation.x = 0.13;
       this.bodyPivot.rotation.y = 0.14 * Math.cos(this.stride);
-      this.leftLeg.rotation.x = Math.sin(this.stride) * 0.68;
-      this.rightLeg.rotation.x = -Math.sin(this.stride) * 0.68;
-      this.leftArm.rotation.x = -Math.sin(this.stride) * 0.58;
-      this.rightArm.rotation.x = Math.sin(this.stride) * 0.58;
+      this.leftLeg.rotation.x = Math.sin(this.stride) * 0.72;
+      this.rightLeg.rotation.x = -Math.sin(this.stride) * 0.72;
+      this.leftArm.rotation.x = -Math.sin(this.stride) * 0.62;
+      this.rightArm.rotation.x = Math.sin(this.stride) * 0.62;
       this.bodyPivot.rotation.z = Math.sin(this.stride) * 0.09;
     } else if (this.mood === 'celebrate') {
       const u = Math.max(0, Math.min(1, 1 - this.moodTimer/1.32));
