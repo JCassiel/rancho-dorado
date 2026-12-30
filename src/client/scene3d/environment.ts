@@ -153,6 +153,7 @@ export class RanchEnvironment {
   private skyTex: THREE.CanvasTexture;
   private terrainGeo: THREE.PlaneGeometry;
   private terrainMat: THREE.MeshStandardMaterial;
+  private terrainMesh: THREE.Mesh;
   private waterMesh: THREE.Mesh;
   private waterMat: THREE.MeshStandardMaterial;
   private waterGeo: THREE.PlaneGeometry;
@@ -210,9 +211,9 @@ export class RanchEnvironment {
       metalness: 0.0,
       flatShading: true,
     });
-    const terrain = new THREE.Mesh(this.terrainGeo, this.terrainMat);
-    terrain.receiveShadow = true;
-    this.group.add(terrain);
+    this.terrainMesh = new THREE.Mesh(this.terrainGeo, this.terrainMat);
+    this.terrainMesh.receiveShadow = true;
+    this.group.add(this.terrainMesh);
 
     // 3. Winding creek water ribbon on the south-west outer edge
     this.waterGeo = new THREE.PlaneGeometry(220, 12.5, 44, 2);
@@ -407,6 +408,9 @@ export class RanchEnvironment {
       this.leafCrowns.visible = false;
       this.bushes.visible = false;
       this.staticProps.visible = false;
+      this.terrainMesh.visible = false;
+      this.mountainMesh.visible = false;
+      this.rocks.visible = false;
 
       // Full surrounding turquoise ocean
       const oldWater = this.waterMesh.geometry;
