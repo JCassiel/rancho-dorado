@@ -3853,8 +3853,24 @@ function renderHudAndModal(): void {
     </div>
 
     <section class="latest-plays" aria-label="Últimas jugadas">
-      <strong>Últimas jugadas</strong>
-      ${state.log.slice(0,3).map(entry=>`<p>${esc(entry.text)}</p>`).join('')}
+      <div class="lp-head">
+        <strong>Últimas jugadas</strong>
+        <span class="lp-count tabular">${state.log.length}</span>
+      </div>
+      <div class="lp-list">
+        ${state.log.length === 0
+          ? '<div class="lp-empty">Tira los dados para comenzar la ronda.</div>'
+          : state.log.slice(0, 8).map((entry) => {
+              const lower = entry.text.toLowerCase();
+              const iconName: PixelIconName =
+                /tiró|dados|avanzó|sacó/.test(lower) ? 'dice' :
+                /pagó|renta|cobró|impuesto|multa|recibió/.test(lower) ? 'coin' :
+                /compró|construyó|mejoró|casa|hotel/.test(lower) ? 'star' :
+                /ganó|monopolio|victoria|logro/.test(lower) ? 'trophy' :
+                'sunflower';
+              return `<div class="lp-item"><span class="lp-icon">${pxIcon(iconName, 14)}</span><span class="lp-text">${esc(entry.text)}</span><span class="lp-meta tabular">R${state!.roundNumber}</span></div>`;
+            }).join('')}
+      </div>
     </section>
     <footer class="hud-dock-wrap">
       <div class="dock-cam-bar" role="toolbar" aria-label="Controles de cámara">

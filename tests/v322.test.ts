@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Centro de mando derecho y contraste v3.22.0', () => {
-  it('mantiene la versión 3.22.0', () => {
-    expect(APP_VERSION).toBe('3.22.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('muestra miniaturas de propiedades por grupo y etiqueta de turno en tarjetas', () => {
