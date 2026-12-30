@@ -1,4 +1,5 @@
 import { getDailyMissions, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
+import { renderRichMapSelectorHtml } from './lobby';
 import { getDailySeedString } from '../../shared/rng';
 import { getWeeklySeasonEvent, MODE_DESCRIPTIONS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import {
@@ -132,7 +133,7 @@ function modeLabel(modeId: string): string {
 }
 
 function mapLabel(mapId: string): string {
-  return mapId === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave';
+  return mapId === 'mexico' ? 'Barrio del Comal' : mapId === 'costa' ? 'Puerto Brisa' : 'Valle del Agave';
 }
 
 export function renderAccountModalHtml(opts: {
@@ -828,16 +829,7 @@ export function renderCreateOnlineContentHtml(opts: {
 
         <section class="co-section">
           <div class="co-label">2. Mapa</div>
-          <div class="co-pair">
-            <button type="button" class="co-choice ${map === 'valle' ? 'active' : ''}" data-co-map="valle" aria-pressed="${map === 'valle'}">
-              ${pxIcon('barn', 20)}
-              <span><strong>Valle del Agave</strong><small>Campos y ranchos</small></span>
-            </button>
-            <button type="button" class="co-choice ${map === 'mexico' ? 'active' : ''}" data-co-map="mexico" aria-pressed="${map === 'mexico'}">
-              ${pxIcon('coin', 20)}
-              <span><strong>Barrio del Comal</strong><small>Antojos y plazas</small></span>
-            </button>
-          </div>
+          ${renderRichMapSelectorHtml(map, 'data-co-map')}
         </section>
 
         <section class="co-section">

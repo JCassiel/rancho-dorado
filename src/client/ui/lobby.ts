@@ -479,7 +479,7 @@ export function renderLobby(
               <button type="button" class="play-way-btn play-way-friends" id="btn-open-friends-here">
                 <span class="pwb-ico">${pxIcon('users', 28)}</span>
                 <span class="pwb-copy">
-                  <strong>Con amigos aquí</strong>
+                  <strong>En este dispositivo</strong>
                   <small>2 a 6 en este cel, pasando el turno</small>
                 </span>
                 <span class="pwb-go" aria-hidden="true">›</span>
@@ -488,7 +488,7 @@ export function renderLobby(
               <button type="button" class="play-way-btn play-way-online" id="btn-open-plaza" ${opts.busy ? 'disabled' : ''}>
                 <span class="pwb-ico">${pxIcon('globe', 28)}</span>
                 <span class="pwb-copy">
-                  <strong>Online</strong>
+                  <strong>Partida online</strong>
                   <small>Plaza y salas por internet</small>
                 </span>
                 <span class="pwb-go" aria-hidden="true">›</span>
@@ -505,24 +505,7 @@ export function renderLobby(
             </div>
 
             <div class="home-setup-block" aria-label="Configuración de partida">
-              <div class="home-map-row" role="group" aria-label="Mapa">
-                ${MAP_CATALOG.map((m) => `
-                <button
-                  type="button"
-                  class="home-map-btn home-map-${m.id} ${opts.map === m.id ? 'active' : ''}"
-                  data-home-map="${m.id}"
-                  aria-pressed="${opts.map === m.id}"
-                  style="--map-card-accent:${m.accent}"
-                >
-                  <span class="hmb-preview" aria-hidden="true">${renderMapPreviewSvg(m.id)}</span>
-                  <span class="hmb-copy">
-                    <span class="hmb-eyebrow">${esc(m.badge)} · ${esc(m.pace)}</span>
-                    <strong>${esc(m.name)}</strong>
-                    <span class="hmb-synopsis">${esc(m.synopsis)}</span>
-                    <span class="hmb-meta">${esc(m.vibe)} · ${esc(m.players)}</span>
-                  </span>
-                </button>`).join('')}
-              </div>
+              ${renderRichMapSelectorHtml(opts.map, 'data-home-map')}
 
               <div class="home-setup-pair">
                 <button
@@ -992,14 +975,7 @@ export function renderFriendsHereModalHtml(opts: {
     <div class="fh-modal">
       <section class="fh-step">
         <h3 class="fh-step-title">Mapa</h3>
-        <div class="inline-map-row" role="group" aria-label="Mapa de la partida">
-          <button type="button" class="inline-map-chip ${opts.map === 'valle' ? 'active' : ''}" data-fh-map="valle" aria-pressed="${opts.map === 'valle'}">
-            ${pxIcon('barn', 16)} <span>Valle del Agave</span>
-          </button>
-          <button type="button" class="inline-map-chip inline-map-mexico ${opts.map === 'mexico' ? 'active' : ''}" data-fh-map="mexico" aria-pressed="${opts.map === 'mexico'}">
-            ${pxIcon('coin', 16)} <span>Barrio del Comal</span>
-          </button>
-        </div>
+        ${renderRichMapSelectorHtml(opts.map, 'data-fh-map')}
       </section>
 
       <section class="fh-step">
@@ -1098,4 +1074,29 @@ export function renderMapPreviewSvg(mapId: MapId): string {
     <rect x="39" y="45" width="10" height="3" rx="1" fill="#f4b942"/>
     <rect x="60" y="45" width="10" height="3" rx="1" fill="#7c5cbf"/>
   </svg>`;
+}
+
+/**
+ * Shared visual 3-map selector used across Main Menu, Friends-Here, and Create Online.
+ */
+export function renderRichMapSelectorHtml(selectedMap: MapId, dataAttr: string): string {
+  return `<div class="rich-map-selector" role="group" aria-label="Mapa">
+    ${MAP_CATALOG.map((m) => `
+      <button
+        type="button"
+        class="home-map-btn home-map-${m.id} ${selectedMap === m.id ? 'active' : ''}"
+        ${dataAttr}="${m.id}"
+        aria-pressed="${selectedMap === m.id}"
+        style="--map-card-accent:${m.accent}"
+      >
+        <span class="hmb-preview" aria-hidden="true">${renderMapPreviewSvg(m.id)}</span>
+        <span class="hmb-copy">
+          <span class="hmb-eyebrow">${esc(m.badge)} · ${esc(m.pace)}</span>
+          <strong>${esc(m.name)}</strong>
+          <span class="hmb-synopsis">${esc(m.synopsis)}</span>
+          <span class="hmb-meta">${esc(m.vibe)} · ${esc(m.players)}</span>
+        </span>
+      </button>
+    `).join('')}
+  </div>`;
 }

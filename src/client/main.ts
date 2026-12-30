@@ -2113,7 +2113,7 @@ function bindHubModalEvents(container: HTMLElement): void {
     });
     container.querySelectorAll<HTMLButtonElement>('[data-co-map]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextMap = btn.dataset.coMap === 'mexico' ? 'mexico' : 'valle';
+        const nextMap: 'mexico' | 'costa' | 'valle' = btn.dataset.coMap === 'mexico' ? 'mexico' : btn.dataset.coMap === 'costa' ? 'costa' : 'valle';
         selectedMap = nextMap;
         const mapRoster = roster(nextMap);
         if (!mapRoster.some((a) => a.id === avatar)) {
@@ -2597,7 +2597,7 @@ function bindModalEvents(container: HTMLElement): void {
     };
     container.querySelectorAll<HTMLButtonElement>('[data-fh-map]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextMap = btn.dataset.fhMap as 'mexico' | 'valle';
+        const nextMap: 'mexico' | 'costa' | 'valle' = btn.dataset.fhMap === 'mexico' ? 'mexico' : btn.dataset.fhMap === 'costa' ? 'costa' : 'valle';
         if (!nextMap || nextMap === selectedMap) return;
         selectedMap = nextMap;
         const mapRoster = roster(nextMap);
