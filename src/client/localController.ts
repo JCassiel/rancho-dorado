@@ -207,7 +207,7 @@ export class LocalController {
 
     const botId = findPendingBotId(this.state);
     if (botId) {
-      const delay = this.fastMode ? (auction ? 220 : 260) : (auction ? 500 : 600);
+      const delay = this.fastMode ? (auction ? 160 : 200) : (auction ? 420 : 520);
       this.botTimer = window.setTimeout(() => {
         const action = decideBotAction(this.state, botId, this.rng);
         if (action) this.dispatch(action, botId);

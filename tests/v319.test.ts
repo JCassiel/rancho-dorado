@@ -22,7 +22,7 @@ describe('Pulido total v3.19.0', () => {
 
   it('acelera el ritmo de los bots en modo normal y rápido', () => {
     const src = readFileSync(new URL('../src/client/localController.ts', import.meta.url), 'utf8');
-    expect(src).toContain('this.fastMode ? (auction ? 220 : 260) : (auction ? 500 : 600)');
+    expect(src).toContain('this.fastMode ? (auction ? 160 : 200) : (auction ? 420 : 520)');
   });
 
   it('respeta reducir movimiento en CSS, dados y crecimiento de estructuras', () => {

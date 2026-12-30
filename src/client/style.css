@@ -10562,3 +10562,68 @@ html[data-map='valle'] {
     color: #d6c8b6 !important;
   }
 }
+
+/* === v3.26.0 Quality Polish: Zero Truncation, Menu Fit, Micro-interactions === */
+.dvr-name-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  column-gap: 4px;
+}
+
+.dvr-info strong {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word;
+}
+
+.buy-meta,
+.action-meta,
+.dock-meta,
+.buy-balance,
+.offer-meta {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.buy-meta > *,
+.action-meta > *,
+.dock-meta > *,
+.buy-balance > *,
+.offer-meta > * {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+@media (min-width: 900px) and (max-height: 860px) {
+  .lobby-hero,
+  .lobby-card,
+  .home-quick-row {
+    gap: 8px;
+    padding-top: 8px;
+  }
+}
+
+.dock-nav-btn,
+.dvr-card {
+  transition-timing-function: var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.modal-backdrop {
+  transition: opacity 180ms var(--ease-out-expo, ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-nav-btn,
+  .dvr-card,
+  .modal-backdrop {
+    transition: none !important;
+  }
+}
+
+[data-reduced-motion='true'] .dock-nav-btn,
+[data-reduced-motion='true'] .dvr-card,
+[data-reduced-motion='true'] .modal-backdrop {
+  transition: none !important;
+}
