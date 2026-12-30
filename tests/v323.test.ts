@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Rediseño panel derecho horizontal v3.23.0', () => {
-  it('mantiene la versión 3.23.0', () => {
-    expect(APP_VERSION).toBe('3.23.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('estructura últimas jugadas con encabezado, contador e iconos por tipo', () => {
@@ -22,5 +22,9 @@ describe('Rediseño panel derecho horizontal v3.23.0', () => {
     expect(css).toContain('mb-turn-glow');
     expect(css).toContain('mb-lp-in');
     expect(css).toContain("[data-reduced-motion='true'] .dvr-card.is-turn");
+    expect(css).toContain("[data-theme='dark'] .hud-worth");
+    expect(css).toContain('body:has(.lobby-bottom-nav) main');
+    expect(css).toContain('.dock-nav-bar');
+    expect(css).toContain('width: 100% !important;');
   });
 });

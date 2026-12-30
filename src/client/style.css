@@ -10357,3 +10357,39 @@ html[data-map='valle'] {
     animation: none !important;
   }
 }
+
+/* === v3.23.1 Desktop Horizontal Polish (1280x800 & 1920x1080) === */
+[data-theme='dark'] .hud-worth {
+  color: #c7f0d2 !important;
+  opacity: 1;
+}
+
+[data-theme='dark'] .wealth-stat {
+  color: #b7efc4 !important;
+}
+
+@media (min-width: 900px) {
+  body:has(.lobby-bottom-nav) main {
+    padding-bottom: 108px !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dock-nav-bar {
+    border-radius: 12px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .dock-nav-btn {
+    border-radius: 9px;
+    font-size: 11.5px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .desktop-villagers-rail {
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+}
