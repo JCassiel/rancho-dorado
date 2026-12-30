@@ -247,11 +247,13 @@ export function renderAchievementsModalHtml(
 
       ${(() => {
         const album = getAlbumStats(profile);
-        const collected = profile.collectedProperties ?? { valle: [], mexico: [] };
-        const renderMapAlbum = (mapId: 'valle' | 'mexico', label: string, count: number, total: number) => {
+        const collected = profile.collectedProperties ?? { valle: [], mexico: [], costa: [] };
+        const renderMapAlbum = (mapId: 'valle' | 'mexico' | 'costa', label: string, count: number, total: number) => {
           const pct = total > 0 ? Math.round((count / total) * 100) : 0;
           const tiles = tilesFor(mapId).filter((t) => BUYABLE_TYPES.has(t.type));
-          const ownedSet = new Set(mapId === 'mexico' ? collected.mexico : collected.valle);
+          const ownedSet = new Set(
+            mapId === 'mexico' ? collected.mexico : mapId === 'costa' ? (collected.costa ?? []) : collected.valle,
+          );
           return `<div class="field-group" style="margin-top:8px;">
             <div class="v313-prog-head">
               <strong>${esc(label)}</strong>
@@ -275,9 +277,10 @@ export function renderAchievementsModalHtml(
         };
         return `<div class="field-group" id="album-section">
           <div class="field-label">${pxIcon('book', 16)} Álbum de propiedades · ${album.totalCount}/${album.totalPossible} (${album.pct}%)</div>
-          <small>Cada propiedad que compras alguna vez queda registrada aquí. ¡Completa ambos mapas!</small>
+          <small>Cada propiedad que compras alguna vez queda registrada aquí. ¡Completa los 3 mapas!</small>
           ${renderMapAlbum('valle', 'Valle del Agave', album.valleCount, album.valleTotal)}
           ${renderMapAlbum('mexico', 'Barrio del Comal', album.mexicoCount, album.mexicoTotal)}
+          ${renderMapAlbum('costa', 'Puerto Brisa', album.costaCount, album.costaTotal)}
         </div>`;
       })()}
 
@@ -429,7 +432,7 @@ export function renderAchievementsModalHtml(
         <div class="match-history-list">
           ${history.slice(0, 8).map((h) => `
             <div class="mh-row ${h.won ? 'is-win' : ''}">
-              <span><b>${h.won ? 'Victoria' : 'Partida'}</b> · ${esc(h.map === 'mexico' ? 'Barrio' : 'Valle')} · ${esc(h.mode)} (${h.rounds}r)</span>
+              <span><b>${h.won ? 'Victoria' : 'Partida'}</b> · ${esc(h.map === 'mexico' ? 'Barrio' : h.map === 'costa' ? 'Puerto' : 'Valle')} · ${esc(h.mode)} (${h.rounds}r)</span>
               <strong class="tabular">$${h.netWorth}</strong>
             </div>`).join('')}
         </div>

@@ -31,12 +31,19 @@ export class VillageCenter {
   private fountainCrests: THREE.Mesh[] = [];
   private lastPlaqueKey = '';
   private maxAnisotropy = 8;
+  private isCosta = false;
 
-  constructor(maxAnisotropy = 8,city=false) {
+  constructor(maxAnisotropy = 8, mapOrCity: boolean | 'valle' | 'mexico' | 'costa' = false) {
     this.maxAnisotropy = maxAnisotropy;
+    const city = mapOrCity === true || mapOrCity === 'mexico';
+    const costa = mapOrCity === 'costa';
+    this.isCosta = costa;
 
     // Soft flat felt inner surface spanning between the 4 property card rows
-    this.groundMat = new THREE.MeshStandardMaterial({ color: '#a5ce67', roughness: 0.96 });
+    this.groundMat = new THREE.MeshStandardMaterial({
+      color: costa ? '#eed8a8' : '#a5ce67',
+      roughness: 0.96,
+    });
     const ground = new THREE.Mesh(new THREE.BoxGeometry(22.1, 0.34, 22.1), this.groundMat);
     ground.position.y = -0.17;
     ground.receiveShadow = true;
@@ -45,12 +52,12 @@ export class VillageCenter {
     // A worn path, tiny daisies and hedges along the four inner edges.
     const border=new Diorama()
     for(const k of [-1,1]){
-      border.box(city?'#656881':'#e6bb79',0,.021,k*9.65,21.68,.04,2.31)
-      border.box(city?'#656881':'#e6bb79',k*9.65,.022,0,2.31,.04,17)
+      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',0,.021,k*9.65,21.68,.04,2.31)
+      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',k*9.65,.022,0,2.31,.04,17)
       for(let i=-8;i<=8;i++){
         const t=i*1.23
-        border.box(city?'#ffdd88':'#f6d399',t,.047,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
-        if(Math.abs(i)<7)border.box(city?'#ffdd88':'#f6d399',k*9.65,.047,t,.43,.02,.75,0,Math.sin(i)*.21)
+        border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',t,.047,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
+        if(Math.abs(i)<7)border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',k*9.65,.047,t,.43,.02,.75,0,Math.sin(i)*.21)
       }
       for(let j=-17;j<=17;j++){
         const t=j*.45
@@ -327,20 +334,60 @@ export class VillageCenter {
         scale: number;
         isCritter?: boolean;
         isCart?: boolean;
-      }> = [
-        // 6 chibi villagers patrolling all 4 sides of the visible inner ring (±9.55)
-        { palette: { body: '#e05a47', head: '#f5cfa3', hat: '#f2c14e', accent: '#fff4d6' }, waypoints: [[-7.2, 9.55], [7.2, 9.55], [7.2, 9.15], [-7.2, 9.15]], speed: 0.14, scale: 1.45 },
-        { palette: { body: '#3b82a6', head: '#e8bc8c', hat: '#8c5a32', accent: '#ffd166' }, waypoints: [[7.2, -9.55], [-7.2, -9.55], [-7.2, -9.15], [7.2, -9.15]], speed: 0.13, scale: 1.45 },
-        { palette: { body: '#d977a6', head: '#f7d6b0', accent: '#fffae5' }, waypoints: [[9.55, -6.5], [9.55, 6.5], [9.15, 6.5], [9.15, -6.5]], speed: 0.12, scale: 1.45 },
-        { palette: { body: '#4ea86a', head: '#f2c89b', hat: '#d9534f', accent: '#ffe680' }, waypoints: [[-9.55, 6.5], [-9.55, -6.5], [-9.15, -6.5], [-9.15, 6.5]], speed: 0.13, scale: 1.45 },
-        { palette: { body: '#f08a24', head: '#f3cfa0', hat: '#5c3b1e', accent: '#fff3d1' }, waypoints: [[-3.5, 9.55], [3.5, 9.55], [3.5, -9.55], [-3.5, -9.55]], speed: 0.11, scale: 1.4 },
-        { palette: { body: '#7c5cbf', head: '#ecc49b', hat: '#f6d55c', accent: '#ffffff' }, waypoints: [[9.55, 2.5], [9.55, -2.5], [-9.55, -2.5], [-9.55, 2.5]], speed: 0.1, scale: 1.4 },
-        // Street vendor cart rolling along the visible south/east inner ring
-        { palette: { body: '#c44536', head: '#ffdd67', accent: '#fff8e7' }, waypoints: [[-5.5, 9.55], [5.5, 9.55], [9.55, 5.5], [9.55, -5.5]], speed: 0.08, scale: 1.25, isCart: true },
-        // 2 critters trotting along the visible inner ring
-        { palette: { body: '#e3b35c', head: '#e3b35c', accent: '#5a3b22' }, waypoints: [[-6.5, 9.4], [0, 9.4], [0, 9.8], [-6.5, 9.8]], speed: 0.2, scale: 1.35, isCritter: true },
-        { palette: { body: '#fffaf0', head: '#fffaf0', accent: '#e05a3a' }, waypoints: [[9.4, -4.5], [9.4, 2.5], [9.8, 2.5], [9.8, -4.5]], speed: 0.18, scale: 1.3, isCritter: true },
-      ];
+      }> = this.isCosta
+        ? [
+            // 6 sailor / fisherman chibis patrolling the coastal boardwalk ring (±9.55)
+            { palette: { body: '#1e3a5f', head: '#f5cfa3', hat: '#fffdf7', accent: '#ffffff' }, waypoints: [[-7.2, 9.55], [7.2, 9.55], [7.2, 9.15], [-7.2, 9.15]], speed: 0.14, scale: 1.45 },
+            { palette: { body: '#f4b400', head: '#e8bc8c', hat: '#1e3a5f', accent: '#fff4d6' }, waypoints: [[7.2, -9.55], [-7.2, -9.55], [-7.2, -9.15], [7.2, -9.15]], speed: 0.13, scale: 1.45 },
+            { palette: { body: '#e05a47', head: '#f7d6b0', hat: '#fffdf7', accent: '#ffe66d' }, waypoints: [[9.55, -6.5], [9.55, 6.5], [9.15, 6.5], [9.15, -6.5]], speed: 0.12, scale: 1.45 },
+            { palette: { body: '#0e8aa3', head: '#f2c89b', hat: '#f2c14e', accent: '#ffffff' }, waypoints: [[-9.55, 6.5], [-9.55, -6.5], [-9.15, -6.5], [-9.15, 6.5]], speed: 0.13, scale: 1.45 },
+            { palette: { body: '#2ec4b6', head: '#f3cfa0', hat: '#1e3a5f', accent: '#fffdf7' }, waypoints: [[-3.5, 9.55], [3.5, 9.55], [3.5, -9.55], [-3.5, -9.55]], speed: 0.11, scale: 1.4 },
+            { palette: { body: '#fffdf7', head: '#ecc49b', hat: '#e05a47', accent: '#1e3a5f' }, waypoints: [[9.55, 2.5], [9.55, -2.5], [-9.55, -2.5], [-9.55, 2.5]], speed: 0.1, scale: 1.4 },
+            // Coastal paleta/ice-cream cart
+            { palette: { body: '#0e8aa3', head: '#ff6b6b', accent: '#fffdf7' }, waypoints: [[-5.5, 9.55], [5.5, 9.55], [9.55, 5.5], [9.55, -5.5]], speed: 0.08, scale: 1.25, isCart: true },
+            // 2 coastal seagulls/crabs trotting
+            { palette: { body: '#fffdf7', head: '#fffdf7', accent: '#ff9f1c' }, waypoints: [[-6.5, 9.4], [0, 9.4], [0, 9.8], [-6.5, 9.8]], speed: 0.2, scale: 1.3, isCritter: true },
+            { palette: { body: '#e05a47', head: '#e05a47', accent: '#ffd166' }, waypoints: [[9.4, -4.5], [9.4, 2.5], [9.8, 2.5], [9.8, -4.5]], speed: 0.18, scale: 1.25, isCritter: true },
+          ]
+        : [
+            // 6 chibi villagers patrolling all 4 sides of the visible inner ring (±9.55)
+            { palette: { body: '#e05a47', head: '#f5cfa3', hat: '#f2c14e', accent: '#fff4d6' }, waypoints: [[-7.2, 9.55], [7.2, 9.55], [7.2, 9.15], [-7.2, 9.15]], speed: 0.14, scale: 1.45 },
+            { palette: { body: '#3b82a6', head: '#e8bc8c', hat: '#8c5a32', accent: '#ffd166' }, waypoints: [[7.2, -9.55], [-7.2, -9.55], [-7.2, -9.15], [7.2, -9.15]], speed: 0.13, scale: 1.45 },
+            { palette: { body: '#d977a6', head: '#f7d6b0', accent: '#fffae5' }, waypoints: [[9.55, -6.5], [9.55, 6.5], [9.15, 6.5], [9.15, -6.5]], speed: 0.12, scale: 1.45 },
+            { palette: { body: '#4ea86a', head: '#f2c89b', hat: '#d9534f', accent: '#ffe680' }, waypoints: [[-9.55, 6.5], [-9.55, -6.5], [-9.15, -6.5], [-9.15, 6.5]], speed: 0.13, scale: 1.45 },
+            { palette: { body: '#f08a24', head: '#f3cfa0', hat: '#5c3b1e', accent: '#fff3d1' }, waypoints: [[-3.5, 9.55], [3.5, 9.55], [3.5, -9.55], [-3.5, -9.55]], speed: 0.11, scale: 1.4 },
+            { palette: { body: '#7c5cbf', head: '#ecc49b', hat: '#f6d55c', accent: '#ffffff' }, waypoints: [[9.55, 2.5], [9.55, -2.5], [-9.55, -2.5], [-9.55, 2.5]], speed: 0.1, scale: 1.4 },
+            // Street vendor cart rolling along the visible south/east inner ring
+            { palette: { body: '#c44536', head: '#ffdd67', accent: '#fff8e7' }, waypoints: [[-5.5, 9.55], [5.5, 9.55], [9.55, 5.5], [9.55, -5.5]], speed: 0.08, scale: 1.25, isCart: true },
+            // 2 critters trotting along the visible inner ring
+            { palette: { body: '#e3b35c', head: '#e3b35c', accent: '#5a3b22' }, waypoints: [[-6.5, 9.4], [0, 9.4], [0, 9.8], [-6.5, 9.8]], speed: 0.2, scale: 1.35, isCritter: true },
+            { palette: { body: '#fffaf0', head: '#fffaf0', accent: '#e05a3a' }, waypoints: [[9.4, -4.5], [9.4, 2.5], [9.8, 2.5], [9.8, -4.5]], speed: 0.18, scale: 1.3, isCritter: true },
+          ];
+      if (this.isCosta) {
+        // Dedicated coastal center landmarks: red-and-white Lighthouse, sailboats, and palm trees
+        const coast = new Diorama();
+        // Striped Lighthouse (faro)
+        coast.add(new THREE.CylinderGeometry(0.45, 0.72, 0.9, 12), '#e04f3e', 0, 0.5, -5.1);
+        coast.add(new THREE.CylinderGeometry(0.4, 0.45, 0.85, 12), '#fffdf7', 0, 1.35, -5.1);
+        coast.add(new THREE.CylinderGeometry(0.35, 0.4, 0.8, 12), '#e04f3e', 0, 2.15, -5.1);
+        coast.add(new THREE.CylinderGeometry(0.32, 0.32, 0.42, 10), '#ffe66d', 0, 2.74, -5.1);
+        coast.add(new THREE.ConeGeometry(0.46, 0.52, 12), '#c43e2f', 0, 3.18, -5.1);
+        // Tiny sailboats in the cove
+        for (const [sx, sz] of [[-1.1, 5.1], [1.1, 4.9]] as const) {
+          coast.box('#7f4f24', sx, 0.42, sz, 0.72, 0.18, 0.32);
+          coast.box('#fffdf7', sx, 0.78, sz, 0.06, 0.65, 0.06);
+          coast.add(new THREE.ConeGeometry(0.28, 0.58, 3), '#fffdf7', sx + 0.14, 0.82, sz);
+        }
+        // Corner palm trees
+        for (const [px, pz] of [[-7.2, -7.2], [7.2, -7.2], [7.2, 7.2], [-7.2, 7.2]] as const) {
+          coast.box('#8d5b34', px, 0.75, pz, 0.18, 1.4, 0.18);
+          for (let f = 0; f < 5; f++) {
+            const ang = (f * Math.PI * 2) / 5;
+            coast.box('#2e9e5b', px + Math.cos(ang) * 0.42, 1.5, pz + Math.sin(ang) * 0.42, 0.72, 0.09, 0.24, 0, ang);
+          }
+        }
+        this.group.add(coast.bake());
+      }
       specs.forEach((s, i) => {
         const g = s.isCart ? createVendorCart(s.palette) : createChibiNpc(s.palette, s.isCritter);
         g.scale.setScalar(s.scale);

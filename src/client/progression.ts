@@ -92,7 +92,7 @@ export interface PlayerProfile {
   weeklyMissions?: WeeklyMissionsState;
   dailyPlayStreak?: DailyPlayStreak;
   matchHistory?: MatchRecord[];
-  collectedProperties?: { valle: number[]; mexico: number[] };
+  collectedProperties?: { valle: number[]; mexico: number[]; costa?: number[] };
   rivalMemory?: Record<string, { winsAgainst: number; lossesAgainst: number }>;
   rivalChallengeLevel?: number;
   equippedFlag?: string;
@@ -802,8 +802,8 @@ export function recordCollectedProperty(
   map: MapId,
   tileId: number,
 ): { profile: PlayerProfile; isNew: boolean } {
-  const current = profile.collectedProperties ?? { valle: [], mexico: [] };
-  const list = map === 'mexico' ? current.mexico : current.valle;
+  const current = profile.collectedProperties ?? { valle: [], mexico: [], costa: [] };
+  const list = map === 'mexico' ? current.mexico : map === 'costa' ? (current.costa ?? []) : current.valle;
   if (list.includes(tileId)) return { profile, isNew: false };
   const updatedList = [...list, tileId].sort((a, b) => a - b);
   return {
@@ -812,6 +812,7 @@ export function recordCollectedProperty(
       collectedProperties: {
         valle: map === 'valle' ? updatedList : current.valle,
         mexico: map === 'mexico' ? updatedList : current.mexico,
+        costa: map === 'costa' ? updatedList : (current.costa ?? []),
       },
     },
     isNew: true,
@@ -823,21 +824,26 @@ export function getAlbumStats(profile: PlayerProfile): {
   valleTotal: number;
   mexicoCount: number;
   mexicoTotal: number;
+  costaCount: number;
+  costaTotal: number;
   totalCount: number;
   totalPossible: number;
   pct: number;
 } {
   const valleIds = new Set(tilesFor('valle').filter((t) => BUYABLE_TYPES.has(t.type)).map((t) => t.id));
   const mexicoIds = new Set(tilesFor('mexico').filter((t) => BUYABLE_TYPES.has(t.type)).map((t) => t.id));
-  const collected = profile.collectedProperties ?? { valle: [], mexico: [] };
+  const costaIds = new Set(tilesFor('costa').filter((t) => BUYABLE_TYPES.has(t.type)).map((t) => t.id));
+  const collected = profile.collectedProperties ?? { valle: [], mexico: [], costa: [] };
   const valleCount = collected.valle.filter((id) => valleIds.has(id)).length;
   const mexicoCount = collected.mexico.filter((id) => mexicoIds.has(id)).length;
+  const costaCount = (collected.costa ?? []).filter((id) => costaIds.has(id)).length;
   const valleTotal = valleIds.size;
   const mexicoTotal = mexicoIds.size;
-  const totalCount = valleCount + mexicoCount;
-  const totalPossible = valleTotal + mexicoTotal;
+  const costaTotal = costaIds.size;
+  const totalCount = valleCount + mexicoCount + costaCount;
+  const totalPossible = valleTotal + mexicoTotal + costaTotal;
   const pct = totalPossible > 0 ? Math.round((totalCount / totalPossible) * 100) : 0;
-  return { valleCount, valleTotal, mexicoCount, mexicoTotal, totalCount, totalPossible, pct };
+  return { valleCount, valleTotal, mexicoCount, mexicoTotal, costaCount, costaTotal, totalCount, totalPossible, pct };
 }
 
 export function recordRivalMatchResult(

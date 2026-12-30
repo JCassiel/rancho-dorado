@@ -170,12 +170,16 @@ export class RanchEnvironment {
   private currentWeather: WeatherType = 'sol';
   private currentSeason: Season = 'primavera';
   private city: boolean;
+  private costa: boolean;
 
-  constructor(private readonly scene: THREE.Scene, city = false) {
-    this.city = city;
+  constructor(private readonly scene: THREE.Scene, mapOrCity: boolean | 'valle' | 'mexico' | 'costa' = false) {
+    this.city = mapOrCity === true || mapOrCity === 'mexico';
+    this.costa = mapOrCity === 'costa';
 
     // 1. Sky dome with soft vertical gradient
-    const sky = skyColorsFor('sol', 'primavera');
+    const sky = this.costa
+      ? { top: '#2998cf', mid: '#8ce3ef', horizon: '#fff3da', fog: '#a8ecf5', fogDensity: 0.0042 }
+      : skyColorsFor('sol', 'primavera');
     this.skyTex = createSkyTexture(sky.top, sky.mid, sky.horizon);
     this.skyMat = new THREE.MeshBasicMaterial({
       map: this.skyTex,

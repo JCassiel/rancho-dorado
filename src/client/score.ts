@@ -324,12 +324,12 @@ export function bar(scene: Scene, index: number) {
       add(1.5, 'trompeta', chord[1] + 12, 1.2, 0.042);
     }
   } else {
-    // Walking / calm gameplay: gentle guitar/piano/jarana comping; livelier shimmer on your turn
-    const compVoice: Voice = city ? 'jarana' : chordVoice;
+    // Walking / calm gameplay: gentle guitar/piano/jarana comping; breezy harp/marimba on costa
+    const compVoice: Voice = scene.costa ? 'harp' : city ? 'jarana' : chordVoice;
     chord.slice(1).forEach((n, s) => add(0.5 + s * 0.8, compVoice, n, 1.9, isActiveTurn ? 0.056 : 0.044));
-    if (isActiveTurn || city) {
+    if (isActiveTurn || city || scene.costa) {
       [1.5, 3.5, 5.0].forEach((t, i) =>
-        add(t, 'marimba', chord[1 + ((i + beat) % 3)] + (city && i === 1 ? 12 : 0), 0.78, isActiveTurn ? 0.068 : 0.052),
+        add(t, 'marimba', chord[1 + ((i + beat) % 3)] + ((city || scene.costa) && i === 1 ? 12 : 0), 0.78, isActiveTurn ? 0.068 : 0.052),
       );
     }
   }

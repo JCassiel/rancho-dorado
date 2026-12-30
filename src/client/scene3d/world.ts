@@ -274,8 +274,8 @@ export class RanchoWorld3D {
       }
     }
 
-    // Full 3D ranch environment surrounding the board
-    this.environment = new RanchEnvironment(this.scene, this.opts.map === 'mexico');
+    // Full 3D ranch / city / coastal environment surrounding the board
+    this.environment = new RanchEnvironment(this.scene, this.opts.map);
     this.scene.add(this.environment.group);
 
     this.buildBoardTiles();
@@ -299,7 +299,7 @@ export class RanchoWorld3D {
     this.tileHighlightRing.visible = false;
     this.scene.add(this.tileHighlightRing);
 
-    this.village = new VillageCenter(this.maxAnisotropy, this.opts.map === 'mexico');
+    this.village = new VillageCenter(this.maxAnisotropy, this.opts.map);
     this.village.group.scale.setScalar((BOARD_LAYOUT.plaza / 22.1) * 0.84);
     this.scene.add(this.village.group);
 
