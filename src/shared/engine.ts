@@ -166,12 +166,14 @@ export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
     map: partial?.map === 'mexico' ? 'mexico' : 'valle',
     startingMoney: partial?.startingMoney ?? (mode === 'duel' ? 800 : mode === 'boom' ? 2000 : mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
     maxRounds: partial?.maxRounds !== undefined ? partial.maxRounds : defaultMaxRounds,
+    maxPlayers: partial?.maxPlayers !== undefined ? Math.max(2, Math.min(MAX_PLAYERS, partial.maxPlayers)) : undefined,
     turnTimerSec: partial?.turnTimerSec !== undefined ? partial.turnTimerSec : null,
     botDifficulty: partial?.botDifficulty ?? 'medium',
     auctionEnabled: partial?.auctionEnabled !== undefined ? partial.auctionEnabled : mode !== 'coop' && mode !== 'sprint' && mode !== 'duel',
     weatherEvents: partial?.weatherEvents !== undefined ? partial.weatherEvents : true,
     seed: partial?.seed,
     coopTarget: partial?.coopTarget ?? 2500,
+    weeklyEventId: partial?.weeklyEventId,
     houseRules: normalizeHouseRules(partial?.houseRules),
   };
 }
@@ -660,8 +662,9 @@ export function addOrReconnectPlayer(
     return { state: inputState, error: 'La partida ya comenzó. Solo puedes reconectarte con tu sesión.' };
   }
 
-  if (state.players.length >= MAX_PLAYERS) {
-    return { state: inputState, error: `La sala está llena (máximo ${MAX_PLAYERS} jugadores).` };
+  const maxPlayers = Math.max(2, Math.min(MAX_PLAYERS, state.config.maxPlayers ?? MAX_PLAYERS));
+  if (state.players.length >= maxPlayers) {
+    return { state: inputState, error: `La sala está llena (máximo ${maxPlayers} jugadores).` };
   }
 
   const available = roster(state.config.map);
@@ -711,8 +714,9 @@ export function addBotPlayer(
   if (!requester?.isHost) {
     return { state: inputState, error: 'Solo el anfitrión puede añadir bots.' };
   }
-  if (state.players.length >= MAX_PLAYERS) {
-    return { state: inputState, error: `La sala está llena (máximo ${MAX_PLAYERS} jugadores).` };
+  const maxPlayers = Math.max(2, Math.min(MAX_PLAYERS, state.config.maxPlayers ?? MAX_PLAYERS));
+  if (state.players.length >= maxPlayers) {
+    return { state: inputState, error: `La sala está llena (máximo ${maxPlayers} jugadores).` };
   }
 
   const usedAvatars = new Set(state.players.map((p) => p.avatar));

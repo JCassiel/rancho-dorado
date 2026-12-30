@@ -50,9 +50,9 @@ export async function createRoom(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const data = (await res.json()) as { code?: string; error?: string };
+  const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
   if (!res.ok || !data.code) {
-    throw new Error(data.error || 'No se pudo crear la sala.');
+    throw new Error(data.error || 'No se pudo crear la sala. Intenta de nuevo.');
   }
   return { code: data.code };
 }

@@ -141,6 +141,8 @@ export interface LobbyCallbacks {
   onOpenProfile?: () => void;
   onOpenLeaderboard?: () => void;
   onOpenPlaza?: () => void;
+  onCreateOnline?: () => void;
+  onJoinOnlineCode?: () => void;
   onOpenShop?: () => void;
   onClaimDailyMission?: (id: string, xp: number, seeds: number) => void;
   onClaimWeeklyMission?: (id: string, xp: number, seeds: number) => void;
@@ -275,16 +277,40 @@ export function renderLobby(
               </div>
             </div>
 
-            ${state.config.mode === 'online' ? `<div class="field-group">
-              ${me?.isHost ? `<label class="field-label" for="room-rounds">Duración de la partida</label>
-                <select class="parchment-select" id="room-rounds">
-                  ${Array.from(new Set([12, 20, 30, state.config.maxRounds, null])).map(n =>
-                    `<option value="${n ?? 0}" ${n === state.config.maxRounds ? 'selected' : ''}>${n ? n + ' rondas' : 'Sin límite de rondas'}</option>`).join('')}
-                </select>` : ''}
-              <span class="deal-note">${state.config.maxRounds
-                ? 'Al cerrar la ronda ' + state.config.maxRounds + ' gana el mayor patrimonio.'
-                : 'Gana el último vecino en pie.'}</span>
-            </div>` : ''}
+            ${me?.isHost ? `
+              <div class="room-live-cfg">
+                <div class="field-group">
+                  <label class="field-label" for="room-map">Mapa</label>
+                  <select class="parchment-select" id="room-map">
+                    <option value="valle" ${state.config.map !== 'mexico' ? 'selected' : ''}>Valle del Agave</option>
+                    <option value="mexico" ${state.config.map === 'mexico' ? 'selected' : ''}>Barrio del Comal</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="room-mode">Modo</label>
+                  <select class="parchment-select" id="room-mode">
+                    ${MODE_DESCRIPTIONS.map((m) =>
+                      `<option value="${m.id}" ${m.id === state.config.mode ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="room-rounds">Rondas</label>
+                  <select class="parchment-select" id="room-rounds">
+                    ${Array.from(new Set([12, 20, 30, state.config.maxRounds, null])).map(n =>
+                      `<option value="${n ?? 0}" ${n === state.config.maxRounds ? 'selected' : ''}>${n ? n + ' rondas' : 'Sin límite'}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+            ` : `
+              <div class="field-group">
+                <span class="deal-note">
+                  ${state.config.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'} ·
+                  ${esc(MODE_DESCRIPTIONS.find((m) => m.id === state.config.mode)?.name ?? state.config.mode)} ·
+                  ${state.config.maxRounds ? state.config.maxRounds + ' rondas' : 'Sin límite'}
+                </span>
+              </div>
+            `}
+            ${renderProFeaturesStrip(state.config.houseRules, Boolean(me?.isHost), false)}
             ${renderHouseRulesBox(state.config.houseRules, Boolean(me?.isHost), state.config.turnTimerSec ?? null)}
             <div class="section-heading">
               ${pxIcon('users', 18)} <span>Vecinos en la plaza</span>
@@ -358,6 +384,10 @@ export function renderLobby(
     root.querySelector('#btn-copy-code')?.addEventListener('click', () => (cb.onCopyCode ?? cb.onCopyInvite)());
     root.querySelector('#btn-copy-link')?.addEventListener('click', cb.onCopyInvite);
     root.querySelector('#btn-share-link')?.addEventListener('click', cb.onShareInvite);
+    root.querySelector('#room-map')?.addEventListener('change', (e) =>
+      cb.onMapChange(((e.target as HTMLSelectElement).value as MapId) === 'mexico' ? 'mexico' : 'valle'));
+    root.querySelector('#room-mode')?.addEventListener('change', (e) =>
+      cb.onModeChange((e.target as HTMLSelectElement).value as GameMode));
     root.querySelector('#room-rounds')?.addEventListener('change', e =>
       cb.onRoundsChange(Number((e.target as HTMLSelectElement).value) || null));
     bindHouseRules(Boolean(me?.isHost));
@@ -464,6 +494,15 @@ export function renderLobby(
               </button>
             </div>
 
+            <div class="home-online-quick" role="group" aria-label="Accesos rápidos online">
+              <button type="button" class="btn btn-gold btn-compact" id="btn-home-create-online" ${opts.busy ? 'disabled' : ''}>
+                ${pxIcon('plus', 16)} <span>Crear partida</span>
+              </button>
+              <button type="button" class="btn btn-parchment btn-compact" id="btn-home-join-code" ${opts.busy ? 'disabled' : ''}>
+                ${pxIcon('door', 16)} <span>Unirse con código</span>
+              </button>
+            </div>
+
             <div class="home-setup-block" aria-label="Configuración de partida">
               <div class="home-map-row" role="group" aria-label="Mapa">
                 <button
@@ -552,6 +591,8 @@ export function renderLobby(
   root.querySelector('#btn-start-local')?.addEventListener('click', cb.onStartLocal);
   root.querySelector('#btn-open-friends-here')?.addEventListener('click', () => cb.onOpenFriendsHere?.());
   root.querySelector('#btn-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
+  root.querySelector('#btn-home-create-online')?.addEventListener('click', () => cb.onCreateOnline?.());
+  root.querySelector('#btn-home-join-code')?.addEventListener('click', () => cb.onJoinOnlineCode?.());
   root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
   root.querySelector('#btn-home-settings')?.addEventListener('click', () => cb.onOpenSettings?.());
   root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);

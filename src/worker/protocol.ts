@@ -21,9 +21,9 @@ function validHouseRules(value: unknown): boolean {
       case 'characterPerks':
       case 'groupUpgrades':
       case 'modernBank':
-        return typeof v === 'boolean';
+        return v === undefined || typeof v === 'boolean';
       case 'jailFine':
-        return typeof v === 'number' && Number.isSafeInteger(v) && v >= 10 && v <= 500;
+        return v === undefined || (typeof v === 'number' && Number.isSafeInteger(v) && v >= 10 && v <= 500);
       default:
         return false;
     }
@@ -42,8 +42,10 @@ export function validConfig(value: unknown): value is Partial<GameConfig> {
       case 'startingMoney':
       case 'coopTarget': return integer(v, 1_000_000);
       case 'maxRounds': return v === null || integer(v, 10000);
+      case 'maxPlayers': return typeof v === 'number' && Number.isSafeInteger(v) && v >= 2 && v <= 6;
       case 'turnTimerSec': return v === null || integer(v, 86400);
       case 'seed': return typeof v === 'string' && v.length <= 128;
+      case 'weeklyEventId': return v === undefined || v === 'feria' || v === 'lluvia' || v === 'cosecha' || v === 'dia_plaza';
       case 'houseRules': return validHouseRules(v);
       default: return false;
     }

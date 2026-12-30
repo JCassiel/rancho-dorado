@@ -162,6 +162,7 @@ export interface GameConfig {
   mode: GameMode;
   startingMoney: number;
   maxRounds: number | null;
+  maxPlayers?: number;
   turnTimerSec: number | null;
   botDifficulty: BotDifficulty;
   auctionEnabled: boolean;

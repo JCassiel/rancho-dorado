@@ -69,7 +69,7 @@ export class GameRoom extends DurableObject<Env> {
           mode: state.config.mode,
           map: state.config.map,
           playersCount: state.players.length,
-          maxPlayers: MAX_PLAYERS,
+          maxPlayers: Math.max(2, Math.min(MAX_PLAYERS, state.config.maxPlayers ?? MAX_PLAYERS)),
           phase: state.phase,
           spectatorCount: this.getSpectatorCount(),
           updatedAt: Date.now(),
@@ -270,11 +270,16 @@ export class GameRoom extends DurableObject<Env> {
       if (!state) {
         return Response.json({ exists: false }, { status: 404 });
       }
+      const meta = await this.ensureRoomMeta();
       return Response.json({
         exists: true,
         code: state.roomCode,
         phase: state.phase,
         players: state.players.length,
+        maxPlayers: Math.max(2, Math.min(MAX_PLAYERS, state.config.maxPlayers ?? MAX_PLAYERS)),
+        isPublic: Boolean(meta.isPublic),
+        map: state.config.map,
+        mode: state.config.mode,
       });
     }
 

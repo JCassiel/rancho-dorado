@@ -56,6 +56,7 @@ import {
 import { type AvatarGenderFilter, renderCharactersModalHtml, renderFriendsHereModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
 import {
   renderAccountModalHtml,
+  renderCreateOnlineContentHtml,
   renderLeaderboardModalHtml,
   renderPlazaContentHtml,
   renderProfileMissionsHtml,
@@ -112,6 +113,7 @@ import { EMOTES, isCosmeticOwned } from '../shared/cosmetics';
 type ModalType =
   | null
   | 'rules'
+  | 'create_online'
   | 'props'
   | 'players'
   | 'trade'
@@ -238,6 +240,12 @@ let diceLayerEl: HTMLElement | null = null;
 
 // v3.14.0 Hub state (account, leaderboard, plaza, shop/pass)
 let plazaTab: PlazaTab = 'plaza';
+let onlineError: string | null = null;
+let onlineRoomIsPublic = false;
+let onlineMaxPlayers = 6;
+let onlineInitialBots = 0;
+let onlineRounds: number | null = 20;
+let pendingInitialBots = 0;
 let modesCustomOpen = false;
 let currentAccount: AccountSummary | null = loadAccountSession()?.account ?? null;
 let accountProviders: AccountProvidersResponse | null = null;
@@ -1255,6 +1263,14 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect' | 'spectate'): v
         });
         history.replaceState(null, '', `${location.pathname}?codigo=${msg.roomCode}`);
         busy = false;
+        onlineError = null;
+        if (pendingInitialBots > 0) {
+          const toAdd = pendingInitialBots;
+          pendingInitialBots = 0;
+          for (let i = 0; i < toAdd; i++) {
+            socket?.send({ type: 'ADD_BOT', difficulty: botDifficulty });
+          }
+        }
         // Keep the live canvas and its HUD mounted when reclaiming a seat.
         return;
       }
@@ -1292,26 +1308,46 @@ function connectToRoom(code: string, mode: 'join' | 'reconnect' | 'spectate'): v
   });
 }
 
-async function handleCreateRoom(): Promise<void> {
+async function handleCreateRoom(overridePublic?: boolean): Promise<void> {
   audio.unlock();
   if (!name.trim()) name = 'Granjero';
+  const isPublic = overridePublic ?? onlineRoomIsPublic;
   busy = true;
-  renderLobbyView();
+  onlineError = null;
+  refreshCurrentView();
   try {
-    const data = await createRoom({
-      mode: 'online',
-      map: selectedMap,
-      maxRounds: 20,
-      turnTimerSec,
-      houseRules: { ...houseRules },
-      weeklyEventId: getWeeklySeasonEvent(getWeekKey()).id,
-    });
+    const modeToUse: GameMode = selectedMode === 'online' ? 'classic' : selectedMode;
+    const data = await createRoom(
+      {
+        mode: modeToUse,
+        map: selectedMap,
+        maxRounds: onlineRounds,
+        maxPlayers: Math.max(2, Math.min(6, onlineMaxPlayers)),
+        botDifficulty,
+        turnTimerSec,
+        houseRules: { ...houseRules },
+        weeklyEventId: getWeeklySeasonEvent(getWeekKey()).id,
+      },
+      {
+        isPublic,
+        hostName: currentAccount?.publicName || name.trim() || 'Anfitrión',
+        hostAvatar: avatar,
+      },
+    );
+    pendingInitialBots = Math.max(0, Math.min(onlineMaxPlayers - 1, onlineInitialBots));
+    activeModal = null;
     joinCode = data.code;
+    roomCode = data.code;
+    onlineError = null;
+    showToast(isPublic ? `Sala pública ${data.code} creada.` : `Sala privada ${data.code} creada.`, 'good', isPublic ? 'globe' : 'users');
     connectToRoom(data.code, 'join');
   } catch (err) {
     busy = false;
-    showToast(err instanceof Error ? err.message : 'Error de red.', 'info', 'warning');
-    renderLobbyView();
+    pendingInitialBots = 0;
+    const message = err instanceof Error ? err.message : 'No se pudo crear la sala. Revisa tu conexión e intenta de nuevo.';
+    onlineError = message;
+    showToast(message, 'info', 'warning');
+    refreshCurrentView();
   }
 }
 
@@ -1320,32 +1356,40 @@ async function handleJoinRoom(): Promise<void> {
   if (!name.trim()) name = 'Granjero';
   const code = joinCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 4) {
-    showToast('Ingresa un código válido.', 'info', 'warning');
+    onlineError = 'Ingresa un código de sala de 4 a 6 letras.';
+    showToast(onlineError, 'info', 'warning');
+    refreshCurrentView();
     return;
   }
   busy = true;
-  renderLobbyView();
+  onlineError = null;
+  refreshCurrentView();
   try {
     const res = await fetch(`/api/rooms/${code}`);
     if (res.status === 404) {
       busy = false;
-      showToast('No encontramos una sala con ese código.', 'info', 'warning');
-      renderLobbyView();
+      onlineError = `No encontramos una sala con el código ${code}. Revisa las letras e intenta de nuevo.`;
+      showToast(onlineError, 'info', 'warning');
+      refreshCurrentView();
       return;
     }
     const info = await res.json().catch(() => null) as { phase?: string } | null;
     const isReconnect = Boolean(saved && saved.roomCode === code && saved.playerId && saved.sessionToken);
     if (info?.phase && info.phase !== 'lobby' && !isReconnect) {
       busy = false;
-      showToast('La partida ya comenzó. Entrando en modo observador…', 'info', 'eye');
+      onlineError = `La sala ${code} ya empezó. Puedes entrar como observador.`;
+      showToast(`La sala ${code} ya empezó. Entrando en modo observador…`, 'info', 'eye');
+      activeModal = null;
       connectToRoom(code, 'spectate');
       return;
     }
+    activeModal = null;
     connectToRoom(code, 'join');
   } catch {
     busy = false;
-    showToast('No se pudo conectar con el servidor.', 'info', 'warning');
-    renderLobbyView();
+    onlineError = 'No se pudo conectar con el servidor. Intenta de nuevo en un momento.';
+    showToast(onlineError, 'info', 'warning');
+    refreshCurrentView();
   }
 }
 
@@ -1653,12 +1697,28 @@ function renderModalHtml(): string {
       plaza: plazaData,
       profile,
       account: currentAccount,
-      busy: plazaBusy,
+      busy: plazaBusy || busy,
       loading: plazaLoading,
       tab: plazaTab,
       joinCode,
       map: selectedMap,
       avatar,
+      onlineError,
+    });
+  } else if (activeModal === 'create_online') {
+    titleIcon = onlineRoomIsPublic ? 'globe' : 'users';
+    title = 'Crear partida online';
+    body = renderCreateOnlineContentHtml({
+      isPublic: onlineRoomIsPublic,
+      map: selectedMap,
+      mode: selectedMode === 'online' ? 'classic' : selectedMode,
+      maxPlayers: onlineMaxPlayers,
+      initialBots: onlineInitialBots,
+      botDifficulty,
+      maxRounds: onlineRounds,
+      houseRules: houseRules as Record<string, boolean | number | undefined>,
+      busy,
+      error: onlineError,
     });
   } else if (activeModal === 'shop') {
     titleIcon = 'gift';
@@ -2043,6 +2103,87 @@ function bindHubModalEvents(container: HTMLElement): void {
     });
   }
 
+  if (activeModal === 'create_online') {
+    container.querySelectorAll<HTMLButtonElement>('[data-co-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onlineRoomIsPublic = btn.dataset.coType === 'public';
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-co-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMap = btn.dataset.coMap === 'mexico' ? 'mexico' : 'valle';
+        selectedMap = nextMap;
+        const mapRoster = roster(nextMap);
+        if (!mapRoster.some((a) => a.id === avatar)) {
+          avatar = (mapRoster.find((a) => isAvatarUnlocked(a, profile)) ?? mapRoster[0]).id;
+        }
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-co-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.coMode as GameMode | undefined;
+        if (nextMode) {
+          selectedMode = nextMode;
+          refreshCurrentView();
+        }
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-co-max]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const max = Math.max(2, Math.min(6, Number(btn.dataset.coMax) || 6));
+        onlineMaxPlayers = max;
+        if (onlineInitialBots > max - 1) onlineInitialBots = max - 1;
+        refreshCurrentView();
+      });
+    });
+    container.querySelector('#co-bots-select')?.addEventListener('change', (e) => {
+      onlineInitialBots = Math.max(0, Math.min(onlineMaxPlayers - 1, Number((e.target as HTMLSelectElement).value) || 0));
+      refreshCurrentView();
+    });
+    container.querySelector('#co-diff-select')?.addEventListener('change', (e) => {
+      botDifficulty = (e.target as HTMLSelectElement).value as BotDifficulty;
+      refreshCurrentView();
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-co-rounds]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.coRounds);
+        onlineRounds = val > 0 ? val : null;
+        refreshCurrentView();
+      });
+    });
+    container.querySelectorAll<HTMLInputElement>('[data-co-rule]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const key = input.dataset.coRule as keyof HouseRules;
+        if (key) {
+          houseRules = { ...houseRules, [key]: input.checked };
+        }
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-co-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const all = btn.dataset.coPreset === 'all';
+        houseRules = {
+          ...houseRules,
+          luckyDie: all,
+          dealCards: all,
+          secretMissions: all,
+          characterPerks: all,
+          groupUpgrades: all,
+          modernBank: all,
+          valleyEvents: all,
+          freeParkingPot: all,
+          doubleOnStart: all,
+        };
+        refreshCurrentView();
+      });
+    });
+    container.querySelector('#btn-co-submit')?.addEventListener('click', () => {
+      void handleCreateRoom();
+    });
+  }
+
   if (activeModal === 'plaza') {
     container.querySelectorAll<HTMLButtonElement>('[data-plaza-map]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2067,8 +2208,10 @@ function bindHubModalEvents(container: HTMLElement): void {
       });
     });
     container.querySelector('#btn-plaza-create-private')?.addEventListener('click', () => {
-      activeModal = null;
-      handleCreateRoom();
+      onlineRoomIsPublic = false;
+      onlineError = null;
+      activeModal = 'create_online';
+      refreshCurrentView();
     });
     container.querySelector<HTMLInputElement>('#input-join-code')?.addEventListener('input', (e) => {
       const val = (e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -2076,7 +2219,6 @@ function bindHubModalEvents(container: HTMLElement): void {
       joinCode = val;
     });
     container.querySelector('#btn-plaza-join-private')?.addEventListener('click', () => {
-      activeModal = null;
       handleJoinRoom();
     });
     container.querySelector('#btn-plaza-spectate-private')?.addEventListener('click', () => {
@@ -2100,29 +2242,18 @@ function bindHubModalEvents(container: HTMLElement): void {
         showToast(res.action === 'join' ? `Uniéndote a sala ${res.code}...` : `Sala pública ${res.code} creada.`, 'good', 'globe');
         connectToRoom(res.code, 'join');
       } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Error en partida rápida.', 'info', 'warning');
+        onlineError = err instanceof Error ? err.message : 'Error en partida rápida.';
+        showToast(onlineError, 'info', 'warning');
       } finally {
         plazaBusy = false;
+        refreshCurrentView();
       }
     });
-    container.querySelector('#btn-plaza-create-public')?.addEventListener('click', async () => {
-      plazaBusy = true;
+    container.querySelector('#btn-plaza-create-public')?.addEventListener('click', () => {
+      onlineRoomIsPublic = true;
+      onlineError = null;
+      activeModal = 'create_online';
       refreshCurrentView();
-      try {
-        const created = await createRoom(
-          { mode: selectedMode === 'online' ? 'classic' : selectedMode, map: selectedMap, botDifficulty, houseRules },
-          { isPublic: true, hostName: currentAccount?.publicName || name || 'Anfitrión', hostAvatar: avatar },
-        );
-        activeModal = null;
-        roomCode = created.code;
-        joinCode = created.code;
-        showToast(`Sala pública ${created.code} abierta.`, 'good', 'globe');
-        connectToRoom(created.code, 'join');
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : 'No se pudo crear la sala.', 'info', 'warning');
-      } finally {
-        plazaBusy = false;
-      }
     });
     container.querySelector('#btn-copy-my-friend-code')?.addEventListener('click', () => {
       const code = currentAccount?.friendCode || '';
@@ -3446,6 +3577,17 @@ function renderLobbyView(): void {
       onOpenProfile: openProfileModal,
       onOpenLeaderboard: openLeaderboardModal,
       onOpenPlaza: () => openPlazaModal('plaza'),
+      onCreateOnline: () => {
+        audio.unlock();
+        onlineError = null;
+        activeModal = 'create_online';
+        refreshCurrentView();
+      },
+      onJoinOnlineCode: () => {
+        audio.unlock();
+        onlineError = null;
+        openPlazaModal('private');
+      },
       onOpenShop: openShopModal,
       onClaimDailyMission: (id, xp, seeds) => {
         audio.unlock();

@@ -1,6 +1,6 @@
 import { getDailyMissions, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
 import { getDailySeedString } from '../../shared/rng';
-import { getWeeklySeasonEvent, MODE_DESCRIPTIONS } from '../../shared/content';
+import { getWeeklySeasonEvent, MODE_DESCRIPTIONS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import {
   CHARACTER_SKINS,
   EMOTES,
@@ -23,7 +23,7 @@ import {
   type PlazaSnapshot,
 } from '../../shared/hubTypes';
 import { AVATARS } from '../../shared/board';
-import type { AvatarId, MapId } from '../../shared/types';
+import type { AvatarId, GameMode, MapId } from '../../shared/types';
 import {
   BOARD_THEMES,
   DICE,
@@ -354,11 +354,13 @@ export function renderPlazaContentHtml(opts: {
   joinCode?: string;
   map?: MapId;
   avatar?: AvatarId;
+  onlineError?: string | null;
 }): string {
   const { plaza, profile, account, busy, loading } = opts;
   const tab: PlazaTab = opts.tab ?? 'plaza';
   const joinCode = opts.joinCode ?? '';
   const selectedMap: MapId = opts.map ?? 'valle';
+  const onlineError = opts.onlineError ?? null;
   const activeAvatarDef = AVATARS.find((a) => a.id === (opts.avatar ?? profile.preferredAvatar)) ?? AVATARS[0];
   const blocked = new Set(profile.blockedUsers ?? []);
   const chatMuted = Boolean(profile.chatMuted);
@@ -386,6 +388,8 @@ export function renderPlazaContentHtml(opts: {
           <span>${esc(activeAvatarDef.name)}</span>
         </div>
       </div>
+
+      ${onlineError ? `<div class="co-error-banner" role="alert">${pxIcon('warning', 18)} <span>${esc(onlineError)}</span></div>` : ''}
 
       <div class="v314-seg-row" role="tablist" aria-label="Plaza y Sala Privada">
         <button type="button" role="tab" aria-selected="${tab === 'plaza'}" class="btn btn-compact ${tab === 'plaza' ? 'btn-primary' : 'btn-parchment'}" data-plaza-tab="plaza">Plaza</button>
@@ -423,13 +427,13 @@ export function renderPlazaContentHtml(opts: {
         </div>
       ` : `
       <div class="v314-btn-row">
-        <button type="button" class="btn btn-primary btn-hero" id="btn-plaza-quick-match" ${busy ? 'disabled' : ''}>
-          ${pxIcon('sparkle', 20)} <span>${busy ? 'Buscando sala...' : 'Partida rápida'}</span>
+        <button type="button" class="btn btn-primary btn-hero" id="btn-plaza-create-public" ${busy ? 'disabled' : ''}>
+          ${pxIcon('plus', 20)} <span>${busy ? 'Preparando...' : 'Crear partida'}</span>
         </button>
       </div>
       <div class="v314-btn-row">
-        <button type="button" class="btn btn-gold" id="btn-plaza-create-public" ${busy ? 'disabled' : ''}>
-          ${pxIcon('globe', 18)} <span>Crear sala pública</span>
+        <button type="button" class="btn btn-gold" id="btn-plaza-quick-match" ${busy ? 'disabled' : ''}>
+          ${pxIcon('sparkle', 18)} <span>${busy ? 'Buscando sala...' : 'Partida rápida'}</span>
         </button>
         <button type="button" class="btn btn-parchment" id="btn-plaza-refresh" ${loading ? 'disabled' : ''}>
           Actualizar
@@ -471,21 +475,24 @@ export function renderPlazaContentHtml(opts: {
               </div>
             </div>`
           : `<div class="v314-room-list">
-              ${rooms.map((r) => `
+              ${rooms.map((r) => {
+                const freeSlots = Math.max(0, r.maxPlayers - r.playersCount);
+                return `
                 <div class="v314-room-row">
                   <span class="v314-lb-avatar">${pxPortrait(r.hostAvatar, 30)}</span>
                   <div class="v314-room-copy">
                     <strong>${esc(r.hostName)} · ${esc(modeLabel(r.mode))}</strong>
-                    <small class="tabular">${esc(mapLabel(r.map))} · ${r.playersCount}/${r.maxPlayers} · ${r.phase === 'lobby' ? 'Abierta' : 'En juego'}</small>
+                    <small class="tabular">${esc(mapLabel(r.map))} · ${r.playersCount}/${r.maxPlayers}${r.phase === 'lobby' ? ` · ${freeSlots} libre${freeSlots === 1 ? '' : 's'}` : ' · En juego'}</small>
                   </div>
                   <div class="v314-room-actions">
-                    ${r.phase === 'lobby' && r.playersCount < r.maxPlayers
+                    ${r.phase === 'lobby' && freeSlots > 0
                       ? `<button type="button" class="btn btn-primary btn-compact" data-plaza-join="${esc(r.code)}">Unirse</button>`
                       : ''}
                     <button type="button" class="btn btn-parchment btn-compact" data-plaza-spectate="${esc(r.code)}" title="Observar sin estorbar">${pxIcon('eye', 14)}</button>
                   </div>
                 </div>
-              `).join('')}
+              `;
+              }).join('')}
             </div>`}
       </div>
 
@@ -773,3 +780,152 @@ export function renderShopAndPassModalHtml(opts: {
     </div>
   `;
 }
+
+export function renderCreateOnlineContentHtml(opts: {
+  isPublic: boolean;
+  map: MapId;
+  mode: GameMode;
+  maxPlayers: number;
+  initialBots: number;
+  botDifficulty: 'easy' | 'medium' | 'hard';
+  maxRounds: number | null;
+  houseRules: Record<string, boolean | number | undefined>;
+  busy?: boolean;
+  error?: string | null;
+}): string {
+  const { isPublic, map, mode, maxPlayers, initialBots, botDifficulty, maxRounds, houseRules, busy, error } = opts;
+  const clampedMax = Math.max(2, Math.min(6, maxPlayers));
+  const clampedBots = Math.max(0, Math.min(clampedMax - 1, initialBots));
+  const activeMode = MODE_DESCRIPTIONS.find((m) => m.id === mode) ?? MODE_DESCRIPTIONS[0];
+  const roundOptions: Array<{ value: number | null; label: string }> = [
+    { value: 12, label: '12' },
+    { value: 20, label: '20' },
+    { value: 30, label: '30' },
+    { value: null, label: 'Sin límite' },
+  ];
+
+  const hrBool = (key: string, fallback = false) =>
+    typeof houseRules[key] === 'boolean' ? Boolean(houseRules[key]) : fallback;
+
+  return `
+    <div class="co-modal">
+      ${error ? `<div class="co-error-banner" role="alert">${pxIcon('warning', 18)} <span>${esc(error)}</span></div>` : ''}
+
+      <div class="co-scroll">
+        <section class="co-section">
+          <div class="co-label">1. Tipo de sala</div>
+          <div class="co-pair">
+            <button type="button" class="co-choice ${!isPublic ? 'active' : ''}" data-co-type="private" aria-pressed="${!isPublic}">
+              ${pxIcon('users', 20)}
+              <span><strong>Privada</strong><small>Con código para amigos</small></span>
+            </button>
+            <button type="button" class="co-choice ${isPublic ? 'active' : ''}" data-co-type="public" aria-pressed="${isPublic}">
+              ${pxIcon('globe', 20)}
+              <span><strong>Pública</strong><small>Visible en la Plaza</small></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="co-section">
+          <div class="co-label">2. Mapa</div>
+          <div class="co-pair">
+            <button type="button" class="co-choice ${map === 'valle' ? 'active' : ''}" data-co-map="valle" aria-pressed="${map === 'valle'}">
+              ${pxIcon('barn', 20)}
+              <span><strong>Valle del Agave</strong><small>Campos y ranchos</small></span>
+            </button>
+            <button type="button" class="co-choice ${map === 'mexico' ? 'active' : ''}" data-co-map="mexico" aria-pressed="${map === 'mexico'}">
+              ${pxIcon('coin', 20)}
+              <span><strong>Barrio del Comal</strong><small>Antojos y plazas</small></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="co-section">
+          <div class="co-label">3. Modo de juego <small class="co-selected-hint">${esc(activeMode.name)}</small></div>
+          <div class="co-modes-grid">
+            ${MODE_DESCRIPTIONS.map((m) => `
+              <button type="button" class="co-mode-btn ${m.id === activeMode.id ? 'active' : ''}" data-co-mode="${m.id}" aria-pressed="${m.id === activeMode.id}">
+                <strong>${esc(m.name)}</strong>
+                <small>${esc(m.short)}</small>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <section class="co-section">
+          <div class="co-label">4. Jugadores e IA</div>
+          <div class="co-pills" role="group" aria-label="Máximo de jugadores">
+            ${[2, 3, 4, 5, 6].map((n) => `
+              <button type="button" class="co-pill ${clampedMax === n ? 'active' : ''}" data-co-max="${n}" aria-pressed="${clampedMax === n}">${n}</button>
+            `).join('')}
+          </div>
+          <div class="co-inline-row">
+            <label for="co-bots-select">Vecinos IA al iniciar</label>
+            <select id="co-bots-select" class="parchment-select">
+              ${Array.from({ length: clampedMax }, (_, i) => `
+                <option value="${i}" ${clampedBots === i ? 'selected' : ''}>${i === 0 ? 'Sin IA (solo humanos)' : `${i} IA`}</option>
+              `).join('')}
+            </select>
+          </div>
+          ${clampedBots > 0 ? `
+            <div class="co-inline-row">
+              <label for="co-diff-select">Dificultad de la IA</label>
+              <select id="co-diff-select" class="parchment-select">
+                <option value="easy" ${botDifficulty === 'easy' ? 'selected' : ''}>Tranquila</option>
+                <option value="medium" ${botDifficulty === 'medium' ? 'selected' : ''}>Equilibrada</option>
+                <option value="hard" ${botDifficulty === 'hard' ? 'selected' : ''}>Experta</option>
+              </select>
+            </div>
+          ` : ''}
+        </section>
+
+        <section class="co-section">
+          <div class="co-label">5. Rondas</div>
+          <div class="co-pills" role="group" aria-label="Límite de rondas">
+            ${roundOptions.map((r) => `
+              <button type="button" class="co-pill ${maxRounds === r.value ? 'active' : ''}" data-co-rounds="${r.value ?? 0}" aria-pressed="${maxRounds === r.value}">${esc(r.label)}</button>
+            `).join('')}
+          </div>
+        </section>
+
+        <section class="co-section">
+          <div class="co-label-row">
+            <div class="co-label">6. Modificadores y Paquete Pro</div>
+            <div class="co-presets">
+              <button type="button" class="btn btn-gold btn-compact" data-co-preset="all">Todo</button>
+              <button type="button" class="btn btn-parchment btn-compact" data-co-preset="classic">Clásico</button>
+            </div>
+          </div>
+          <div class="co-toggles">
+            ${PRO_FEATURE_TOGGLES.map((t) => `
+              <label class="co-toggle">
+                <input type="checkbox" data-co-rule="${t.key}" ${hrBool(t.key, t.key === 'characterPerks') ? 'checked' : ''} />
+                <span><strong>${esc(t.label)}</strong><small>${esc(t.short)}</small></span>
+              </label>
+            `).join('')}
+            <label class="co-toggle">
+              <input type="checkbox" data-co-rule="freeParkingPot" ${hrBool('freeParkingPot') ? 'checked' : ''} />
+              <span><strong>Bote en Feria/Kiosco</strong><small>Impuestos y fianzas se acumulan en el centro.</small></span>
+            </label>
+            <label class="co-toggle">
+              <input type="checkbox" data-co-rule="doubleOnStart" ${hrBool('doubleOnStart') ? 'checked' : ''} />
+              <span><strong>Salida doble ($400)</strong><small>Cobras el doble al caer exacto en Salida.</small></span>
+            </label>
+            <label class="co-toggle">
+              <input type="checkbox" data-co-rule="noRentInJail" ${hrBool('noRentInJail') ? 'checked' : ''} />
+              <span><strong>Sin renta en Cárcel</strong><small>No cobras alquiler mientras estás encerrado.</small></span>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <div class="co-footer">
+        <button type="button" class="btn btn-primary btn-hero" id="btn-co-submit" ${busy ? 'disabled' : ''}>
+          ${pxIcon(isPublic ? 'globe' : 'users', 20)}
+          <span>${busy ? 'Creando sala...' : `Crear así (${isPublic ? 'Pública' : 'Privada'})`}</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
