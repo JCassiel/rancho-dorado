@@ -10393,3 +10393,134 @@ html[data-map='valle'] {
     box-sizing: border-box;
   }
 }
+
+/* === v3.24.0 Desktop Right Panel 2x2 Grid & Readable Palette === */
+@media (min-width: 1024px) {
+  /* 2x2 player grid so 4 players are visible at a glance */
+  .dvr-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    max-height: 42dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dvr-card {
+    padding: 6px 7px !important;
+    gap: 6px !important;
+    align-items: flex-start !important;
+    border-radius: 10px !important;
+  }
+
+  .dvr-portrait {
+    width: 30px;
+    height: 30px;
+  }
+
+  .dvr-portrait svg,
+  .dvr-portrait canvas,
+  .dvr-portrait img {
+    width: 100%;
+    height: 100%;
+  }
+
+  .dvr-info strong {
+    font-size: 12px !important;
+    line-height: 1.2;
+  }
+
+  .dvr-stats {
+    font-size: 10.5px !important;
+    line-height: 1.2;
+  }
+
+  .dvr-card .wealth {
+    font-size: 10.5px !important;
+  }
+
+  /* Light mode: warm parchment neutral surface (replaces fatiguing dark green) */
+  .desktop-villagers-rail,
+  .latest-plays,
+  .dock-nav-bar {
+    background: #f6efe2 !important;
+    border: 1.5px solid #c8b08a !important;
+    color: #2f2114 !important;
+  }
+
+  .dvr-card {
+    background: #fffdf8 !important;
+    border-color: #d8c5a5 !important;
+    color: #2f2114 !important;
+  }
+
+  .dvr-card.is-turn {
+    background: #fff4d1 !important;
+    border-color: #d9921e !important;
+  }
+
+  .dvr-stats {
+    color: #5c442a !important;
+  }
+
+  .latest-plays .lp-head {
+    border-bottom-color: rgba(110, 79, 44, 0.2) !important;
+  }
+
+  .latest-plays .lp-head strong {
+    color: #2f2114 !important;
+  }
+
+  .latest-plays .lp-count {
+    background: rgba(110, 79, 44, 0.14) !important;
+    color: #3d2a16 !important;
+  }
+
+  .latest-plays .lp-item {
+    background: #fffaf0 !important;
+    border: 1px solid #e3d3b8;
+    color: #2f2114 !important;
+  }
+
+  .latest-plays .lp-meta {
+    color: #6b5236 !important;
+  }
+
+  /* Dark mode: warm charcoal neutral surface */
+  [data-theme='dark'] .desktop-villagers-rail,
+  [data-theme='dark'] .latest-plays,
+  [data-theme='dark'] .dock-nav-bar {
+    background: #1c1917 !important;
+    border-color: #473e36 !important;
+    color: #f7f0e6 !important;
+  }
+
+  [data-theme='dark'] .dvr-card {
+    background: #292420 !important;
+    border-color: #473e36 !important;
+    color: #f7f0e6 !important;
+  }
+
+  [data-theme='dark'] .dvr-card.is-turn {
+    background: #3c2d18 !important;
+    border-color: #f0b429 !important;
+  }
+
+  [data-theme='dark'] .dvr-stats {
+    color: #d6c8b6 !important;
+  }
+
+  [data-theme='dark'] .dvr-card .wealth {
+    color: #8ce0ac !important;
+  }
+
+  [data-theme='dark'] .latest-plays .lp-head strong {
+    color: #f7f0e6 !important;
+  }
+
+  [data-theme='dark'] .latest-plays .lp-item {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #efe2cf !important;
+  }
+}

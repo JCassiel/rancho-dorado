@@ -16,6 +16,14 @@ export class VillageCenter {
   private plaqueFaceMat: THREE.MeshStandardMaterial;
   private plaqueTex: THREE.CanvasTexture | null = null;
   private millBlades: THREE.Group | null = null;
+  private chibis: Array<{
+    group: THREE.Group;
+    waypoints: Array<[number, number]>;
+    speed: number;
+    progress: number;
+    phase: number;
+  }> = [];
+  private fountainCrests: THREE.Mesh[] = [];
   private lastPlaqueKey = '';
   private maxAnisotropy = 8;
 
@@ -87,6 +95,14 @@ export class VillageCenter {
       for (const [r,y,c] of [[2.45,.14,city?'#336699':'#b47953'],[2.22,.25,city?'#e8eef2':'#ffdfab'],[1.92,.32,'#42cbd4'],[.68,.5,'#fff2ca']] as const)
         border.add(new THREE.CylinderGeometry(r,r,.24,12),c,0,y,k*5.1);
       border.ball('#83f7fa',0,.94,k*5.1,.52);
+      const crest = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 0.92, 20),
+        new THREE.MeshBasicMaterial({ color: '#e6ffff', transparent: true, opacity: 0.65, side: THREE.DoubleSide }),
+      );
+      crest.rotation.x = -Math.PI / 2;
+      crest.position.set(0, 0.47, k * 5.1);
+      this.fountainCrests.push(crest);
+      this.group.add(crest);
       for (const j of [-1,1]) {
         const x=4.72*k, z=4.5*j;
         if (j < 0 && (!city || k < 0)) {
@@ -294,9 +310,45 @@ export class VillageCenter {
     }
   }
 
-  public update(dt: number, _elapsed: number, reducedMotion: boolean): void {
+  public update(dt: number, elapsed: number, reducedMotion: boolean): void {
+    if (this.chibis.length === 0) {
+      const specs: Array<{ palette: { body: string; head: string; hat?: string; accent: string }; waypoints: Array<[number, number]>; speed: number; isCritter?: boolean }> = [
+        { palette: { body: '#e05a47', head: '#f5cfa3', hat: '#f2c14e', accent: '#fff4d6' }, waypoints: [[-6.8, -1.2], [-2.8, -1.2], [-2.8, 1.2], [-6.8, 1.2]], speed: 0.16 },
+        { palette: { body: '#3b82a6', head: '#e8bc8c', hat: '#8c5a32', accent: '#ffd166' }, waypoints: [[2.8, 1.2], [6.8, 1.2], [6.8, -1.2], [2.8, -1.2]], speed: 0.14 },
+        { palette: { body: '#d977a6', head: '#f7d6b0', accent: '#fffae5' }, waypoints: [[-1.1, 2.2], [1.1, 2.2], [1.1, 7.0], [-1.1, 7.0]], speed: 0.13 },
+        { palette: { body: '#4ea86a', head: '#f2c89b', hat: '#d9534f', accent: '#ffe680' }, waypoints: [[1.1, -2.2], [-1.1, -2.2], [-1.1, -7.0], [1.1, -7.0]], speed: 0.15 },
+        { palette: { body: '#e3b35c', head: '#e3b35c', accent: '#5a3b22' }, waypoints: [[-5.6, -2.4], [-3.8, -2.4], [-3.8, -1.6], [-5.6, -1.6]], speed: 0.22, isCritter: true },
+        { palette: { body: '#fffaf0', head: '#fffaf0', accent: '#e05a3a' }, waypoints: [[4.0, 2.2], [5.4, 2.2], [5.4, 1.5], [4.0, 1.5]], speed: 0.19, isCritter: true },
+      ];
+      specs.forEach((s, i) => {
+        const g = createChibiNpc(s.palette, s.isCritter);
+        g.position.set(s.waypoints[0][0], 0.08, s.waypoints[0][1]);
+        this.group.add(g);
+        this.chibis.push({ group: g, waypoints: s.waypoints, speed: s.speed, progress: i * 0.65, phase: i * 1.3 });
+      });
+    }
     if (this.millBlades && !reducedMotion) {
       this.millBlades.rotation.z -= dt * 0.65;
+    }
+    if (!reducedMotion) {
+      for (let i = 0; i < this.fountainCrests.length; i++) {
+        const crest = this.fountainCrests[i];
+        const t = (elapsed * 0.65 + i * 0.5) % 1;
+        crest.scale.setScalar(0.85 + t * 0.95);
+        (crest.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.55;
+      }
+      for (const c of this.chibis) {
+        c.progress = (c.progress + dt * c.speed) % c.waypoints.length;
+        const idx = Math.floor(c.progress);
+        const next = (idx + 1) % c.waypoints.length;
+        const frac = c.progress - idx;
+        const [x0, z0] = c.waypoints[idx];
+        const [x1, z1] = c.waypoints[next];
+        c.group.position.x = x0 + (x1 - x0) * frac;
+        c.group.position.z = z0 + (z1 - z0) * frac;
+        c.group.position.y = 0.08 + Math.abs(Math.sin(elapsed * 7 + c.phase)) * 0.07;
+        c.group.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      }
     }
   }
 
@@ -313,7 +365,44 @@ export class VillageCenter {
         }
       });
     }
+    for (const c of this.chibis) {
+      c.group.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          (obj.material as THREE.Material).dispose();
+        }
+      });
+    }
+    this.chibis = [];
+    for (const crest of this.fountainCrests) {
+      crest.geometry.dispose();
+      (crest.material as THREE.Material).dispose();
+    }
+    this.fountainCrests = [];
   }
+}
+
+function createChibiNpc(
+  palette: { body: string; head: string; hat?: string; accent: string },
+  isCritter = false,
+): THREE.Group {
+  const g = new THREE.Group();
+  const d = new Diorama();
+  if (isCritter) {
+    d.ball(palette.body, 0, 0.14, 0, 0.14);
+    d.ball(palette.head, 0, 0.22, 0.13, 0.09);
+    d.box(palette.accent, 0, 0.26, 0.16, 0.06, 0.05, 0.06);
+  } else {
+    d.box(palette.body, 0, 0.16, 0, 0.22, 0.24, 0.18);
+    d.box(palette.accent, 0, 0.22, 0.02, 0.24, 0.07, 0.2);
+    d.ball(palette.head, 0, 0.39, 0, 0.15);
+    if (palette.hat) {
+      d.add(new THREE.CylinderGeometry(0.11, 0.23, 0.05, 10), palette.hat, 0, 0.51, 0);
+      d.add(new THREE.CylinderGeometry(0.08, 0.1, 0.09, 8), palette.hat, 0, 0.56, 0);
+    }
+  }
+  g.add(d.bake());
+  return g;
 }
 
 function createMillBlades(x: number, y: number, z: number): THREE.Group {
