@@ -116,6 +116,7 @@ export class VillageCenter {
       this.fountainCrests.push(crest);
       this.group.add(crest);
       for (const j of [-1,1]) {
+        if (costa) continue;
         const x=4.72*k, z=4.5*j;
         if (j < 0 && (!city || k < 0)) {
           ranchYard(border,x,z,k<0);
@@ -419,15 +420,18 @@ export class VillageCenter {
         this.group.add(bg);
       }
 
-      // 4 fluttering butterflies gliding over the inner ring
-      const bfColors = ['#ffde59', '#ff85a1', '#72efdd', '#ff9f1c'];
-      const bfGeo = new THREE.OctahedronGeometry(0.11, 0);
+      // 4 fluttering butterflies (or white seagulls in Puerto Brisa) gliding over the inner ring
+      const bfColors = this.isCosta
+        ? ['#fffdf7', '#f7fafc', '#fffdf7', '#f0f4f8']
+        : ['#ffde59', '#ff85a1', '#72efdd', '#ff9f1c'];
+      const bfGeo = new THREE.OctahedronGeometry(this.isCosta ? 0.16 : 0.11, 0);
       for (let i = 0; i < 4; i++) {
         const mat = new THREE.MeshBasicMaterial({ color: bfColors[i] });
         const mesh = new THREE.Mesh(bfGeo, mat);
+        if (this.isCosta) mesh.scale.set(1.6, 0.35, 0.9);
         const cx = i % 2 === 0 ? -5 : 5;
         const cz = i < 2 ? 9.4 : -9.4;
-        mesh.position.set(cx, 1.65, cz);
+        mesh.position.set(cx, this.isCosta ? 2.45 : 1.65, cz);
         this.butterflies.push({ mesh, center: [cx, cz], phase: i * 1.57, speed: 1.4 + i * 0.15 });
         this.group.add(mesh);
       }

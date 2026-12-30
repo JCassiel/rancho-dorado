@@ -278,6 +278,11 @@ export function renderAchievementsModalHtml(
         return `<div class="field-group" id="album-section">
           <div class="field-label">${pxIcon('book', 16)} Álbum de propiedades · ${album.totalCount}/${album.totalPossible} (${album.pct}%)</div>
           <small>Cada propiedad que compras alguna vez queda registrada aquí. ¡Completa los 3 mapas!</small>
+          <div class="album-map-tabs" role="tablist" aria-label="Mapas del álbum">
+            <span class="album-map-tab" data-album-map="valle">Valle (${album.valleCount}/${album.valleTotal})</span>
+            <span class="album-map-tab" data-album-map="mexico">Barrio (${album.mexicoCount}/${album.mexicoTotal})</span>
+            <span class="album-map-tab is-new" data-album-map="costa">Puerto Brisa (${album.costaCount}/${album.costaTotal})</span>
+          </div>
           ${renderMapAlbum('valle', 'Valle del Agave', album.valleCount, album.valleTotal)}
           ${renderMapAlbum('mexico', 'Barrio del Comal', album.mexicoCount, album.mexicoTotal)}
           ${renderMapAlbum('costa', 'Puerto Brisa', album.costaCount, album.costaTotal)}

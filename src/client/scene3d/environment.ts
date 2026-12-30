@@ -398,6 +398,61 @@ export class RanchEnvironment {
     this.group.add(this.staticProps);
 
     this.colorTerrain('primavera');
+
+    if (this.costa) {
+      // Remove all ranch trees, bushes, fences & hay bales in Puerto Brisa
+      this.pineTrunks.visible = false;
+      this.pineCrowns.visible = false;
+      this.leafTrunks.visible = false;
+      this.leafCrowns.visible = false;
+      this.bushes.visible = false;
+      this.staticProps.visible = false;
+
+      // Full surrounding turquoise ocean
+      const oldWater = this.waterMesh.geometry;
+      this.waterGeo = new THREE.PlaneGeometry(340, 340);
+      this.waterGeo.rotateX(-Math.PI / 2);
+      this.waterMesh.geometry = this.waterGeo;
+      oldWater.dispose();
+      this.waterMesh.position.set(0, -0.45, 0);
+      this.waterMat.color.set('#18a2ba');
+      this.waterMat.roughness = 0.16;
+
+      // Dedicated coastal exterior: sandy beach ring, 12 palms, 4 wooden docks & 4 sailboats
+      this.group.add(this.buildCoastalExterior());
+    }
+  }
+
+  private buildCoastalExterior(): THREE.Mesh {
+    const art = new Diorama();
+    // Sandy outer beach ring framing the board
+    for (const k of [-1, 1]) {
+      art.box('#eed6a3', 0, -0.32, k * 34, 84, 0.28, 18);
+      art.box('#eed6a3', k * 34, -0.32, 0, 18, 0.28, 52);
+    }
+    // 12 tall coastal palm trees
+    const palms: Array<[number, number]> = [
+      [-31, -28], [-12, -31], [12, -31], [31, -28],
+      [-31, 28], [-12, 31], [12, 31], [31, 28],
+      [-34, -10], [-34, 10], [34, -10], [34, 10],
+    ];
+    for (const [px, pz] of palms) {
+      art.box('#8d5b34', px, 2.2, pz, 0.55, 4.6, 0.55);
+      for (let f = 0; f < 5; f++) {
+        const ang = (f * Math.PI * 2) / 5;
+        art.box('#2e9e5b', px + Math.cos(ang) * 1.45, 4.6, pz + Math.sin(ang) * 1.45, 2.6, 0.24, 0.72, 0, ang);
+      }
+    }
+    // 4 wooden docks extending into the turquoise sea + 4 anchored sailboats
+    for (const [dx, dz, rot] of [[0, -45, 0], [0, 45, 0], [-45, 0, Math.PI / 2], [45, 0, Math.PI / 2]] as const) {
+      art.box('#8c5e35', dx, -0.18, dz, 3.2, 0.22, 10, 0, rot);
+      const sx = dx + (dx === 0 ? 5.5 : 0);
+      const sz = dz + (dz === 0 ? 5.5 : 0);
+      art.box('#7f4f24', sx, -0.15, sz, 2.4, 0.65, 1.2);
+      art.box('#fffdf7', sx, 1.5, sz, 0.16, 2.8, 0.16);
+      art.add(new THREE.ConeGeometry(0.95, 2.4, 3), '#fffdf7', sx + 0.55, 1.65, sz);
+    }
+    return art.bake();
   }
 
   private buildMountains(season: Season): THREE.BufferGeometry {
@@ -490,10 +545,10 @@ export class RanchEnvironment {
 
   private colorTerrain(season: Season): void {
     const pal = SEASON_PALETTE[season];
-    const cMeadowA = new THREE.Color(pal.meadowA);
-    const cMeadowB = new THREE.Color(pal.meadowB);
-    const cHill = new THREE.Color(pal.hill);
-    const cRoad = new THREE.Color(this.city ? '#A69C94' : pal.road);
+    const cMeadowA = new THREE.Color(this.costa ? '#eed6a3' : pal.meadowA);
+    const cMeadowB = new THREE.Color(this.costa ? '#e3c383' : pal.meadowB);
+    const cHill = new THREE.Color(this.costa ? '#d7b572' : pal.hill);
+    const cRoad = new THREE.Color(this.costa ? '#f3e3be' : this.city ? '#A69C94' : pal.road);
     const cBank = new THREE.Color('#D8BF8A');
     const tmp = new THREE.Color();
 
@@ -599,7 +654,7 @@ export class RanchEnvironment {
   public update(_dt: number, elapsed: number, reducedMotion: boolean): void {
     if (reducedMotion) return;
     // Gentle shimmer / breathing level on the creek water
-    this.waterMesh.position.y = -1.12 + Math.sin(elapsed * 0.9) * 0.04;
+    this.waterMesh.position.y = (this.costa ? -0.45 : -1.12) + Math.sin(elapsed * 0.9) * 0.04;
   }
 
   public dispose(): void {

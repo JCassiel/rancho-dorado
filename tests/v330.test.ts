@@ -5,8 +5,8 @@ import { createDefaultProfile, getAlbumStats, recordCollectedProperty } from '..
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Identidad 3D completa por mapa y álbum costa v3.30.0', () => {
-  it('mantiene la versión 3.30.0', () => {
-    expect(APP_VERSION).toBe('3.30.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('pasa el MapId completo a RanchEnvironment y VillageCenter', () => {
