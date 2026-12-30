@@ -955,7 +955,10 @@ export class RanchoWorld3D {
       this.cameraCtrl.update(dt / steps, this.reducedMotion);
     }
     this.environment.update(dt, this.elapsed, this.reducedMotion);
-    this.village.update(dt, this.elapsed, this.reducedMotion);
+    const activePos = this.activeMove
+      ? this.playerRigs.get(this.activeMove.playerId)?.group.position
+      : this.playerRigs.values().next().value?.group.position;
+    this.village.update(dt, this.elapsed, this.reducedMotion, activePos);
     this.effects.update(dt, this.elapsed, this.reducedMotion);
     if (this.tileHighlightRing.visible && !this.reducedMotion) {
       this.tileHighlightMat.opacity = 0.62 + 0.28 * Math.sin(this.elapsed * 3.8);

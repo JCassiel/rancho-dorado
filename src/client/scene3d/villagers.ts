@@ -22,7 +22,11 @@ export class VillageCenter {
     speed: number;
     progress: number;
     phase: number;
+    isCritter?: boolean;
   }> = [];
+  private balloons: THREE.Group[] = [];
+  private butterflies: Array<{ mesh: THREE.Mesh; center: [number, number]; phase: number; speed: number }> = [];
+  private smokePuffs: Array<{ mesh: THREE.Mesh; base: [number, number, number]; phase: number }> = [];
   private fountainCrests: THREE.Mesh[] = [];
   private lastPlaqueKey = '';
   private maxAnisotropy = 8;
@@ -310,22 +314,83 @@ export class VillageCenter {
     }
   }
 
-  public update(dt: number, elapsed: number, reducedMotion: boolean): void {
+  public update(dt: number, elapsed: number, reducedMotion: boolean, activePlayerPos?: THREE.Vector3): void {
     if (this.chibis.length === 0) {
-      const specs: Array<{ palette: { body: string; head: string; hat?: string; accent: string }; waypoints: Array<[number, number]>; speed: number; isCritter?: boolean }> = [
-        { palette: { body: '#e05a47', head: '#f5cfa3', hat: '#f2c14e', accent: '#fff4d6' }, waypoints: [[-6.8, -1.2], [-2.8, -1.2], [-2.8, 1.2], [-6.8, 1.2]], speed: 0.16 },
-        { palette: { body: '#3b82a6', head: '#e8bc8c', hat: '#8c5a32', accent: '#ffd166' }, waypoints: [[2.8, 1.2], [6.8, 1.2], [6.8, -1.2], [2.8, -1.2]], speed: 0.14 },
-        { palette: { body: '#d977a6', head: '#f7d6b0', accent: '#fffae5' }, waypoints: [[-1.1, 2.2], [1.1, 2.2], [1.1, 7.0], [-1.1, 7.0]], speed: 0.13 },
-        { palette: { body: '#4ea86a', head: '#f2c89b', hat: '#d9534f', accent: '#ffe680' }, waypoints: [[1.1, -2.2], [-1.1, -2.2], [-1.1, -7.0], [1.1, -7.0]], speed: 0.15 },
-        { palette: { body: '#e3b35c', head: '#e3b35c', accent: '#5a3b22' }, waypoints: [[-5.6, -2.4], [-3.8, -2.4], [-3.8, -1.6], [-5.6, -1.6]], speed: 0.22, isCritter: true },
-        { palette: { body: '#fffaf0', head: '#fffaf0', accent: '#e05a3a' }, waypoints: [[4.0, 2.2], [5.4, 2.2], [5.4, 1.5], [4.0, 1.5]], speed: 0.19, isCritter: true },
+      const specs: Array<{
+        palette: { body: string; head: string; hat?: string; accent: string };
+        waypoints: Array<[number, number]>;
+        speed: number;
+        scale: number;
+        isCritter?: boolean;
+        isCart?: boolean;
+      }> = [
+        // 6 chibi villagers patrolling all 4 sides of the visible inner ring (±9.55)
+        { palette: { body: '#e05a47', head: '#f5cfa3', hat: '#f2c14e', accent: '#fff4d6' }, waypoints: [[-7.2, 9.55], [7.2, 9.55], [7.2, 9.15], [-7.2, 9.15]], speed: 0.14, scale: 1.45 },
+        { palette: { body: '#3b82a6', head: '#e8bc8c', hat: '#8c5a32', accent: '#ffd166' }, waypoints: [[7.2, -9.55], [-7.2, -9.55], [-7.2, -9.15], [7.2, -9.15]], speed: 0.13, scale: 1.45 },
+        { palette: { body: '#d977a6', head: '#f7d6b0', accent: '#fffae5' }, waypoints: [[9.55, -6.5], [9.55, 6.5], [9.15, 6.5], [9.15, -6.5]], speed: 0.12, scale: 1.45 },
+        { palette: { body: '#4ea86a', head: '#f2c89b', hat: '#d9534f', accent: '#ffe680' }, waypoints: [[-9.55, 6.5], [-9.55, -6.5], [-9.15, -6.5], [-9.15, 6.5]], speed: 0.13, scale: 1.45 },
+        { palette: { body: '#f08a24', head: '#f3cfa0', hat: '#5c3b1e', accent: '#fff3d1' }, waypoints: [[-3.5, 9.55], [3.5, 9.55], [3.5, -9.55], [-3.5, -9.55]], speed: 0.11, scale: 1.4 },
+        { palette: { body: '#7c5cbf', head: '#ecc49b', hat: '#f6d55c', accent: '#ffffff' }, waypoints: [[9.55, 2.5], [9.55, -2.5], [-9.55, -2.5], [-9.55, 2.5]], speed: 0.1, scale: 1.4 },
+        // Street vendor cart rolling along the visible south/east inner ring
+        { palette: { body: '#c44536', head: '#ffdd67', accent: '#fff8e7' }, waypoints: [[-5.5, 9.55], [5.5, 9.55], [9.55, 5.5], [9.55, -5.5]], speed: 0.08, scale: 1.25, isCart: true },
+        // 2 critters trotting along the visible inner ring
+        { palette: { body: '#e3b35c', head: '#e3b35c', accent: '#5a3b22' }, waypoints: [[-6.5, 9.4], [0, 9.4], [0, 9.8], [-6.5, 9.8]], speed: 0.2, scale: 1.35, isCritter: true },
+        { palette: { body: '#fffaf0', head: '#fffaf0', accent: '#e05a3a' }, waypoints: [[9.4, -4.5], [9.4, 2.5], [9.8, 2.5], [9.8, -4.5]], speed: 0.18, scale: 1.3, isCritter: true },
       ];
       specs.forEach((s, i) => {
-        const g = createChibiNpc(s.palette, s.isCritter);
+        const g = s.isCart ? createVendorCart(s.palette) : createChibiNpc(s.palette, s.isCritter);
+        g.scale.setScalar(s.scale);
         g.position.set(s.waypoints[0][0], 0.08, s.waypoints[0][1]);
         this.group.add(g);
-        this.chibis.push({ group: g, waypoints: s.waypoints, speed: s.speed, progress: i * 0.65, phase: i * 1.3 });
+        this.chibis.push({
+          group: g,
+          waypoints: s.waypoints,
+          speed: s.speed,
+          progress: i * 0.55,
+          phase: i * 1.3,
+          isCritter: s.isCritter || s.isCart,
+        });
       });
+
+      // 4 colorful balloon clusters near the 4 inner corners
+      const balloonColors = ['#ff5e7e', '#ffbe0b', '#3a86ff', '#2ec4b6'];
+      for (const [bx, bz] of [[-8.2, -8.2], [8.2, -8.2], [8.2, 8.2], [-8.2, 8.2]] as const) {
+        const bg = new THREE.Group();
+        const bd = new Diorama();
+        bd.box('#6b4f35', 0, 0.55, 0, 0.04, 1.1, 0.04);
+        for (let b = 0; b < 3; b++) {
+          const ang = (b * Math.PI * 2) / 3;
+          bd.ball(balloonColors[(b + (bx > 0 ? 1 : 0)) % balloonColors.length], Math.cos(ang) * 0.22, 1.32 + b * 0.12, Math.sin(ang) * 0.22, 0.2);
+        }
+        bg.add(bd.bake());
+        bg.position.set(bx, 0.05, bz);
+        this.balloons.push(bg);
+        this.group.add(bg);
+      }
+
+      // 4 fluttering butterflies gliding over the inner ring
+      const bfColors = ['#ffde59', '#ff85a1', '#72efdd', '#ff9f1c'];
+      const bfGeo = new THREE.OctahedronGeometry(0.11, 0);
+      for (let i = 0; i < 4; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: bfColors[i] });
+        const mesh = new THREE.Mesh(bfGeo, mat);
+        const cx = i % 2 === 0 ? -5 : 5;
+        const cz = i < 2 ? 9.4 : -9.4;
+        mesh.position.set(cx, 1.65, cz);
+        this.butterflies.push({ mesh, center: [cx, cz], phase: i * 1.57, speed: 1.4 + i * 0.15 });
+        this.group.add(mesh);
+      }
+
+      // 6 soft chimney smoke puffs rising above the ranch yards
+      const smokeGeo = new THREE.SphereGeometry(0.18, 6, 6);
+      for (let i = 0; i < 6; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: '#f7f5f0', transparent: true, opacity: 0.4 });
+        const mesh = new THREE.Mesh(smokeGeo, mat);
+        const base: [number, number, number] = i < 3 ? [-4.72, 2.7, -4.9] : [4.72, 2.7, -4.9];
+        mesh.position.set(base[0], base[1], base[2]);
+        this.smokePuffs.push({ mesh, base, phase: (i % 3) / 3 });
+        this.group.add(mesh);
+      }
     }
     if (this.millBlades && !reducedMotion) {
       this.millBlades.rotation.z -= dt * 0.65;
@@ -344,10 +409,41 @@ export class VillageCenter {
         const frac = c.progress - idx;
         const [x0, z0] = c.waypoints[idx];
         const [x1, z1] = c.waypoints[next];
-        c.group.position.x = x0 + (x1 - x0) * frac;
-        c.group.position.z = z0 + (z1 - z0) * frac;
-        c.group.position.y = 0.08 + Math.abs(Math.sin(elapsed * 7 + c.phase)) * 0.07;
-        c.group.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+        const px = x0 + (x1 - x0) * frac;
+        const pz = z0 + (z1 - z0) * frac;
+        c.group.position.x = px;
+        c.group.position.z = pz;
+
+        // Wave / double-hop greeting when the active player passes nearby
+        const nearPlayer =
+          !c.isCritter &&
+          activePlayerPos &&
+          Math.hypot(activePlayerPos.x - px, activePlayerPos.z - pz) < 3.6;
+        if (nearPlayer && activePlayerPos) {
+          c.group.position.y = 0.08 + Math.abs(Math.sin(elapsed * 14 + c.phase)) * 0.22;
+          c.group.rotation.y = Math.atan2(activePlayerPos.x - px, activePlayerPos.z - pz);
+        } else {
+          c.group.position.y = 0.08 + Math.abs(Math.sin(elapsed * 7 + c.phase)) * (c.isCritter ? 0.04 : 0.08);
+          c.group.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+        }
+      }
+      for (let i = 0; i < this.balloons.length; i++) {
+        this.balloons[i].position.y = 0.05 + Math.sin(elapsed * 2.1 + i * 1.4) * 0.1;
+      }
+      for (const bf of this.butterflies) {
+        const a = elapsed * bf.speed + bf.phase;
+        bf.mesh.position.x = bf.center[0] + Math.sin(a) * 1.6;
+        bf.mesh.position.z = bf.center[1] + Math.sin(a * 2) * 0.65;
+        bf.mesh.position.y = 1.65 + Math.cos(a * 3) * 0.22;
+        bf.mesh.scale.x = 0.6 + Math.abs(Math.sin(elapsed * 18 + bf.phase)) * 0.8;
+      }
+      for (const puff of this.smokePuffs) {
+        const t = (elapsed * 0.35 + puff.phase) % 1;
+        puff.mesh.position.x = puff.base[0] + Math.sin(t * 4 + puff.phase * 6) * 0.22;
+        puff.mesh.position.y = puff.base[1] + t * 1.5;
+        puff.mesh.position.z = puff.base[2];
+        puff.mesh.scale.setScalar(0.6 + t * 1.2);
+        (puff.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.38;
       }
     }
   }
@@ -374,12 +470,43 @@ export class VillageCenter {
       });
     }
     this.chibis = [];
+    for (const bg of this.balloons) {
+      bg.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          (obj.material as THREE.Material).dispose();
+        }
+      });
+    }
+    this.balloons = [];
+    for (const bf of this.butterflies) {
+      bf.mesh.geometry.dispose();
+      (bf.mesh.material as THREE.Material).dispose();
+    }
+    this.butterflies = [];
+    for (const puff of this.smokePuffs) {
+      puff.mesh.geometry.dispose();
+      (puff.mesh.material as THREE.Material).dispose();
+    }
+    this.smokePuffs = [];
     for (const crest of this.fountainCrests) {
       crest.geometry.dispose();
       (crest.material as THREE.Material).dispose();
     }
     this.fountainCrests = [];
   }
+}
+
+function createVendorCart(palette: { body: string; head: string; accent: string }): THREE.Group {
+  const g = new THREE.Group();
+  const d = new Diorama();
+  d.box(palette.body, 0, 0.24, 0, 0.56, 0.32, 0.36);
+  d.box(palette.accent, 0, 0.42, 0, 0.58, 0.06, 0.38);
+  d.box('#6b4f35', 0, 0.65, 0, 0.05, 0.55, 0.05);
+  d.add(new THREE.ConeGeometry(0.42, 0.18, 6), palette.head, 0, 0.96, 0);
+  for (const wx of [-0.24, 0.24]) d.add(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 8), '#3b2b20', wx, 0.11, 0.18);
+  g.add(d.bake());
+  return g;
 }
 
 function createChibiNpc(
