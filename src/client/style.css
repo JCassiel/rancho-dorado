@@ -10627,3 +10627,24 @@ html[data-map='valle'] {
 [data-reduced-motion='true'] .modal-backdrop {
   transition: none !important;
 }
+
+/* === v3.26.1 Close Remaining Polish Items === */
+.ap-sub.purchase-quote {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  line-height: 1.32;
+}
+
+@media (max-width: 420px) {
+  .dock-cam-bar {
+    gap: 2px;
+    transform: scale(0.92);
+    transform-origin: center bottom;
+  }
+  .cam-ctrl-group {
+    right: 4px;
+    transform: scale(0.88);
+    transform-origin: right center;
+  }
+}

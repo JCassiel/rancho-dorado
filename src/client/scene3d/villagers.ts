@@ -2,6 +2,7 @@ import { Diorama } from './propertyMeshes';
 import * as THREE from 'three';
 import { tilesFor } from '../../shared/board';
 import { SEASON_META } from '../../shared/content';
+import { getPropertyBuyPrice } from '../../shared/engine';
 import type { GameState, Season } from '../../shared/types';
 import { createCenterEventTexture, type CenterEventDisplay } from './textures';
 
@@ -244,10 +245,13 @@ export class VillageCenter {
 
     if (state.phase === 'awaiting_buy' && state.pendingTileId !== null) {
       const tile = tilesFor(state.config.map)[state.pendingTileId];
+      const basePrice = tile.price ?? 0;
+      const buyPrice = getPropertyBuyPrice(state, tile);
+      const priceLabel = buyPrice < basePrice ? `$${buyPrice} (antes $${basePrice})` : `$${buyPrice}`;
       return {
         tag: isMyTurn ? 'Tu decisión' : `Turno: ${current?.name ?? '...'}`,
         title: `¿Comprar ${tile.name}?`,
-        detail: `Precio: $${tile.price ?? 0} · ${diceDetail}`,
+        detail: `Precio: ${priceLabel} · ${diceDetail}`,
         accentColor: '#3F8B4F',
         badgeColor: '#2F7A3E',
       };
