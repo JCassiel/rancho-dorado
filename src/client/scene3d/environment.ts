@@ -412,15 +412,18 @@ export class RanchEnvironment {
       this.mountainMesh.visible = false;
       this.rocks.visible = false;
 
-      // Full surrounding turquoise ocean
+      // Full surrounding turquoise ocean positioned safely below beach slabs & board plinth
       const oldWater = this.waterMesh.geometry;
       this.waterGeo = new THREE.PlaneGeometry(340, 340);
       this.waterGeo.rotateX(-Math.PI / 2);
       this.waterMesh.geometry = this.waterGeo;
       oldWater.dispose();
-      this.waterMesh.position.set(0, -0.45, 0);
+      this.waterMesh.position.set(0, -0.82, 0);
       this.waterMat.color.set('#18a2ba');
       this.waterMat.roughness = 0.16;
+      this.waterMat.polygonOffset = true;
+      this.waterMat.polygonOffsetFactor = 2;
+      this.waterMat.polygonOffsetUnits = 2;
 
       // Dedicated coastal exterior: sandy beach ring, 12 palms, 4 wooden docks & 4 sailboats
       this.group.add(this.buildCoastalExterior());
@@ -429,10 +432,10 @@ export class RanchEnvironment {
 
   private buildCoastalExterior(): THREE.Mesh {
     const art = new Diorama();
-    // Sandy outer beach ring framing the board
+    // Non-coplanar sandy outer beach ring framing the board (strictly separated from ocean y=-0.82 and plinth)
     for (const k of [-1, 1]) {
-      art.box('#eed6a3', 0, -0.32, k * 34, 84, 0.28, 18);
-      art.box('#eed6a3', k * 34, -0.32, 0, 18, 0.28, 52);
+      art.box('#eed6a3', 0, -0.54, k * 34, 84, 0.44, 18);
+      art.box('#eed6a3', k * 34, -0.56, 0, 18, 0.4, 50);
     }
     // 12 tall coastal palm trees
     const palms: Array<[number, number]> = [
@@ -449,10 +452,10 @@ export class RanchEnvironment {
     }
     // 4 wooden docks extending into the turquoise sea + 4 anchored sailboats
     for (const [dx, dz, rot] of [[0, -45, 0], [0, 45, 0], [-45, 0, Math.PI / 2], [45, 0, Math.PI / 2]] as const) {
-      art.box('#8c5e35', dx, -0.18, dz, 3.2, 0.22, 10, 0, rot);
+      art.box('#8c5e35', dx, -0.22, dz, 3.2, 0.24, 10, 0, rot);
       const sx = dx + (dx === 0 ? 5.5 : 0);
       const sz = dz + (dz === 0 ? 5.5 : 0);
-      art.box('#7f4f24', sx, -0.15, sz, 2.4, 0.65, 1.2);
+      art.box('#7f4f24', sx, -0.25, sz, 2.4, 0.65, 1.2);
       art.box('#fffdf7', sx, 1.5, sz, 0.16, 2.8, 0.16);
       art.add(new THREE.ConeGeometry(0.95, 2.4, 3), '#fffdf7', sx + 0.55, 1.65, sz);
     }
@@ -658,7 +661,7 @@ export class RanchEnvironment {
   public update(_dt: number, elapsed: number, reducedMotion: boolean): void {
     if (reducedMotion) return;
     // Gentle shimmer / breathing level on the creek water
-    this.waterMesh.position.y = (this.costa ? -0.45 : -1.12) + Math.sin(elapsed * 0.9) * 0.04;
+    this.waterMesh.position.y = (this.costa ? -0.82 : -1.12) + Math.sin(elapsed * 0.9) * 0.04;
   }
 
   public dispose(): void {

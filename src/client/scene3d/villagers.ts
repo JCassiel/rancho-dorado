@@ -52,12 +52,12 @@ export class VillageCenter {
     // A worn path, tiny daisies and hedges along the four inner edges.
     const border=new Diorama()
     for(const k of [-1,1]){
-      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',0,.021,k*9.65,21.68,.04,2.31)
-      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',k*9.65,.022,0,2.31,.04,17)
+      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',0,.045,k*9.65,21.68,.04,2.31)
+      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',k*9.65,.055,0,2.31,.04,17)
       for(let i=-8;i<=8;i++){
         const t=i*1.23
-        border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',t,.047,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
-        if(Math.abs(i)<7)border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',k*9.65,.047,t,.43,.02,.75,0,Math.sin(i)*.21)
+        border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',t,.09,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
+        if(Math.abs(i)<7)border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',k*9.65,.09,t,.43,.02,.75,0,Math.sin(i)*.21)
       }
       for(let j=-17;j<=17;j++){
         const t=j*.45
