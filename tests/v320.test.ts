@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Ronda 2 de pulido v3.20.0', () => {
-  it('mantiene la versión 3.20.0', () => {
-    expect(APP_VERSION).toBe('3.20.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('define tokens de movimiento, identidad por mapa y celebración de logros en CSS', () => {

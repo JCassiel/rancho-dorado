@@ -10004,3 +10004,93 @@ html[data-map='valle'] {
     transform: none;
   }
 }
+
+/* === v3.21.0 Desktop Horizontal Optimization (1280x800 & 1920x1080) === */
+.desktop-kbd-hints {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .desktop-kbd-hints {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    z-index: 28;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 250, 240, 0.84);
+    border: 1px solid rgba(110, 79, 44, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #4f3820;
+    font-size: 11.5px;
+    font-weight: 600;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgba(42, 26, 12, 0.12);
+  }
+  .desktop-kbd-hints kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    margin-right: 3px;
+    border-radius: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(110, 79, 44, 0.35);
+    border-bottom-width: 2px;
+    color: #3a2612;
+  }
+  [data-theme='dark'] .desktop-kbd-hints {
+    background: rgba(34, 24, 17, 0.84);
+    border-color: rgba(246, 215, 160, 0.22);
+    color: #f3e2c2;
+  }
+  [data-theme='dark'] .desktop-kbd-hints kbd {
+    background: rgba(58, 42, 29, 0.95);
+    border-color: rgba(246, 215, 160, 0.34);
+    color: #ffe8ba;
+  }
+
+  /* Isolate mouse-wheel scroll inside side panels so it never moves the 3D board */
+  .desktop-villagers-rail,
+  .modal-body,
+  .latest-plays,
+  .hud-rail {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .dvr-card:hover {
+    border-color: var(--map-accent, #2e8b57);
+  }
+}
+
+/* Desktop main menu clearance so floating bottom nav never overlaps Modo / Personaje row */
+@media (min-width: 900px) {
+  .lobby-shell main,
+  .lobby-content,
+  .home-wrap {
+    padding-bottom: 104px;
+  }
+}
+
+/* Widescreen 1920x1080 comfortable breathing room */
+@media (min-width: 1440px) {
+  .desktop-villagers-rail {
+    width: 268px;
+    gap: 10px;
+  }
+  .dvr-card {
+    padding: 10px 12px;
+  }
+  .desktop-kbd-hints {
+    left: 20px;
+    bottom: 18px;
+    font-size: 12px;
+  }
+}

@@ -3832,6 +3832,14 @@ function renderHudAndModal(): void {
       </div>
     </aside>
 
+    <div class="desktop-kbd-hints" aria-label="Atajos de teclado">
+      <span><kbd>Espacio</kbd> Tirar/Turno</span>
+      <span><kbd>C</kbd> Comprar</span>
+      <span><kbd>P</kbd> Pasar</span>
+      <span><kbd>M</kbd> Audio</span>
+      <span><kbd>Esc</kbd> Cerrar</span>
+    </div>
+
     <section class="latest-plays" aria-label="Últimas jugadas">
       <strong>Últimas jugadas</strong>
       ${state.log.slice(0,3).map(entry=>`<p>${esc(entry.text)}</p>`).join('')}
@@ -4206,11 +4214,40 @@ window.addEventListener('pointerdown', unlockOnce, { once: true });
 window.addEventListener('keydown', unlockOnce, { once: true });
 window.addEventListener('pointerup', unlockOnce, { once: true });
 window.addEventListener('keydown', e => {
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase() !== 'm') return;
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select'))) return;
-  const button = document.querySelector<HTMLButtonElement>('#btn-set-mute') ??
-    document.querySelector<HTMLButtonElement>('#btn-hud-mute, #btn-toggle-mute');
-  button?.click();
+  const key = e.key.toLowerCase();
+  if (key === 'm') {
+    const button = document.querySelector<HTMLButtonElement>('#btn-set-mute') ??
+      document.querySelector<HTMLButtonElement>('#btn-hud-mute, #btn-toggle-mute');
+    button?.click();
+    return;
+  }
+  if (e.key === 'Escape' && activeModal) {
+    e.preventDefault();
+    closeModal();
+    return;
+  }
+  if (activeModal) return;
+  const clickEnabled = (selector: string): boolean => {
+    const btn = document.querySelector<HTMLButtonElement>(selector);
+    if (!btn || btn.disabled || btn.offsetParent === null) return false;
+    btn.click();
+    return true;
+  };
+  if (e.code === 'Space' || e.key === ' ') {
+    if (clickEnabled('#btn-roll') || clickEnabled('#btn-end-turn')) {
+      e.preventDefault();
+    }
+    return;
+  }
+  if (key === 'c' || key === 'b') {
+    clickEnabled('#btn-buy');
+    return;
+  }
+  if (key === 'p') {
+    clickEnabled('#btn-decline') || clickEnabled('#btn-auction-pass') || clickEnabled('#btn-end-turn');
+  }
 });
 
 // Auto-reconnect on page reload if we have a saved session matching URL code (or no URL code)
