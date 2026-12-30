@@ -441,7 +441,19 @@ export class DiceAndEffects {
     if (this.diceAnim.active) {
       this.diceAnim.t += dt;
       const p = Math.min(this.diceAnim.t / this.diceAnim.duration, 1);
-      if (reduced && p < 1) return;
+      if (reduced && p < 1) {
+        this.diceAnim.t = this.diceAnim.duration;
+        this.applyDiceFinal(this.diceAnim.values);
+        this.diceShadows[0].position.set(-0.75, 0.27, 0.15);
+        this.diceShadows[1].position.set(0.75, 0.27, -0.1);
+        this.diceShadows[0].scale.setScalar(1);
+        this.diceShadows[1].scale.setScalar(1);
+        this.diceAnim.active = false;
+        const cb = this.diceAnim.onDone;
+        this.diceAnim.onDone = undefined;
+        cb?.();
+        return;
+      }
       if (p < 1) {
         // 3 damped parabolic bounces across [0, 0.52, 0.80, 1.0]
         const bouncePhase = p < 0.52 ? p / 0.52 : p < 0.8 ? (p - 0.52) / 0.28 : (p - 0.8) / 0.2;
@@ -481,8 +493,11 @@ export class DiceAndEffects {
         this.diceShadows[0].scale.setScalar(1);
         this.diceShadows[1].scale.setScalar(1);
         this.diceAnim.onBounce?.();
+        if (!reduced) {
+          this.spawnDust(this.diceGroup.position.clone().setY(0.2));
+        }
         if (!reduced && this.diceAnim.values[0] === this.diceAnim.values[1]) {
-          this.spawnStartCelebration(this.diceGroup.position.clone().setY(0.9), 16);
+          this.spawnStartCelebration(this.diceGroup.position.clone().setY(0.9), 18);
         }
         this.diceAnim.active = false;
         const cb = this.diceAnim.onDone;

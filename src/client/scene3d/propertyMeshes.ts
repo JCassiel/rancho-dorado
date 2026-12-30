@@ -1037,10 +1037,11 @@ export class PropertyVisualizer {
       if (this.stagePops[i] > 0) {
         this.stagePops[i] = reduced ? 0 : Math.max(0, this.stagePops[i] - dt);
         const t = 1 - this.stagePops[i] / 0.62;
-        const overshoot = reduced ? 1 : t < 1 ? Math.sin(t * Math.PI * 0.85) * 1.15 : 1;
-        const s = Math.max(0.05, overshoot);
-        this.upgradeGroups[i].scale.set(1, s, 1);
-      } else if (this.upgradeGroups[i].scale.y !== 1) {
+        const overshoot = reduced ? 1 : t < 1 ? Math.sin(t * Math.PI * 0.88) * 1.14 : 1;
+        const sy = Math.max(0.05, overshoot);
+        const sxz = reduced ? 1 : Math.max(0.6, 1 + (1 - sy) * 0.18);
+        this.upgradeGroups[i].scale.set(sxz, sy, sxz);
+      } else if (this.upgradeGroups[i].scale.y !== 1 || this.upgradeGroups[i].scale.x !== 1) {
         this.upgradeGroups[i].scale.set(1, 1, 1);
       }
     }

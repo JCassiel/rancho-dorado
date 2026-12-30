@@ -367,9 +367,12 @@ export function bar(scene: Scene, index: number) {
   if (playLead && motif) {
     motif.forEach(([t, midi, len], i) => {
       const variation = section === 3 && !dark && i === 1 && beat < 6 ? 2 : 0;
-      const level = isMenu ? 0.088 : isWin ? 0.125 : isActiveTurn ? 0.115 : dark ? 0.075 : 0.092;
+      const level = isMenu ? 0.088 : isWin ? 0.125 : isActiveTurn ? 0.118 : dark ? 0.075 : 0.082;
       add(t, lead, midi + variation, len * 0.96, i === 0 ? level : level * 0.82);
     });
+    if (isActiveTurn && beat % 2 === 0 && motif.length > 0) {
+      add(motif[0][0] + 0.5, 'harp', chord[2] + 12, 1.1, 0.048);
+    }
   } else if (isActiveTurn && beat % 2 === 1) {
     const pattern = calls[(phrase * 7 + zone + beat * 3) % calls.length];
     pattern.slice(0, 2).forEach(([t, s], i) => {
