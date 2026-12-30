@@ -163,7 +163,7 @@ export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
 
   return {
     mode,
-    map: partial?.map === 'mexico' ? 'mexico' : 'valle',
+    map: partial?.map === 'mexico' ? 'mexico' : partial?.map === 'costa' ? 'costa' : 'valle',
     startingMoney: partial?.startingMoney ?? (mode === 'duel' ? 800 : mode === 'boom' ? 2000 : mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
     maxRounds: partial?.maxRounds !== undefined ? partial.maxRounds : defaultMaxRounds,
     maxPlayers: partial?.maxPlayers !== undefined ? Math.max(2, Math.min(MAX_PLAYERS, partial.maxPlayers)) : undefined,

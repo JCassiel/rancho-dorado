@@ -138,7 +138,7 @@ export type WeatherType = 'sol' | 'lluvia' | 'atardecer' | 'niebla';
 
 export type TeamId = 'sol' | 'rio';
 
-export type MapId = 'valle' | 'mexico';
+export type MapId = 'valle' | 'mexico' | 'costa';
 
 export interface HouseRules {
   freeParkingPot?: boolean;

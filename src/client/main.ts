@@ -170,7 +170,7 @@ let name = saved?.name ?? profile.playerName ?? '';
 let avatar: AvatarId = (saved?.avatar as AvatarId) || (profile.preferredAvatar as AvatarId) || 'fox';
 if (!AVATARS.some((a) => a.id === avatar)) avatar = 'fox';
 let lobbyTab: 'local' | 'online' = urlCode ? 'online' : 'local';
-let selectedMap: 'mexico'|'valle' = roster('mexico').some(a=>a.id===avatar)?'mexico':'valle';
+let selectedMap: 'mexico' | 'valle' | 'costa' = roster('mexico').some(a => a.id === avatar) ? 'mexico' : 'valle';
 const initialLastMode = profile.lastMode && MODE_DESCRIPTIONS.some((m) => m.id === profile.lastMode && !m.isOnlineOnly)
   ? profile.lastMode
   : 'solo_bots';

@@ -1,4 +1,4 @@
-import { AVATARS, getAvatarGender, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
+import { AVATARS, MAP_CATALOG, getAvatarGender, roster, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/board';
 import { MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import type { AvatarId, MapId, BotDifficulty, GameConfig, GameMode, GameState, HouseRules } from '../../shared/types';
 import { getDailyMissions, getLevelFromXp, getWeeklyMissions, getWeekKey } from '../../shared/achievements';
@@ -282,8 +282,9 @@ export function renderLobby(
                 <div class="field-group">
                   <label class="field-label" for="room-map">Mapa</label>
                   <select class="parchment-select" id="room-map">
-                    <option value="valle" ${state.config.map !== 'mexico' ? 'selected' : ''}>Valle del Agave</option>
+                    <option value="valle" ${state.config.map === 'valle' ? 'selected' : ''}>Valle del Agave</option>
                     <option value="mexico" ${state.config.map === 'mexico' ? 'selected' : ''}>Barrio del Comal</option>
+                    <option value="costa" ${state.config.map === 'costa' ? 'selected' : ''}>Puerto Brisa</option>
                   </select>
                 </div>
                 <div class="field-group">
@@ -505,30 +506,22 @@ export function renderLobby(
 
             <div class="home-setup-block" aria-label="Configuración de partida">
               <div class="home-map-row" role="group" aria-label="Mapa">
+                ${MAP_CATALOG.map((m) => `
                 <button
                   type="button"
-                  class="home-map-btn home-map-valle ${opts.map === 'valle' ? 'active' : ''}"
-                  data-home-map="valle"
-                  aria-pressed="${opts.map === 'valle'}"
+                  class="home-map-btn home-map-${m.id} ${opts.map === m.id ? 'active' : ''}"
+                  data-home-map="${m.id}"
+                  aria-pressed="${opts.map === m.id}"
+                  style="--map-card-accent:${m.accent}"
                 >
-                  <span class="hmb-badge" aria-hidden="true">${pxIcon('barn', 20)}</span>
+                  <span class="hmb-preview" aria-hidden="true">${renderMapPreviewSvg(m.id)}</span>
                   <span class="hmb-copy">
-                    <span class="hmb-eyebrow">Mapa</span>
-                    <strong>Valle del Agave</strong>
+                    <span class="hmb-eyebrow">${esc(m.badge)} · ${esc(m.pace)}</span>
+                    <strong>${esc(m.name)}</strong>
+                    <span class="hmb-synopsis">${esc(m.synopsis)}</span>
+                    <span class="hmb-meta">${esc(m.vibe)} · ${esc(m.players)}</span>
                   </span>
-                </button>
-                <button
-                  type="button"
-                  class="home-map-btn home-map-mexico ${opts.map === 'mexico' ? 'active' : ''}"
-                  data-home-map="mexico"
-                  aria-pressed="${opts.map === 'mexico'}"
-                >
-                  <span class="hmb-badge" aria-hidden="true">${pxIcon('coin', 20)}</span>
-                  <span class="hmb-copy">
-                    <span class="hmb-eyebrow">Mapa</span>
-                    <strong>Barrio del Comal</strong>
-                  </span>
-                </button>
+                </button>`).join('')}
               </div>
 
               <div class="home-setup-pair">
@@ -583,7 +576,7 @@ export function renderLobby(
   root.querySelectorAll<HTMLButtonElement>('[data-home-map]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.dataset.homeMap as MapId;
-      if (next === 'valle' || next === 'mexico') cb.onMapChange(next);
+      if (next === 'valle' || next === 'mexico' || next === 'costa') cb.onMapChange(next);
     });
   });
   root.querySelector('#btn-open-modes')?.addEventListener('click', () => cb.onOpenModes?.());
@@ -1056,4 +1049,53 @@ export function renderFriendsHereModalHtml(opts: {
       </div>
     </div>
   `;
+}
+
+/**
+ * Lightweight inline SVG miniature board preview for the visual map selector.
+ */
+export function renderMapPreviewSvg(mapId: MapId): string {
+  if (mapId === 'mexico') {
+    return `<svg viewBox="0 0 88 56" width="88" height="56" class="map-preview-svg" aria-hidden="true">
+      <rect width="88" height="56" rx="8" fill="#f7e3c4"/>
+      <rect x="6" y="6" width="76" height="44" rx="5" fill="#d95d39" opacity="0.9"/>
+      <rect x="13" y="13" width="62" height="30" rx="3" fill="#f6e7c6"/>
+      <circle cx="44" cy="28" r="8" fill="#d95d39"/>
+      <circle cx="44" cy="28" r="4" fill="#f4b942"/>
+      <rect x="18" y="8" width="10" height="3" rx="1" fill="#f4b942"/>
+      <rect x="39" y="8" width="10" height="3" rx="1" fill="#46b37d"/>
+      <rect x="60" y="8" width="10" height="3" rx="1" fill="#e86f88"/>
+      <rect x="18" y="45" width="10" height="3" rx="1" fill="#3a86ff"/>
+      <rect x="39" y="45" width="10" height="3" rx="1" fill="#f4b942"/>
+      <rect x="60" y="45" width="10" height="3" rx="1" fill="#9b5ede"/>
+    </svg>`;
+  }
+  if (mapId === 'costa') {
+    return `<svg viewBox="0 0 88 56" width="88" height="56" class="map-preview-svg" aria-hidden="true">
+      <rect width="88" height="56" rx="8" fill="#d8f3f7"/>
+      <rect x="6" y="6" width="76" height="44" rx="5" fill="#0e8aa3"/>
+      <rect x="13" y="13" width="62" height="30" rx="3" fill="#4ec5c1"/>
+      <path d="M18 32 Q31 24 44 32 T70 32" fill="none" stroke="#fffdf7" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="44" cy="24" r="6" fill="#ffbe0b"/>
+      <rect x="18" y="8" width="10" height="3" rx="1" fill="#ffe66d"/>
+      <rect x="39" y="8" width="10" height="3" rx="1" fill="#ff6b6b"/>
+      <rect x="60" y="8" width="10" height="3" rx="1" fill="#fffdf7"/>
+      <rect x="18" y="45" width="10" height="3" rx="1" fill="#fffdf7"/>
+      <rect x="39" y="45" width="10" height="3" rx="1" fill="#ffe66d"/>
+      <rect x="60" y="45" width="10" height="3" rx="1" fill="#ff9f1c"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 88 56" width="88" height="56" class="map-preview-svg" aria-hidden="true">
+    <rect width="88" height="56" rx="8" fill="#e5f2d9"/>
+    <rect x="6" y="6" width="76" height="44" rx="5" fill="#3a7d44"/>
+    <rect x="13" y="13" width="62" height="30" rx="3" fill="#a8d57a"/>
+    <path d="M26 36 L44 17 L62 36 Z" fill="#2e8b57"/>
+    <circle cx="62" cy="20" r="4.5" fill="#ffcf56"/>
+    <rect x="18" y="8" width="10" height="3" rx="1" fill="#d9c074"/>
+    <rect x="39" y="8" width="10" height="3" rx="1" fill="#f4b942"/>
+    <rect x="60" y="8" width="10" height="3" rx="1" fill="#e05a47"/>
+    <rect x="18" y="45" width="10" height="3" rx="1" fill="#3a86ff"/>
+    <rect x="39" y="45" width="10" height="3" rx="1" fill="#f4b942"/>
+    <rect x="60" y="45" width="10" height="3" rx="1" fill="#7c5cbf"/>
+  </svg>`;
 }

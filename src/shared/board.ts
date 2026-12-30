@@ -987,9 +987,148 @@ export const CITY_TILES: Tile[] = TILES.map((tile, id) => {
         : tile.type === 'tax' ? 'Paga $'+tile.taxAmount : tile.type === 'rest' ? 'Descansa en el kiosco.' : tile.description
   };
 });
-export const tilesFor = (map?: string) => map === 'mexico' ? CITY_TILES : TILES;
-export const stagesFor = (map?: string) => map === 'mexico'
-  ? ['Local','Mostrador','Vitrina','Terraza','Sucursal','Plaza comercial'] : UPGRADE_STAGE_NAMES;
+export interface MapCatalogItem {
+  id: 'valle' | 'mexico' | 'costa';
+  name: string;
+  shortName: string;
+  synopsis: string;
+  vibe: string;
+  pace: string;
+  players: string;
+  accent: string;
+  bgFrom: string;
+  bgTo: string;
+  badge: string;
+}
+
+export const MAP_CATALOG: MapCatalogItem[] = [
+  {
+    id: 'valle',
+    name: 'Valle del Agave',
+    shortName: 'Valle',
+    synopsis: 'Huertos, haciendas y cosecha extra al pasar por la Plaza del Gallo.',
+    vibe: 'Campo soleado',
+    pace: 'Equilibrado',
+    players: '2–6 jug.',
+    accent: '#2e8b57',
+    bgFrom: '#4d9b58',
+    bgTo: '#d9c074',
+    badge: 'Clásico',
+  },
+  {
+    id: 'mexico',
+    name: 'Barrio del Comal',
+    shortName: 'Barrio',
+    synopsis: 'Locales de esquina, antojitos y bono de $75 cada tres compras.',
+    vibe: 'Pueblo festivo',
+    pace: 'Ágil',
+    players: '2–6 jug.',
+    accent: '#d95d39',
+    bgFrom: '#d95d39',
+    bgTo: '#f4b942',
+    badge: 'Popular',
+  },
+  {
+    id: 'costa',
+    name: 'Puerto Brisa',
+    shortName: 'Puerto',
+    synopsis: 'Palapas, muelles, faros y ferrys bajo la brisa turquesa del malecón.',
+    vibe: 'Costa tropical',
+    pace: 'Estratégico',
+    players: '2–6 jug.',
+    accent: '#0e8aa3',
+    bgFrom: '#0e8aa3',
+    bgTo: '#58c9b9',
+    badge: 'Nuevo',
+  },
+];
+
+const COSTA_NAMES: Record<number, string> = {
+  0: 'Malecón Salida',
+  1: 'Muelle Chico El Ancla',
+  2: 'Botella al Mar',
+  3: 'Muelle Chico La Red',
+  4: 'Impuesto Portuario',
+  5: 'Ferry La Gaviota',
+  6: 'Palapa El Coco Loco',
+  7: 'Brisa de Suerte',
+  8: 'Palapa La Hamaca',
+  9: 'Palapa Brisa Salada',
+  10: 'Capitanía (Visita)',
+  11: 'Malecón La Cevichería',
+  12: 'Planta Desalinizadora',
+  13: 'Malecón El Coral',
+  14: 'Malecón Las Conchas',
+  15: 'Muelle de Cruceros',
+  16: 'Caleta El Delfín',
+  17: 'Botella al Mar',
+  18: 'Caleta La Tortuga',
+  19: 'Caleta Arena Blanca',
+  20: 'Playa Libre',
+  21: 'Mirador El Pelícano',
+  22: 'Brisa de Suerte',
+  23: 'Mirador La Puesta',
+  24: 'Mirador Del Faro',
+  25: 'Lancha Express',
+  26: 'Bahía Las Velas',
+  27: 'Bahía El Timón',
+  28: 'Faro y Capitanía',
+  29: 'Bahía La Sirena',
+  30: '¡A Capitanía!',
+  31: 'Isla Del Coral',
+  32: 'Isla De Las Aves',
+  33: 'Botella al Mar',
+  34: 'Isla La Perla',
+  35: 'Terminal Marítima',
+  36: 'Brisa de Suerte',
+  37: 'Gran Puerto La Marina',
+  38: 'Aduana del Puerto',
+  39: 'Gran Puerto El Faro Real',
+};
+
+const COSTA_ZONES: Record<string, string> = {
+  huertos: 'Muelle Chico',
+  ribera: 'Palapas',
+  invernaderos: 'Malecón',
+  miel: 'Caleta',
+  mercado: 'Mirador',
+  bosque: 'Bahía',
+  lago: 'Isla',
+  hacienda: 'Gran Puerto',
+};
+
+export const COSTA_TILES: Tile[] = TILES.map((tile) => ({
+  ...tile,
+  name: COSTA_NAMES[tile.id] ?? tile.name,
+  zone: tile.group
+    ? COSTA_ZONES[tile.group] ?? tile.zone
+    : tile.type === 'station'
+      ? 'Rutas Marítimas'
+      : tile.type === 'utility'
+        ? 'Servicios del Puerto'
+        : tile.type === 'jail' || tile.type === 'go_to_jail'
+          ? 'Capitanía'
+          : 'Puerto',
+  description:
+    tile.type === 'chance'
+      ? 'Saca una carta de Brisa de Suerte.'
+      : tile.type === 'community'
+        ? 'Abre una Botella al Mar.'
+        : tile.type === 'tax'
+          ? `Paga $${tile.taxAmount} en la Aduana.`
+          : tile.type === 'rest'
+            ? 'Descansa frente al mar.'
+            : tile.description,
+}));
+
+export const tilesFor = (map?: string) =>
+  map === 'mexico' ? CITY_TILES : map === 'costa' ? COSTA_TILES : TILES;
+export const stagesFor = (map?: string) =>
+  map === 'mexico'
+    ? ['Local', 'Mostrador', 'Vitrina', 'Terraza', 'Sucursal', 'Plaza comercial']
+    : map === 'costa'
+      ? ['Palapa', 'Muelle', 'Posada', 'Mirador', 'Hotel Costero', 'Gran Faro']
+      : UPGRADE_STAGE_NAMES;
 
 const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   ch1:['¡Se acabó la salsa!','La fila dio la vuelta a la cuadra. Cobra $135.',{kind:'cash',amount:135}],

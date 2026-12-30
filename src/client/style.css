@@ -10648,3 +10648,90 @@ html[data-map='valle'] {
     transform-origin: right center;
   }
 }
+
+/* === v3.28.0 Visual 3-Map Selector & Puerto Brisa (costa) Theme === */
+html[data-map='costa'] {
+  --map-accent: #0e8aa3;
+  --map-accent-soft: rgba(14, 138, 163, 0.16);
+}
+
+.home-map-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.home-map-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 2px solid rgba(110, 79, 44, 0.22);
+  background: #fffdf8;
+  color: #2f2114;
+  transition: transform 140ms var(--ease-out-expo, ease-out), border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.home-map-btn.active {
+  border-color: var(--map-card-accent, #2e8b57);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--map-card-accent, #2e8b57) 26%, transparent), 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.hmb-preview {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.map-preview-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.hmb-synopsis {
+  display: block;
+  font-size: 11px;
+  line-height: 1.28;
+  color: #5c442a;
+}
+
+.hmb-meta {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--map-card-accent, #2e8b57);
+  margin-top: 2px;
+}
+
+[data-theme='dark'] .home-map-btn {
+  background: #292420;
+  border-color: #473e36;
+  color: #f7f0e6;
+}
+
+[data-theme='dark'] .hmb-synopsis {
+  color: #d6c8b6;
+}
+
+@media (max-width: 520px) {
+  .home-map-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .home-map-btn {
+    padding: 5px;
+    gap: 4px;
+  }
+  .hmb-synopsis {
+    display: none;
+  }
+  .hmb-meta {
+    font-size: 9px;
+  }
+}

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Cámara siguiendo turno y caminata mejorada v3.27.0', () => {
-  it('mantiene la versión 3.27.0', () => {
-    expect(APP_VERSION).toBe('3.27.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('re-activa seguimiento suave en cambios de turno y al tirar/mover', () => {

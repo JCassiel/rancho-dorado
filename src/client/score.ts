@@ -5,6 +5,7 @@ export type Scene = {
   themeId: string;
   themeLabel: string;
   city: boolean;
+  costa?: boolean;
   mode: GameMode;
   zone: number;
   weather: WeatherType;
@@ -16,6 +17,7 @@ const THEME_LABELS: Record<string, string> = {
   valsecito_menu: 'Valsecito del Valle',
   son_del_valle: 'Son del Valle',
   cumbia_del_barrio: 'Cumbia del Comal',
+  brisa_del_puerto: 'Brisa del Puerto',
   feria_del_valle: 'Feria del Valle',
   trato_de_plaza: 'Trato en la Plaza',
   pulso_subasta: 'Pulso de Subasta',
@@ -26,7 +28,7 @@ const THEME_LABELS: Record<string, string> = {
   despedida_suave: 'Despedida Suave',
 };
 
-function themeFor(mood: Scene['mood'], city: boolean): string {
+function themeFor(mood: Scene['mood'], city: boolean, costa = false): string {
   switch (mood) {
     case 'menu': return 'valsecito_menu';
     case 'event': return 'feria_del_valle';
@@ -37,7 +39,7 @@ function themeFor(mood: Scene['mood'], city: boolean): string {
     case 'finale': return 'recta_final';
     case 'win': return 'diana_victoria';
     case 'loss': return 'despedida_suave';
-    default: return city ? 'cumbia_del_barrio' : 'son_del_valle';
+    default: return costa ? 'brisa_del_puerto' : city ? 'cumbia_del_barrio' : 'son_del_valle';
   }
 }
 
@@ -48,6 +50,7 @@ export function menu(mode: GameMode, city: boolean): Scene {
 
 export function sceneFor(state: GameState, id: string | null): Scene {
   const city = state.config.map === 'mexico';
+  const costa = state.config.map === 'costa';
   const scene = menu(state.config.mode, city);
   if (state.phase === 'lobby') return scene;
   const active = state.players.find((p) => p.id === state.turnOrder[state.currentTurnIndex]);
@@ -78,11 +81,12 @@ export function sceneFor(state: GameState, id: string | null): Scene {
                 : state.activeEvent
                   ? 'event'
                   : 'walk';
-  const themeId = themeFor(mood, city);
+  const themeId = themeFor(mood, city, costa);
   // Each stretch between stations/corners shares its colour group's arrangement.
   return {
     ...scene,
     mood,
+    costa,
     themeId,
     themeLabel: THEME_LABELS[themeId],
     zone: Math.floor((active?.position ?? 0) / 5),
