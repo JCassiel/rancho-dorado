@@ -343,7 +343,8 @@ function ensureToastLayer(): HTMLElement {
 }
 
 function showToast(msg: string, tone: 'info' | 'achievement' | 'good' = 'info', icon: PixelIconName = 'sunflower'): void {
-  if(icon==='warning') audio.playError();
+  if (icon === 'warning') audio.playError();
+  else if (tone === 'achievement') audio.playCoinGain();
   const container = ensureToastLayer();
   const el = document.createElement('div');
   el.className = `toast ${tone === 'achievement' ? 'toast-ach' : tone === 'good' ? 'toast-good' : ''}`;
@@ -2487,8 +2488,8 @@ function bindModalEvents(container: HTMLElement): void {
   container.querySelector('#invite-share')?.addEventListener('click',copyOrShareInvite);
   container.querySelector('#invite-copy')?.addEventListener('click',async ()=>{
     if(!state) return;
-    try { await navigator.clipboard.writeText(state.roomCode); showToast('Código copiado','good','copy'); }
-    catch { showToast('Código de sala: '+state.roomCode); }
+    try { await navigator.clipboard.writeText(state.roomCode); showToast('¡Código copiado! Compártelo con tus amigos', 'good', 'copy'); }
+    catch { showToast('Código de sala: ' + state.roomCode); }
   });
   container.querySelector('#resume')?.addEventListener('click', closeModal);
   container.querySelector('#btn-modal-back')?.addEventListener('click', closeModal);
@@ -2763,6 +2764,7 @@ function bindModalEvents(container: HTMLElement): void {
         const map = btn.dataset.map as 'mexico' | 'valle';
         if (map === selectedMap) return;
         selectedMap = map;
+        document.documentElement.dataset.map = map;
         const mapRoster = roster(map);
         avatar = (mapRoster.find((a) => isAvatarUnlocked(a, profile)) ?? mapRoster[0]).id;
         profile.preferredAvatar = avatar;

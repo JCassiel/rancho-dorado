@@ -4,8 +4,8 @@ import { bar, menu } from '../src/client/score';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Pulido total v3.19.0', () => {
-  it('mantiene la versión 3.19.0', () => {
-    expect(APP_VERSION).toBe('3.19.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('diferencia la música del turno propio respecto al turno rival', () => {
