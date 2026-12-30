@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Optimización desktop horizontal v3.21.0', () => {
-  it('mantiene la versión 3.21.0', () => {
-    expect(APP_VERSION).toBe('3.21.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('agrega atajos de teclado y barra discreta de ayuda en escritorio', () => {

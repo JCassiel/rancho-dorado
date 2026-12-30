@@ -10094,3 +10094,109 @@ html[data-map='valle'] {
     font-size: 12px;
   }
 }
+
+/* === v3.22.0 Right Command Center & Dark Mode Contrast === */
+.dvr-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dvr-turn-badge {
+  flex-shrink: 0;
+  background: var(--map-accent, #2e8b57);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.dvr-props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.dvr-prop-pip {
+  display: inline-block;
+  width: 10px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--pip-color, #8b6f47);
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  box-sizing: border-box;
+}
+
+.dvr-prop-pip.is-mortgaged {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.dvr-card {
+  transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dvr-stats {
+  color: #5b4125;
+  font-size: 11.5px;
+}
+
+.dvr-card .wealth {
+  color: #25643c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.latest-plays {
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.latest-plays p {
+  border-bottom: 1px solid rgba(110, 79, 44, 0.14);
+  padding-bottom: 4px;
+  margin: 4px 0;
+  line-height: 1.35;
+}
+
+.latest-plays p:last-child {
+  border-bottom: none;
+}
+
+[data-theme='dark'] .dvr-card.is-turn {
+  background: #3f2f1a;
+  border-color: #f0b429;
+  border-left-color: var(--p-color, #f0b429);
+}
+
+[data-theme='dark'] .dvr-card .dvr-stats {
+  color: #e2cfb8;
+}
+
+[data-theme='dark'] .dvr-card .wealth {
+  color: #9ce0b5;
+}
+
+[data-theme='dark'] .latest-plays {
+  background: rgba(34, 26, 21, 0.94);
+  border-color: #6b4e38;
+  color: #f3e4d0;
+}
+
+[data-theme='dark'] .latest-plays p {
+  color: #dfd0bc;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dvr-card {
+    transition: none;
+  }
+}

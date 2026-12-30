@@ -1,6 +1,6 @@
 import './style.css';
 import { dismissRoll, receipts, showEventCue, showRoll, ReceiptQueue } from './ui/feedback';
-import { AVATARS, tilesFor, roster } from '../shared/board';
+import { AVATARS, GROUP_META, tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions, getWeekKey, getWeeklyMissions } from '../shared/achievements';
 import { LUCKY_DIE_META, MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META, WEEKLY_SEASON_EVENTS, getWeeklySeasonEvent } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
@@ -3817,14 +3817,26 @@ function renderHudAndModal(): void {
       <div class="dvr-list">
         ${state.players
           .map((p) => {
-            const pCount = Object.values(state!.properties).filter((pr) => pr.ownerId === p.id).length;
+            const ownedEntries = Object.entries(state!.properties).filter(([, pr]) => pr.ownerId === p.id);
+            const pCount = ownedEntries.length;
+            const ownedPips = ownedEntries
+              .map(([tid, pr]) => {
+                const t = tilesFor(state!.config.map)[Number(tid)];
+                const gColor = t?.group ? (GROUP_META[t.group]?.color ?? '#8b6f47') : '#8b6f47';
+                const label = t ? t.name : `#${tid}`;
+                return `<span class="dvr-prop-pip ${pr.mortgaged ? 'is-mortgaged' : ''}" style="--pip-color:${gColor}" title="${esc(label)}${pr.mortgaged ? ' (hipotecada)' : ''}"></span>`;
+              })
+              .join('');
             const bm = p.isBot ? BOT_PERSONALITY_META[getBotPersonality(p)] : null;
+            const isTurn = p.id === currentId;
             return `
-            <button type="button" class="dvr-card ${p.id === currentId ? 'is-turn' : ''} ${p.bankrupt ? 'is-bankrupt' : ''}" style="--p-color:${p.color};" data-focus-player="${p.id}" title="${bm ? `${bm.label}: ${bm.trait}` : esc(p.name)}">
+            <button type="button" class="dvr-card ${isTurn ? 'is-turn' : ''} ${p.bankrupt ? 'is-bankrupt' : ''}" style="--p-color:${p.color};" data-focus-player="${p.id}" title="${bm ? `${bm.label}: ${bm.trait}` : esc(p.name)}">
               <span class="dvr-portrait">${pxPortrait(p.avatar, 36)}</span>
               <span class="dvr-info">
-                <strong>${esc(p.name)}${p.id === myPlayerId ? ' (tú)' : ''}</strong>
-                <span class="dvr-stats tabular">$${p.money} · ${pCount} prop.${bm ? ` · ${esc(bm.label)}` : ''}</span><span class="wealth">Patrimonio $${calculateNetWorth(state!,p.id)}</span>
+                <span class="dvr-name-row"><strong>${esc(p.name)}${p.id === myPlayerId ? ' (tú)' : ''}</strong>${isTurn ? '<span class="dvr-turn-badge">Turno</span>' : ''}</span>
+                <span class="dvr-stats tabular">$${p.money} · ${pCount} prop.${bm ? ` · ${esc(bm.label)}` : ''}</span>
+                <span class="wealth">Patrimonio $${calculateNetWorth(state!, p.id)}</span>
+                ${ownedPips ? `<span class="dvr-props" aria-label="Propiedades">${ownedPips}</span>` : ''}
               </span>
             </button>`;
           })
