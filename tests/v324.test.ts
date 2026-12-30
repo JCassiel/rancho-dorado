@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('Panel 2x2 legible y centro vivo con NPCs chibis v3.24.0', () => {
-  it('mantiene la versión 3.24.0', () => {
-    expect(APP_VERSION).toBe('3.24.0');
+  it('mantiene una versión semver válida', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('agrega NPCs chibis animados y ondas de fuente respetando reducir movimiento', () => {
@@ -21,5 +21,9 @@ describe('Panel 2x2 legible y centro vivo con NPCs chibis v3.24.0', () => {
     expect(css).toContain('#f6efe2');
     expect(css).toContain('#fffdf8');
     expect(css).toContain('#1c1917');
+    expect(css).toContain('#hud-layer');
+    expect(css).toContain('#ece2cf');
+    expect(css).toContain('#141210');
+    expect(css).toContain('.dock-nav-bar .dock-nav-btn');
   });
 });

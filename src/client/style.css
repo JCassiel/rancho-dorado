@@ -10524,3 +10524,41 @@ html[data-map='valle'] {
     color: #efe2cf !important;
   }
 }
+
+/* === v3.24.1 Outer #hud-layer Palette & Contrast Fixes === */
+@media (min-width: 1024px) {
+  #hud-layer {
+    background: #ece2cf !important;
+  }
+
+  [data-theme='dark'] #hud-layer {
+    background: #141210 !important;
+  }
+
+  .dock-nav-bar .dock-nav-btn {
+    color: #3d2a16 !important;
+  }
+
+  .dock-nav-bar .dock-nav-btn.active {
+    background: rgba(110, 79, 44, 0.14) !important;
+    color: #1f140a !important;
+  }
+
+  [data-theme='dark'] .dock-nav-bar .dock-nav-btn {
+    color: #efe2cf !important;
+  }
+
+  [data-theme='dark'] .dock-nav-bar .dock-nav-btn.active {
+    background: rgba(240, 180, 41, 0.2) !important;
+    color: #ffe39c !important;
+  }
+
+  [data-theme='dark'] .latest-plays .lp-count {
+    background: rgba(240, 180, 41, 0.22) !important;
+    color: #ffe39c !important;
+  }
+
+  [data-theme='dark'] .latest-plays .lp-meta {
+    color: #d6c8b6 !important;
+  }
+}
