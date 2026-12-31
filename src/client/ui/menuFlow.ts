@@ -576,6 +576,7 @@ function renderCharacterStep(opts: MenuFlowOptions): string {
     <div class="mf-char-hero-main" style="--p-color:${activeAvatar.color};">
       <div class="mf-char-stage-wrap">
         <div class="svb-stage-3d" data-preview-avatar="${activeAvatar.id}">${pxPortrait(activeAvatar.id, 80)}</div>
+        <span class="mf-stage-hint" aria-hidden="true">Arrastra o gira 3D</span>
       </div>
       <div class="mf-char-info">
         <div class="mf-char-title-row">
@@ -674,6 +675,122 @@ function renderCharacterStep(opts: MenuFlowOptions): string {
   `;
 }
 
+export function getModeAudience(modeId: GameMode): string {
+  switch (modeId) {
+    case 'solo_bots': return 'Jugar solo y aprender';
+    case 'classic': return 'Sobremesa tradicional';
+    case 'quick': return 'Partida ágil entre semana';
+    case 'duel': return 'Duelo express de 5 min';
+    case 'boom': return 'Fans de grandes rentas';
+    case 'sprint': return 'Máxima tensión al final';
+    case 'coop': return 'Ganar juntos en equipo';
+    case 'teams': return 'Piques 2v2 o 3v3';
+    case 'online': return 'Jugar con amigos por internet';
+    case 'fiesta': return 'Risas y caos con amigos';
+    case 'daily': return 'Superar tu récord del día';
+    default: return 'Todo tipo de jugadores';
+  }
+}
+
+export function renderModeSceneSvg(modeId: GameMode): string {
+  switch (modeId) {
+    case 'solo_bots':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#e5f4df"/>
+        <circle cx="34" cy="40" r="16" fill="#3f8b4f"/>
+        <circle cx="34" cy="28" r="9" fill="#ffd199"/>
+        <rect x="64" y="24" width="32" height="28" rx="7" fill="#5c7d99"/>
+        <circle cx="74" cy="36" r="4" fill="#fff"/>
+        <circle cx="86" cy="36" r="4" fill="#fff"/>
+        <rect x="74" y="44" width="12" height="3" rx="1.5" fill="#ffd15c"/>
+        <g class="mf-dio-bounce"><rect x="48" y="14" width="16" height="16" rx="4" fill="#fffdf5" stroke="#5c351b" stroke-width="2"/><circle cx="56" cy="22" r="2.2" fill="#5c351b"/></g>
+      </svg>`;
+    case 'classic':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#fdf0d5"/>
+        <rect x="14" y="52" width="92" height="10" rx="5" fill="#c9a87c"/>
+        <g class="mf-dio-float"><polygon points="22,38 40,22 58,38" fill="#c94b32"/><rect x="28" y="38" width="24" height="18" fill="#f7e6c4"/><rect x="36" y="45" width="8" height="11" fill="#5c351b"/></g>
+        <g class="mf-dio-float" style="animation-delay:-0.8s"><polygon points="62,36 82,16 102,36" fill="#2e8b57"/><rect x="68" y="36" width="28" height="20" fill="#fffdf5"/><rect x="78" y="44" width="8" height="12" fill="#5c351b"/></g>
+      </svg>`;
+    case 'quick':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#ffebd6"/>
+        <circle cx="42" cy="40" r="22" fill="#fffdf5" stroke="#e06d2b" stroke-width="4"/>
+        <line class="mf-dio-spin" x1="42" y1="40" x2="42" y2="24" stroke="#5c351b" stroke-width="3" stroke-linecap="round"/>
+        <line x1="42" y1="40" x2="54" y2="40" stroke="#e06d2b" stroke-width="3" stroke-linecap="round"/>
+        <rect x="72" y="20" width="26" height="32" rx="4" fill="#fffdf5" stroke="#5c351b" stroke-width="2"/>
+        <rect x="72" y="20" width="26" height="9" rx="3" fill="#2e8b57"/>
+        <rect class="mf-dio-bounce" x="80" y="34" width="22" height="26" rx="4" fill="#ffd15c" stroke="#5c351b" stroke-width="2"/>
+      </svg>`;
+    case 'duel':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#fde2de"/>
+        <g class="mf-dio-bounce"><polygon points="62,10 42,40 58,40 52,66 78,34 62,34" fill="#ffbe0b" stroke="#c9443a" stroke-width="2.5"/></g>
+        <text x="16" y="46" font-size="22" font-weight="900" fill="#c9443a" font-family="Fredoka,sans-serif">×2</text>
+        <text x="84" y="54" font-size="16" font-weight="900" fill="#5c351b" font-family="Fredoka,sans-serif">R5</text>
+      </svg>`;
+    case 'boom':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#fff3cc"/>
+        <ellipse cx="38" cy="54" rx="16" ry="6" fill="#d48a1e"/>
+        <ellipse class="mf-dio-float" cx="38" cy="44" rx="16" ry="6" fill="#f6c851" stroke="#a66c0c" stroke-width="1.5"/>
+        <ellipse class="mf-dio-float" style="animation-delay:-0.4s" cx="38" cy="34" rx="16" ry="6" fill="#ffe17d" stroke="#a66c0c" stroke-width="1.5"/>
+        <path class="mf-dio-bounce" d="M68 56 L84 36 L94 42 L106 18" fill="none" stroke="#2e8b57" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="106,12 100,24 112,24" fill="#2e8b57"/>
+      </svg>`;
+    case 'sprint':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#f7e1ed"/>
+        <circle cx="60" cy="40" r="24" fill="#fffdf5" stroke="#b3477b" stroke-width="4"/>
+        <line class="mf-dio-spin" x1="60" y1="40" x2="60" y2="22" stroke="#b3477b" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M18 32 H30 M14 42 H28 M20 52 H32" stroke="#b3477b" stroke-width="3" stroke-linecap="round"/>
+        <text x="86" y="46" font-size="18" font-weight="900" fill="#b3477b" font-family="Fredoka,sans-serif">8R</text>
+      </svg>`;
+    case 'coop':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#daf2f0"/>
+        <rect x="34" y="34" width="52" height="28" rx="6" fill="#b86b2b" stroke="#5c351b" stroke-width="2.5"/>
+        <rect x="34" y="24" width="52" height="14" rx="5" fill="#d98c3e" stroke="#5c351b" stroke-width="2.5"/>
+        <rect class="mf-dio-bounce" x="53" y="33" width="14" height="14" rx="3" fill="#ffd15c" stroke="#5c351b" stroke-width="2"/>
+        <circle cx="24" cy="44" r="9" fill="#3f8b4f"/>
+        <circle cx="96" cy="44" r="9" fill="#e86f88"/>
+      </svg>`;
+    case 'teams':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#e4ecfa"/>
+        <rect class="mf-dio-float" x="16" y="18" width="34" height="40" rx="8" fill="#3a86ff"/>
+        <rect class="mf-dio-float" style="animation-delay:-0.6s" x="70" y="18" width="34" height="40" rx="8" fill="#e05a47"/>
+        <text x="23" y="45" font-size="18" font-weight="900" fill="#fff" font-family="Fredoka,sans-serif">A</text>
+        <text x="79" y="45" font-size="18" font-weight="900" fill="#fff" font-family="Fredoka,sans-serif">B</text>
+        <text x="49" y="44" font-size="15" font-weight="900" fill="#5c351b" font-family="Fredoka,sans-serif">VS</text>
+      </svg>`;
+    case 'online':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#ede4fa"/>
+        <g class="mf-dio-gavel" transform="translate(52, 34)">
+          <rect x="-20" y="-12" width="28" height="14" rx="4" fill="#8a5a32" stroke="#432411" stroke-width="2"/>
+          <rect x="4" y="-4" width="30" height="7" rx="3" fill="#c48a4e" stroke="#432411" stroke-width="2"/>
+        </g>
+        <rect x="26" y="54" width="38" height="8" rx="4" fill="#5c351b"/>
+        <text x="78" y="32" font-size="18" font-weight="900" fill="#7c5cbf" font-family="Fredoka,sans-serif">$</text>
+      </svg>`;
+    case 'fiesta':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#fff0e0"/>
+        <path d="M6 22 Q60 40 114 22" fill="none" stroke="#5c351b" stroke-width="2"/>
+        <polygon class="mf-dio-float" points="16,26 30,29 22,48" fill="#e63946"/>
+        <polygon class="mf-dio-float" style="animation-delay:-0.3s" points="40,31 54,32 47,52" fill="#f4b942"/>
+        <polygon class="mf-dio-float" style="animation-delay:-0.6s" points="64,32 78,31 71,52" fill="#2a9d8f"/>
+        <polygon class="mf-dio-float" style="animation-delay:-0.9s" points="88,29 102,26 96,48" fill="#9b5de5"/>
+      </svg>`;
+    default:
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#fff3cc"/>
+        <g class="mf-dio-bounce"><rect x="44" y="16" width="32" height="28" rx="6" fill="#ffd15c" stroke="#a66c0c" stroke-width="2.5"/><rect x="54" y="44" width="12" height="12" fill="#d48a1e"/><rect x="42" y="56" width="36" height="6" rx="3" fill="#5c351b"/></g>
+      </svg>`;
+  }
+}
+
 function renderMapStep(opts: MenuFlowOptions): string {
   const focused = MAP_CATALOG.find((m) => m.id === opts.flow.focusedMap) ?? MAP_CATALOG[0];
   return `
@@ -681,16 +798,20 @@ function renderMapStep(opts: MenuFlowOptions): string {
       <div class="mf-map-layout">
         <div class="mf-map-showcase" style="--map-accent:${focused.accent};">
           <div class="mf-map-vista">
-            ${renderMapVistaSvg(focused.id)}
-            <span class="mf-map-badge">${esc(focused.badge)}</span>
-          </div>
-          <div class="mf-map-details">
-            <h2>${esc(focused.name)}</h2>
-            <p class="mf-map-synopsis">${esc(focused.synopsis)}</p>
-            <div class="mf-map-meta-row">
-              <span class="mf-meta-chip"><b>Ambiente:</b> ${esc(focused.vibe)}</span>
-              <span class="mf-meta-chip"><b>Ritmo:</b> ${esc(focused.pace)}</span>
-              <span class="mf-meta-chip"><b>Jug.:</b> ${esc(focused.players)}</span>
+            <div class="mf-map-stage-3d" data-map-preview="${focused.id}">
+              <div class="mf-map-fallback-svg">${renderMapVistaSvg(focused.id)}</div>
+              <div class="mf-map-fade-veil" style="--map-accent:${focused.accent};"></div>
+              <span class="mf-map-live-pill">3D en vivo · Arrastra para girar</span>
+            </div>
+            <span class="mf-map-badge" id="mf-map-badge">${esc(focused.badge)}</span>
+            <div class="mf-map-details-overlay">
+              <h2 id="mf-map-title">${esc(focused.name)}</h2>
+              <p class="mf-map-synopsis" id="mf-map-synopsis">${esc(focused.synopsis)}</p>
+              <div class="mf-map-meta-row" id="mf-map-meta">
+                <span class="mf-meta-chip"><b>Ambiente:</b> ${esc(focused.vibe)}</span>
+                <span class="mf-meta-chip"><b>Ritmo:</b> ${esc(focused.pace)}</span>
+                <span class="mf-meta-chip"><b>Jug.:</b> ${esc(focused.players)}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -708,6 +829,7 @@ function renderMapStep(opts: MenuFlowOptions): string {
               <span class="mf-mc-info">
                 <strong>${esc(m.name)}</strong>
                 <small>${esc(m.vibe)} · ${esc(m.pace)}</small>
+                <span class="mf-mc-sub">${esc(m.badge)} · ${esc(m.players)}</span>
               </span>
             </button>
           `).join('')}
@@ -715,7 +837,7 @@ function renderMapStep(opts: MenuFlowOptions): string {
       </div>
 
       <div class="mf-action-bar">
-        <span class="mf-swipe-hint" aria-hidden="true">← Desliza o usa flechas →</span>
+        <span class="mf-swipe-hint" aria-hidden="true">Pasa el cursor o usa flechas ← → para explorar en 3D</span>
         <button type="button" class="btn btn-primary mf-cta-btn" id="btn-mf-map-next">
           <span>Confirmar mapa →</span>
         </button>
@@ -762,6 +884,20 @@ function renderRulesStep(opts: MenuFlowOptions): string {
     <section class="mf-step mf-step-rules" aria-label="Reglas y modo de juego">
       <div class="mf-rules-layout">
         <div class="mf-rules-modes-col">
+          <div class="mf-rule-diorama" style="--mode-color:${activeMode.color};">
+            <div class="mf-diorama-art">${renderModeSceneSvg(activeMode.id)}</div>
+            <div class="mf-diorama-copy">
+              <div class="mf-diorama-head">
+                <strong>${esc(activeMode.name)}</strong>
+                <span class="mf-dio-badge">${esc(activeMode.paceLabel)} · ${esc(activeMode.duration)}</span>
+              </div>
+              <p class="mf-dio-short">${esc(activeMode.short)}</p>
+              <div class="mf-dio-pills">
+                <span><b>Gana:</b> ${esc(activeMode.winCondition)}</span>
+                <span><b>Ideal:</b> ${esc(getModeAudience(activeMode.id))}</span>
+              </div>
+            </div>
+          </div>
           <div class="mf-modes-groups">
             ${MODE_GROUPS.map((g) => {
               const list = availableModes.filter((m) => m.group === g.id);
@@ -786,10 +922,6 @@ function renderRulesStep(opts: MenuFlowOptions): string {
                 </div>
               `;
             }).join('')}
-          </div>
-          <div class="mf-mode-explain" style="--mode-color:${activeMode.color};">
-            <strong>${esc(activeMode.name)}</strong>
-            <span>${esc(activeMode.short)} · <b>${esc(activeMode.duration)}</b> · ${esc(activeMode.winCondition)}</span>
           </div>
         </div>
 
@@ -986,6 +1118,9 @@ export function renderMenuFlowHtml(opts: MenuFlowOptions): string {
       ${flow.confirmStampText ? `
         <div class="mf-confirm-stamp" role="status" aria-live="polite">
           <span>${esc(flow.confirmStampText)}</span>
+          <div class="mf-burst-confetti" aria-hidden="true">
+            ${Array.from({ length: 10 }, (_, i) => `<i style="--bi:${i};"></i>`).join('')}
+          </div>
         </div>
       ` : ''}
     </div>

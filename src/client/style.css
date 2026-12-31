@@ -11160,9 +11160,9 @@ html[data-map='costa'] {
 
 .mf-board-ring {
   position: absolute;
-  width: min(88vw, 760px);
-  height: min(42vh, 290px);
-  bottom: 10%;
+  width: min(82vw, 680px);
+  height: min(36vh, 250px);
+  bottom: 14%;
   border-radius: 50%;
   border: 6px dashed rgba(255, 246, 214, 0.65);
   box-shadow: 0 0 0 14px rgba(107, 62, 34, 0.14), inset 0 0 28px rgba(255, 240, 190, 0.25);
@@ -11171,9 +11171,9 @@ html[data-map='costa'] {
 
 .mf-parade-orbit {
   position: absolute;
-  width: min(86vw, 740px);
-  height: min(38vh, 250px);
-  bottom: 13%;
+  width: min(80vw, 660px);
+  height: min(32vh, 210px);
+  bottom: 18%;
 }
 
 .mf-parade-token {
@@ -11193,7 +11193,7 @@ html[data-map='costa'] {
   --angle: calc((var(--pi) / var(--ptotal)) * 360deg);
   animation: mf-parade-hop 1.9s ease-in-out infinite;
   animation-delay: calc(var(--pi) * -0.24s);
-  transform: rotate(var(--angle)) translateX(min(36vw, 310px)) translateY(-20%) rotate(calc(-1 * var(--angle)));
+  transform: rotate(var(--angle)) translateX(min(30vw, 240px)) translateY(-10%) rotate(calc(-1 * var(--angle)));
 }
 
 .mf-parade-token svg,
@@ -12335,3 +12335,392 @@ html[data-map='costa'] {
   animation: none !important;
   transition: none !important;
 }
+
+/* ============================================================
+   v3.35.0 — Live 3D Map Preview, Large 3D Turntable,
+   Animated Visual Rule Dioramas & Widescreen Desktop Polish
+   ============================================================ */
+
+/* Global keyboard focus & micro-interaction glow */
+.mf-viewport button:focus-visible,
+.mf-viewport label.mf-pro-chip:focus-within {
+  outline: 3px solid #ffd15c;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(255, 209, 92, 0.34), 0 6px 16px rgba(34, 18, 6, 0.28);
+}
+
+/* Step 3: Stage hint under turntable */
+.mf-char-stage-wrap {
+  position: relative;
+}
+.mf-stage-hint {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(67, 36, 17, 0.72);
+  color: #fff6df;
+  font-size: 0.62rem;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* Step 4: Live 3D Map Showcase */
+.mf-map-stage-3d {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #d9c8a9;
+}
+.mf-map-stage-3d canvas.preview-map-3d-canvas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+.mf-map-stage-3d canvas.preview-map-3d-canvas:active {
+  cursor: grabbing;
+}
+.mf-map-fallback-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.mf-map-fallback-svg svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mf-map-stage-3d.has-3d .mf-map-fallback-svg {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+.mf-map-fade-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--map-accent, #2e8b57) 35%, #fff8e6), var(--map-accent, #2e8b57));
+}
+.mf-map-fade-veil.is-pulsing {
+  animation: mf-world-fade 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mf-map-live-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(34, 18, 6, 0.68);
+  color: #fff6df;
+  border: 1.5px solid rgba(255, 240, 198, 0.6);
+  font-family: 'Fredoka', system-ui, sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+.mf-map-badge {
+  z-index: 5;
+}
+.mf-map-vista {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  height: 100%;
+}
+.mf-map-details-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  padding: 26px 14px 12px;
+  background: linear-gradient(180deg, rgba(24, 14, 6, 0) 0%, rgba(24, 14, 6, 0.68) 46%, rgba(24, 14, 6, 0.88) 100%);
+  color: #fffaf0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+.mf-map-details-overlay h2 {
+  margin: 0;
+  font-family: 'Fredoka', system-ui, sans-serif;
+  font-size: clamp(1.3rem, 4vw, 2.2rem);
+  color: #fffdf5;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  line-height: 1.05;
+}
+.mf-map-details-overlay .mf-map-synopsis {
+  margin: 0;
+  color: #f9ebd0;
+  font-size: clamp(0.82rem, 2vw, 1.02rem);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.mf-map-details-overlay .mf-meta-chip {
+  background: rgba(255, 250, 236, 0.2);
+  color: #fffaf0;
+  border: 1px solid rgba(255, 250, 236, 0.35);
+  backdrop-filter: blur(4px);
+}
+.mf-mc-sub {
+  display: none;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--map-accent, #2e8b57);
+}
+.mf-map-card:hover,
+.mf-map-card:focus-visible {
+  transform: translateY(-3px) scale(1.02);
+  border-color: var(--map-accent, #2e8b57);
+  box-shadow: 0 6px 0 var(--map-accent, #2e8b57), 0 12px 24px rgba(34, 18, 6, 0.28);
+}
+
+/* Step 5: Visual Rule Diorama */
+.mf-rule-diorama {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  border: 2.5px solid var(--mode-color, #3f8b4f);
+  background: color-mix(in srgb, var(--mode-color, #3f8b4f) 11%, #fffdf5);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--mode-color, #3f8b4f) 45%, #432411);
+}
+.mf-diorama-art {
+  width: 96px;
+  height: 60px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid rgba(92, 53, 27, 0.28);
+  flex-shrink: 0;
+}
+.mf-diorama-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mf-diorama-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mf-diorama-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mf-diorama-head strong {
+  font-family: 'Fredoka', system-ui, sans-serif;
+  font-size: 1rem;
+  color: #3e200d;
+}
+.mf-dio-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--mode-color, #3f8b4f);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.mf-dio-short {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #5c351b;
+  line-height: 1.2;
+}
+.mf-dio-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #432411;
+}
+.mf-dio-pills span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 250, 236, 0.85);
+  border: 1px solid rgba(92, 53, 27, 0.2);
+}
+
+/* Diorama micro-animations */
+.mf-dio-bounce { animation: mf-dio-bounce 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mf-dio-float { animation: mf-dio-float 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mf-dio-spin { animation: mf-spin 5s linear infinite; transform-origin: 42px 40px; }
+.mf-dio-gavel { animation: mf-gavel 1.3s ease-in-out infinite; transform-origin: 76px 36px; }
+.mf-step-rules .mf-dio-spin { transform-box: view-box; }
+@keyframes mf-dio-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes mf-dio-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes mf-gavel { 0%, 100% { transform: translate(52px, 34px) rotate(-14deg); } 50% { transform: translate(52px, 34px) rotate(12deg); } }
+@keyframes mf-world-fade {
+  0% { opacity: 0.48; }
+  100% { opacity: 0; }
+}
+
+/* Burst confetti on confirm stamp */
+.mf-burst-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mf-burst-confetti i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #ffd15c;
+  animation: mf-burst 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  --angle: calc(var(--bi) * 36deg);
+}
+.mf-burst-confetti i:nth-child(2n) { background: #e86f88; }
+.mf-burst-confetti i:nth-child(3n) { background: #4ec5c1; }
+@keyframes mf-burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--angle)) translateX(0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--angle)) translateX(92px) scale(0.4); }
+}
+
+/* Widescreen Desktop Enhancements (1280x800 & 1920x1080) */
+@media (min-width: 900px) {
+  .mf-step { max-width: 1480px; }
+  .mf-map-layout {
+    grid-template-columns: minmax(0, 2.25fr) minmax(290px, 0.95fr);
+    gap: 18px;
+  }
+  .mf-map-vista { min-height: 440px; }
+  .mf-map-details-overlay { padding: 34px 26px 20px; }
+  .mf-mc-sub { display: block; margin-top: 2px; }
+  .mf-mc-thumb { width: 128px; height: 84px; }
+  .mf-map-card { padding: 12px 14px; }
+
+  .mf-char-layout {
+    grid-template-columns: minmax(360px, 41%) minmax(0, 1fr);
+    gap: 20px;
+  }
+  .mf-char-stage-wrap {
+    width: 260px;
+    height: 270px;
+    border-radius: 26px;
+  }
+  .mf-char-title-row strong { font-size: 1.7rem; }
+  .mf-char-personality { font-size: 0.94rem; }
+  .mf-char-perk { font-size: 0.94rem; }
+  .mf-char-cell:hover { transform: translateY(-2px) scale(1.03); border-color: var(--p-color, #2f7d41); }
+
+  .mf-rules-layout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+    gap: 20px;
+  }
+  .mf-rule-diorama {
+    grid-template-columns: 142px minmax(0, 1fr);
+    padding: 12px 16px;
+    gap: 14px;
+  }
+  .mf-diorama-art { width: 142px; height: 88px; }
+  .mf-diorama-head strong { font-size: 1.35rem; }
+  .mf-dio-short { font-size: 0.9rem; }
+  .mf-dio-pills { font-size: 0.8rem; }
+  .mf-opt-pill { padding: 7px 14px; font-size: 0.88rem; }
+  .mf-pro-chip { padding: 8px 12px; font-size: 0.84rem; }
+  .mf-rule-mode-btn:hover { transform: translateY(-2px); }
+}
+
+@media (min-width: 1440px) {
+  .mf-step { max-width: 1720px; }
+  .mf-char-stage-wrap { width: 320px; height: 330px; }
+  .mf-char-title-row strong { font-size: 2rem; }
+  .mf-map-vista { min-height: 560px; }
+  .mf-map-details-overlay h2 { font-size: 2.6rem; }
+  .mf-mc-thumb { width: 152px; height: 96px; }
+  .mf-diorama-art { width: 164px; height: 102px; }
+}
+
+/* Mobile 390x844 tweaks */
+@media (max-width: 640px) {
+  .mf-stage-hint { display: none; }
+  .mf-map-live-pill { top: 8px; right: 8px; font-size: 0.62rem; padding: 3px 8px; }
+  .mf-map-details-overlay { padding: 18px 10px 8px; gap: 3px; }
+  .mf-map-details-overlay .mf-map-synopsis { font-size: 0.76rem; }
+  .mf-map-details-overlay .mf-meta-chip { font-size: 0.66rem; padding: 2px 7px; }
+  .mf-dio-pills { display: none; }
+  .mf-diorama-art { width: 82px; height: 52px; }
+  .mf-rule-diorama { grid-template-columns: 82px minmax(0, 1fr); padding: 6px 8px; gap: 8px; }
+}
+
+/* Dark Theme additions for v3.35.0 */
+[data-theme='dark'] .mf-rule-diorama {
+  background: color-mix(in srgb, var(--mode-color, #3f8b4f) 18%, #221a2a);
+}
+[data-theme='dark'] .mf-diorama-head strong { color: #fff4da; }
+[data-theme='dark'] .mf-dio-short { color: #e2cfa8; }
+[data-theme='dark'] .mf-dio-pills span { background: rgba(255, 255, 255, 0.1); color: #f6ebd6; border-color: rgba(255, 255, 255, 0.2); }
+[data-theme='dark'] .mf-mc-sub { color: #ffe18d; }
+[data-theme='dark'] .mf-stage-hint { background: rgba(20, 12, 26, 0.85); color: #ffe7b0; }
+
+/* Final polish: unclipped 3D turntable, balanced desktop rules grid, crisp mobile topbar */
+.mf-char-stage-wrap .svb-stage-3d {
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: inherit;
+  display: grid;
+  place-items: center;
+}
+
+@media (min-width: 900px) {
+  .mf-rules-modes-col {
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 16px;
+  }
+  .mf-modes-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-content: start;
+  }
+  .mf-rule-mode-btn {
+    padding: 10px 14px;
+    font-size: 0.92rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .mf-topbar {
+    gap: 4px;
+    padding: max(6px, env(safe-area-inset-top)) 6px 4px;
+  }
+  .mf-topbar-right {
+    gap: 4px;
+  }
+  .mf-topbar .wood-icon-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+  .mf-stepper {
+    gap: 3px;
+  }
+  .mf-step-pill {
+    padding: 0 5px;
+    height: 24px;
+  }
+}
+

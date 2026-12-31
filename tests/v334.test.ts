@@ -39,7 +39,7 @@ function baseOpts(overrides: Partial<MenuFlowOptions> = {}): MenuFlowOptions {
 
 describe('v3.34.0 — Flujo de menús encadenados y música por capas', () => {
   it('mantiene APP_VERSION semver válida y acepta Puerto Brisa en validConfig', () => {
-    expect(APP_VERSION).toMatch(/^3\.34\.\d+$/);
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(validConfig({ map: 'costa' })).toBe(true);
     expect(validConfig({ map: 'valle' })).toBe(true);
     expect(validConfig({ map: 'mexico' })).toBe(true);

@@ -40,6 +40,8 @@ import {
   type TextScale,
 } from './progression';
 import { CharacterPreview3D } from './scene3d/characterPreview';
+import { MapPreview3D } from './scene3d/mapPreview3d';
+import { MAP_CATALOG } from '../shared/board';
 import { RanchoWorld3D } from './scene3d/world';
 import {
   renderActionDock,
@@ -198,6 +200,7 @@ let botDifficulty: BotDifficulty = 'medium';
 let houseRules: HouseRules = { ...DEFAULT_HOUSE_RULES };
 let turnTimerSec: number | null = null;
 let lobbyPreview3d: CharacterPreview3D | null = null;
+let lobbyMapPreview3d: MapPreview3D | null = null;
 let activeChallenge: RematchChallenge | null = null;
 let lastMatchChallenge: RematchChallenge | null = null;
 let lastMatchXpEarned = 0;
@@ -1076,6 +1079,8 @@ function handleIncomingState(nextState: GameState): void {
 function mountGameShell(): void {
   lobbyPreview3d?.dispose();
   lobbyPreview3d = null;
+  lobbyMapPreview3d?.dispose();
+  lobbyMapPreview3d = null;
   root.innerHTML = `
     <div class="game-shell">
       <div id="viewport-3d"></div>
@@ -3592,14 +3597,67 @@ function mfHandleBack(): void {
   }
 }
 
+function applyMapPreviewInPlace(next: 'valle' | 'mexico' | 'costa', playSfx = false): void {
+  const changed = menuFlow.focusedMap !== next || selectedMap !== next;
+  selectedMap = next;
+  menuFlow = { ...menuFlow, focusedMap: next, dir: 'none' };
+  if (changed && playSfx) {
+    audio.unlock();
+    audio.playPop();
+  }
+  audio.setScene(menu(state?.config.mode ?? selectedMode, next === 'mexico', next === 'costa', 'map'));
+
+  const stageBg = root.querySelector<HTMLElement>('.mf-stage-bg');
+  if (stageBg) {
+    stageBg.dataset.focusMap = next;
+    stageBg.querySelectorAll<HTMLElement>('.mf-stage-layer').forEach((layer) => {
+      layer.classList.toggle('is-active', layer.classList.contains(`mf-layer-${next}`));
+    });
+  }
+  const mapDef = MAP_CATALOG.find((m) => m.id === next) ?? MAP_CATALOG[0];
+  const showcase = root.querySelector<HTMLElement>('.mf-map-showcase');
+  if (showcase) showcase.style.setProperty('--map-accent', mapDef.accent);
+  const badge = root.querySelector<HTMLElement>('#mf-map-badge');
+  if (badge) badge.textContent = mapDef.badge;
+  const title = root.querySelector<HTMLElement>('#mf-map-title');
+  if (title) title.textContent = mapDef.name;
+  const syn = root.querySelector<HTMLElement>('#mf-map-synopsis');
+  if (syn) syn.textContent = mapDef.synopsis;
+  const meta = root.querySelector<HTMLElement>('#mf-map-meta');
+  if (meta) {
+    meta.innerHTML = `<span class="mf-meta-chip"><b>Ambiente:</b> ${esc(mapDef.vibe)}</span><span class="mf-meta-chip"><b>Ritmo:</b> ${esc(mapDef.pace)}</span><span class="mf-meta-chip"><b>Jug.:</b> ${esc(mapDef.players)}</span>`;
+  }
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-map]').forEach((btn) => {
+    const active = btn.dataset.mfMap === next;
+    btn.classList.toggle('is-selected', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  const stage3d = root.querySelector<HTMLElement>('.mf-map-stage-3d');
+  if (stage3d) stage3d.dataset.mapPreview = next;
+  const veil = root.querySelector<HTMLElement>('.mf-map-fade-veil');
+  if (veil && changed && !profile.settings.reducedMotion) {
+    veil.style.setProperty('--map-accent', mapDef.accent);
+    veil.classList.remove('is-pulsing');
+    void veil.offsetWidth;
+    veil.classList.add('is-pulsing');
+  }
+  if (lobbyMapPreview3d) {
+    lobbyMapPreview3d.setMap(next);
+  }
+}
+
 function mfCycleMap(delta: number): void {
   const curIdx = MF_MAPS.indexOf(menuFlow.focusedMap);
   const next = MF_MAPS[(curIdx + delta + MF_MAPS.length) % MF_MAPS.length];
-  menuFlow = { ...menuFlow, focusedMap: next, dir: 'none' };
-  selectedMap = next;
-  audio.unlock();
-  audio.playPop();
-  renderLobbyView();
+  if (root.querySelector('.mf-map-stage-3d')) {
+    applyMapPreviewInPlace(next, true);
+  } else {
+    menuFlow = { ...menuFlow, focusedMap: next, dir: 'none' };
+    selectedMap = next;
+    audio.unlock();
+    audio.playPop();
+    renderLobbyView();
+  }
 }
 
 function ensureMenuFlowAudioUnlock(): void {
@@ -3631,26 +3689,102 @@ function ensureMenuFlowKeyboard(): void {
       }
       return;
     }
-    if (e.key === 'ArrowLeft' && menuFlow.step === 'map') {
+    const isPrev = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+    const isNext = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+
+    if (menuFlow.step === 'mode' && (isPrev || isNext)) {
       e.preventDefault();
-      mfCycleMap(-1);
+      const branches: Array<'solo' | 'local' | 'online'> = ['solo', 'local', 'online'];
+      const idx = branches.indexOf(menuFlow.playBranch);
+      const next = branches[(idx + (isNext ? 1 : -1) + branches.length) % branches.length];
+      menuFlow = { ...menuFlow, playBranch: next, dir: 'none' };
+      audio.unlock();
+      audio.playPop();
+      renderLobbyView();
       return;
     }
-    if (e.key === 'ArrowRight' && menuFlow.step === 'map') {
+    if (menuFlow.step === 'character' && (isPrev || isNext)) {
       e.preventDefault();
-      mfCycleMap(1);
+      if (menuFlow.playBranch === 'local' && menuFlow.localSubstep === 'count') {
+        const nextCount = Math.max(2, Math.min(6, sharedHumanCount + (isNext ? 1 : -1)));
+        sharedHumanCount = nextCount;
+        sharedBotCount = Math.min(sharedBotCount, Math.max(0, 6 - nextCount));
+        ensureSharedPlayers(nextCount);
+        audio.playPop();
+        renderLobbyView();
+        return;
+      }
+      const list = roster('valle').filter((a) => isAvatarUnlocked(a, profile) && (menuFlow.genderFilter === 'all' || a.gender === menuFlow.genderFilter));
+      if (!list.length) return;
+      const curId = menuFlow.playBranch === 'local' ? (sharedPlayers[menuFlow.localPickerIndex]?.avatar ?? avatar) : avatar;
+      const idx = Math.max(0, list.findIndex((a) => a.id === curId));
+      const picked = list[(idx + (isNext ? 1 : -1) + list.length) % list.length];
+      if (menuFlow.playBranch === 'local') {
+        ensureSharedPlayers(sharedHumanCount);
+        const swapIdx = sharedPlayers.findIndex((p, i) => i !== menuFlow.localPickerIndex && p.avatar === picked.id);
+        const prevAv = sharedPlayers[menuFlow.localPickerIndex].avatar;
+        sharedPlayers[menuFlow.localPickerIndex].avatar = picked.id;
+        if (swapIdx >= 0) sharedPlayers[swapIdx].avatar = prevAv;
+        if (menuFlow.localPickerIndex === 0) avatar = picked.id;
+      } else {
+        avatar = picked.id;
+        profile.preferredAvatar = picked.id;
+        saveProfile(profile);
+      }
+      audio.unlock();
+      audio.playPop();
+      renderLobbyView();
+      lobbyPreview3d?.celebrate();
+      return;
+    }
+    if (menuFlow.step === 'map' && (isPrev || isNext)) {
+      e.preventDefault();
+      mfCycleMap(isNext ? 1 : -1);
+      return;
+    }
+    if (menuFlow.step === 'rules' && (isPrev || isNext)) {
+      e.preventDefault();
+      const modes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly && (menuFlow.playBranch !== 'local' || m.id !== 'solo_bots'));
+      const idx = Math.max(0, modes.findIndex((m) => m.id === selectedMode));
+      const nextMode = modes[(idx + (isNext ? 1 : -1) + modes.length) % modes.length];
+      selectedMode = nextMode.id;
+      pickedMode = nextMode.id;
+      profile.lastMode = nextMode.id;
+      saveProfile(profile);
+      audio.unlock();
+      audio.playPop();
+      renderLobbyView();
       return;
     }
     if (e.key === 'Enter' && tag !== 'button') {
       if (menuFlow.step === 'title') {
         e.preventDefault();
         mfTransition('mode', 'forward');
+      } else if (menuFlow.step === 'mode') {
+        e.preventDefault();
+        if (menuFlow.playBranch === 'local') {
+          shared = true;
+          ensureSharedPlayers(sharedHumanCount);
+          menuFlow = { ...menuFlow, localSubstep: 'count', localPickerIndex: 0 };
+        } else {
+          shared = false;
+        }
+        mfTransition('character', 'forward');
+      } else if (menuFlow.step === 'character') {
+        e.preventDefault();
+        root.querySelector<HTMLButtonElement>('#btn-mf-char-next, #btn-mf-local-count-next')?.click();
       } else if (menuFlow.step === 'map') {
         e.preventDefault();
         selectedMap = menuFlow.focusedMap;
         audio.playConfirmStamp();
         mfFlashStamp(`✓ ${selectedMap === 'costa' ? 'Puerto Brisa' : selectedMap === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'}`);
         mfTransition('rules', 'forward');
+      } else if (menuFlow.step === 'rules') {
+        e.preventDefault();
+        mfTransition('summary', 'forward');
+      } else if (menuFlow.step === 'summary') {
+        e.preventDefault();
+        root.querySelector<HTMLButtonElement>('#btn-mf-launch')?.click();
       }
     }
   });
@@ -4099,11 +4233,15 @@ function renderLobbyView(): void {
         renderLobbyView();
       },
       onMfFocusMap: (map) => {
-        selectedMap = map;
-        menuFlow = { ...menuFlow, focusedMap: map, dir: 'none' };
-        audio.unlock();
-        audio.playPop();
-        renderLobbyView();
+        if (root.querySelector('.mf-map-stage-3d')) {
+          applyMapPreviewInPlace(map, true);
+        } else {
+          selectedMap = map;
+          menuFlow = { ...menuFlow, focusedMap: map, dir: 'none' };
+          audio.unlock();
+          audio.playPop();
+          renderLobbyView();
+        }
       },
       onMfMapNext: () => {
         selectedMap = menuFlow.focusedMap;
@@ -4175,12 +4313,56 @@ function renderLobbyView(): void {
   // Bind swipe gestures on map & character steps
   bindMenuFlowSwipe();
 
+  // Bind desktop hover & keyboard focus live 3D preview on map switcher cards
+  let mapHoverTimer = 0;
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-map]').forEach((btn) => {
+    const m = btn.dataset.mfMap as 'valle' | 'mexico' | 'costa' | undefined;
+    if (!m) return;
+    btn.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (mapHoverTimer) window.clearTimeout(mapHoverTimer);
+      mapHoverTimer = window.setTimeout(() => applyMapPreviewInPlace(m, false), 90);
+    });
+    btn.addEventListener('pointerleave', () => {
+      if (mapHoverTimer) { window.clearTimeout(mapHoverTimer); mapHoverTimer = 0; }
+    });
+    btn.addEventListener('focus', () => applyMapPreviewInPlace(m, false));
+  });
+
+  // Mount & size live 3D map preview on Step 4 (map)
+  const mapStageSlot = root.querySelector<HTMLElement>('.mf-map-stage-3d');
+  if (mapStageSlot) {
+    const mountMap3d = () => {
+      if (!mapStageSlot.isConnected) return;
+      const w = Math.max(mapStageSlot.clientWidth || 0, window.innerWidth >= 900 ? 640 : 340);
+      const h = Math.max(mapStageSlot.clientHeight || 0, window.innerWidth >= 900 ? 440 : 280);
+      if (!lobbyMapPreview3d) {
+        lobbyMapPreview3d = new MapPreview3D(menuFlow.focusedMap, w, h);
+      } else {
+        lobbyMapPreview3d.resize(w, h);
+      }
+      lobbyMapPreview3d.setReducedMotion(profile.settings.reducedMotion);
+      if (lobbyMapPreview3d.supported) {
+        if (!mapStageSlot.contains(lobbyMapPreview3d.canvas)) {
+          const fallback = mapStageSlot.querySelector('.mf-map-fallback-svg');
+          if (fallback?.nextSibling) mapStageSlot.insertBefore(lobbyMapPreview3d.canvas, fallback.nextSibling);
+          else mapStageSlot.appendChild(lobbyMapPreview3d.canvas);
+        }
+        mapStageSlot.classList.add('has-3d');
+        lobbyMapPreview3d.setMap(menuFlow.focusedMap);
+      }
+    };
+    if (lobbyMapPreview3d) mountMap3d();
+    else requestAnimationFrame(() => window.setTimeout(mountMap3d, 30));
+  }
+
   // Mount & size reusable 3D rotating character preview on Step 3 (and character modal)
   const previewSlot = root.querySelector<HTMLElement>('.svb-stage-3d');
   if (previewSlot) {
+    const isXL = window.innerWidth >= 1440;
     const isWide = window.innerWidth >= 900;
-    const pw = isWide ? 164 : 108;
-    const ph = isWide ? 174 : 114;
+    const pw = isXL ? 306 : isWide ? 248 : 108;
+    const ph = isXL ? 316 : isWide ? 258 : 114;
     const activePreviewId: AvatarId = (menuFlow.step === 'character' && menuFlow.playBranch === 'local' && menuFlow.localSubstep === 'pick')
       ? (sharedPlayers[menuFlow.localPickerIndex]?.avatar ?? avatar)
       : avatar;

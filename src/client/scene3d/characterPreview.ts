@@ -34,6 +34,7 @@ export class CharacterPreview3D {
   private onPointerMoveBound: (e: PointerEvent) => void;
   private onPointerUpBound: () => void;
   private onClickBound: () => void;
+  private hoverYaw = 0;
 
   constructor(width = 118, height = 128) {
     this.canvas = document.createElement('canvas');
@@ -79,9 +80,9 @@ export class CharacterPreview3D {
     const base = new THREE.Mesh(this.pedestalGeo, this.pedestalMat);
     base.position.y = -0.07;
 
-    this.trimGeo = new THREE.TorusGeometry(0.69, 0.032, 8, 28);
+    this.trimGeo = new THREE.TorusGeometry(0.69, 0.036, 8, 28);
     this.trimGeo.rotateX(Math.PI / 2);
-    this.trimMat = new THREE.MeshStandardMaterial({ color: '#F4C430', metalness: 0.55, roughness: 0.3 });
+    this.trimMat = new THREE.MeshStandardMaterial({ color: '#F4C430', emissive: '#F4C430', emissiveIntensity: 0.25, metalness: 0.55, roughness: 0.28 });
     const trim = new THREE.Mesh(this.trimGeo, this.trimMat);
     trim.position.y = 0.005;
 
@@ -95,7 +96,13 @@ export class CharacterPreview3D {
       this.canvas.setPointerCapture?.(e.pointerId);
     };
     this.onPointerMoveBound = (e: PointerEvent) => {
-      if (!this.dragging) return;
+      if (!this.dragging) {
+        const rect = this.canvas.getBoundingClientRect();
+        if (rect.width > 0) {
+          this.hoverYaw = ((e.clientX - rect.left) / rect.width - 0.5) * 0.55;
+        }
+        return;
+      }
       const dx = e.clientX - this.lastX;
       this.lastX = e.clientX;
       const delta = dx * 0.02;
@@ -131,6 +138,10 @@ export class CharacterPreview3D {
     this.reducedMotion = val;
   }
 
+  public nudgeYaw(delta: number): void {
+    if (!this.reducedMotion) this.dragVelocity = delta;
+  }
+
   public celebrate(): void {
     this.rig?.setMood('celebrate', 1.38);
     if (!this.reducedMotion && !this.dragging) {
@@ -155,6 +166,9 @@ export class CharacterPreview3D {
     if (this.currentAvatar === avatar && this.currentColor === color) return;
     this.currentAvatar = avatar;
     this.currentColor = color;
+    this.trimMat.color.set(accentColor || color || '#F4C430');
+    this.trimMat.emissive.set(color || '#F4C430');
+    this.trimMat.emissiveIntensity = 0.3;
     if (this.rig) {
       this.stage.remove(this.rig.group);
       this.disposeRig(this.rig);
@@ -180,7 +194,7 @@ export class CharacterPreview3D {
   private animate(now: number): void {
     if (this.disposed || !this.renderer) return;
     this.rafId = requestAnimationFrame((t) => this.animate(t));
-    const dt = Math.min((now - this.lastTime) / 1000, 0.08);
+    const dt = Math.max(0, Math.min((now - this.lastTime) / 1000, 0.08));
     this.lastTime = now;
     if (!this.canvas.isConnected) return;
     this.elapsed += dt;
@@ -190,10 +204,10 @@ export class CharacterPreview3D {
         this.yaw += this.dragVelocity * dt;
         this.dragVelocity *= Math.exp(-dt * 4.5);
       } else if (!this.reducedMotion) {
-        this.yaw += dt * 0.55;
+        this.yaw += dt * 0.48;
       }
     }
-    this.stage.rotation.y = this.yaw;
+    this.stage.rotation.y = this.yaw + (this.reducedMotion || this.dragging ? 0 : this.hoverYaw);
     this.rig?.update(dt, this.elapsed, this.reducedMotion);
     this.renderer.render(this.scene, this.camera);
   }
