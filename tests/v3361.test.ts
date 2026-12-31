@@ -6,8 +6,8 @@ import { APP_VERSION } from '../src/shared/version';
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 
 describe('v3.36.1 — Despeje visual de edificios urbanos, granja y costa', () => {
-  it('mantiene APP_VERSION en 3.36.1', () => {
-    expect(APP_VERSION).toBe('3.36.1');
+  it('mantiene APP_VERSION en formato semver', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('aleja y baja los edificios urbanos, avenida, semáforos y farolas fuera del tablero', () => {

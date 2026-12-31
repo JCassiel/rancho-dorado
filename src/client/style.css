@@ -13309,4 +13309,73 @@ html[data-map='costa'] {
   animation: none !important;
 }
 
+/* =====================================================================
+   v3.36.2 — Mobile smooth scroll & zero overlap across Rules and all steps
+   ===================================================================== */
+@media (max-width: 899px) {
+  .mf-step-rules .mf-rules-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 2px 2px 10px;
+  }
+  .mf-step-rules .mf-rules-modes-col,
+  .mf-step-rules .mf-rules-cfg-col {
+    flex: 0 0 auto;
+    min-height: auto;
+    overflow: visible;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .mf-step-rules .mf-rule-cards-grid {
+    flex: 0 0 auto;
+    min-height: auto;
+    overflow: visible;
+  }
+  .mf-step-rules .mf-action-bar,
+  .mf-step-map .mf-action-bar,
+  .mf-step-character .mf-action-bar {
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 4;
+    padding-top: 6px;
+    background: transparent;
+  }
+
+  /* Safeguard other steps on short mobile viewports (local, solo, online) */
+  .mf-step-character .mf-party-layout,
+  .mf-step-map .mf-map-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: 8px;
+  }
+  .mf-step-character .mf-party-stage,
+  .mf-step-character .mf-count-card,
+  .mf-step-map .mf-map-showcase,
+  .mf-step-map .mf-map-switcher {
+    flex: 0 0 auto;
+    min-height: auto;
+  }
+  .mf-step-mode,
+  .mf-step-summary {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    justify-content: flex-start;
+    padding-bottom: 10px;
+  }
+}
+
+
 
