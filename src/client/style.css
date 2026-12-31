@@ -10931,3 +10931,142 @@ html[data-map='costa'] {
     font-size: 10px;
   }
 }
+
+/* ===== v3.33.0: Goal Progress Bar, Round Mini-Gazette & Map Surprise Events ===== */
+.hud-goal-bar {
+  width: min(360px, calc(100vw - 24px));
+  height: 5px;
+  margin: 4px auto 0;
+  border-radius: 999px;
+  background: rgba(43, 29, 18, 0.16);
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.hud-goal-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s var(--ease-out-expo, ease);
+}
+
+[data-theme='dark'] .hud-goal-bar {
+  background: rgba(255, 240, 210, 0.18);
+}
+
+.round-gazette,
+.map-event-card {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, calc(100vw - 24px));
+  border-radius: 14px;
+  background: rgba(255, 252, 244, 0.96);
+  color: #2b1d12;
+  border: 2px solid rgba(73, 41, 29, 0.25);
+  box-shadow: 0 10px 26px rgba(20, 12, 6, 0.22);
+  padding: 9px 12px;
+  z-index: 75;
+  pointer-events: auto;
+  animation: v333-slide-in 0.28s var(--ease-out-expo, ease) both;
+}
+
+.round-gazette {
+  top: 76px;
+}
+
+.map-event-card {
+  top: 148px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 5px solid var(--me-accent, #0e8aa3);
+}
+
+.rg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.rg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.rg-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(73, 41, 29, 0.2);
+  background: rgba(73, 41, 29, 0.08);
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.me-emoji {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.me-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.me-text strong {
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.me-text small {
+  font-size: 11px;
+  opacity: 0.85;
+  line-height: 1.25;
+}
+
+[data-theme='dark'] .round-gazette,
+[data-theme='dark'] .map-event-card {
+  background: rgba(34, 30, 26, 0.96);
+  color: #f6efe2;
+  border-color: rgba(255, 232, 188, 0.24);
+}
+
+[data-theme='dark'] .rg-close {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+@keyframes v333-slide-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round-gazette,
+  .map-event-card,
+  .hud-goal-fill {
+    animation: none;
+    transition: none;
+  }
+}
+
+[data-reduced-motion='true'] .round-gazette,
+[data-reduced-motion='true'] .map-event-card,
+[data-reduced-motion='true'] .hud-goal-fill {
+  animation: none;
+  transition: none;
+}

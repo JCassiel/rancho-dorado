@@ -9,6 +9,7 @@ import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth } from '../shared/engine';
 import { GAME_EMOTES, QUICK_EMOTES, QUICK_PHRASES, resolveReaction } from '../shared/emotes';
+import { getMapSurpriseEvent } from '../shared/mapEvents';
 import { LocalController, readLocalSave, type LocalSave } from './localController';
 import { GameSocket, clearSession, createRoom, loadSession, saveSession } from './network';
 import {
@@ -274,6 +275,10 @@ let emotePopoverOpen = false;
 let camRailCollapsed = false;
 let camRailDimmed = false;
 let camRailIdleTimer = 0;
+let lastSummaryRound = 0;
+let roundRentPaid: Record<string, number> = {};
+let roundBiggestMoment: { playerId: string; amount: number; reason: string } | null = null;
+let idleSleepTimer = 0;
 
 function wakeCamRail(): void {
   camRailDimmed = false;
@@ -390,6 +395,85 @@ function showFloatingEmote(playerId: string, emoji: string, isPhrase = false): v
   window.setTimeout(() => el.remove(), 1950);
 }
 
+function showRoundGazette(s: GameState, completedRound: number): void {
+  if (!fxLayerEl) return;
+  fxLayerEl.querySelector('.round-gazette')?.remove();
+  const active = s.players.filter((p) => !p.bankrupt);
+  if (!active.length) return;
+  const leader = [...active].sort((a, b) => calculateNetWorth(s, b.id) - calculateNetWorth(s, a.id))[0];
+  const leaderWorth = calculateNetWorth(s, leader.id);
+
+  let topPayerName = '';
+  let topPaid = 0;
+  for (const [pid, amt] of Object.entries(roundRentPaid)) {
+    if (amt > topPaid) {
+      topPaid = amt;
+      topPayerName = s.players.find((p) => p.id === pid)?.name ?? '';
+    }
+  }
+  const bigMoment = roundBiggestMoment
+    ? `$${Math.abs(roundBiggestMoment.amount)} (${s.players.find((p) => p.id === roundBiggestMoment?.playerId)?.name ?? ''})`
+    : '';
+
+  const el = document.createElement('div');
+  el.className = 'round-gazette';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `
+    <div class="rg-head">
+      <span>🗞️ Gaceta · Ronda ${completedRound}</span>
+      <button type="button" class="rg-close" aria-label="Cerrar gaceta">×</button>
+    </div>
+    <div class="rg-body">
+      <span><strong>Líder:</strong> ${esc(leader.name)} ($${leaderWorth})</span>
+      ${topPaid > 0 && topPayerName ? `<span><strong>Más renta pagada:</strong> ${esc(topPayerName)} ($${topPaid})</span>` : ''}
+      ${bigMoment ? `<span><strong>Mayor gasto:</strong> ${esc(bigMoment)}</span>` : ''}
+    </div>
+  `;
+  el.querySelector('.rg-close')?.addEventListener('click', () => el.remove());
+  fxLayerEl.appendChild(el);
+  window.setTimeout(() => el.remove(), 4800);
+}
+
+function showMapEventCard(map: GameState['config']['map'], roundNumber: number): void {
+  const evt = getMapSurpriseEvent(map ?? 'valle', roundNumber);
+  if (!evt || !fxLayerEl) return;
+  fxLayerEl.querySelector('.map-event-card')?.remove();
+  const el = document.createElement('div');
+  el.className = 'map-event-card';
+  el.style.setProperty('--me-accent', evt.accent);
+  el.setAttribute('role', 'status');
+  el.innerHTML = `
+    <span class="me-emoji" aria-hidden="true">${evt.emoji}</span>
+    <span class="me-text">
+      <strong>${esc(evt.title)}</strong>
+      <small>${esc(evt.subtitle)}</small>
+    </span>
+    <button type="button" class="rg-close" aria-label="Cerrar evento">×</button>
+  `;
+  el.querySelector('.rg-close')?.addEventListener('click', () => el.remove());
+  fxLayerEl.appendChild(el);
+  window.setTimeout(() => el.remove(), 4500);
+}
+
+function resetIdleSleepTimer(): void {
+  if (idleSleepTimer) {
+    window.clearTimeout(idleSleepTimer);
+    idleSleepTimer = 0;
+  }
+  if (!state || state.phase === 'lobby' || state.phase === 'finished') return;
+  const activeId = state.turnOrder[state.currentTurnIndex];
+  const activePlayer = state.players.find((p) => p.id === activeId);
+  if (!activePlayer || activePlayer.isBot || activePlayer.bankrupt) return;
+  idleSleepTimer = window.setTimeout(() => {
+    if (!state || state.phase === 'lobby' || state.phase === 'finished') return;
+    if (state.turnOrder[state.currentTurnIndex] !== activeId) return;
+    showFloatingEmote(activeId, '💤');
+    world3d?.setPlayerMood(activeId, 'sad');
+    audio.playClick();
+  }, 18000);
+}
+
+
 function showFloatingMoney(ev: MoneyEvent): void {
   if (!fxLayerEl) return;
   const el = document.createElement('div');
@@ -478,11 +562,21 @@ function processMoneyEvents(nextState: GameState): void {
     if(ev.kind==='coop') continue;
     showFloatingMoney(ev);
     world3d?.spawnMoneyEvent(ev, nextState);
+    if (ev.delta < 0) {
+      if (ev.kind === 'rent') {
+        roundRentPaid[ev.playerId] = (roundRentPaid[ev.playerId] ?? 0) + Math.abs(ev.delta);
+      }
+      if (!roundBiggestMoment || Math.abs(ev.delta) > Math.abs(roundBiggestMoment.amount)) {
+        roundBiggestMoment = { playerId: ev.playerId, amount: ev.delta, reason: ev.reason };
+      }
+    }
     if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta < 0) {
       world3d?.celebratePlayer(ev.playerId);
+      if (ev.kind === 'buy') showFloatingEmote(ev.playerId, '🏠');
       if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.85);
     } else if (ev.kind === 'rent' && ev.delta < 0) {
-      world3d?.setPlayerMood(ev.playerId, 'nervous');
+      world3d?.setPlayerMood(ev.playerId, 'sad');
+      showFloatingEmote(ev.playerId, '💢');
       if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.86);
     } else if (ev.kind === 'rent' && ev.delta > 0) {
       world3d?.celebratePlayer(ev.playerId);
@@ -639,6 +733,21 @@ function handleIncomingState(nextState: GameState): void {
         world3d?.setPlayerMood(latestChat.playerId, reaction.mood);
         audio.playEmote();
       }
+    }
+    if (state.phase !== 'finished') {
+      if (lastSummaryRound === 0) {
+        lastSummaryRound = state.roundNumber;
+      } else if (state.roundNumber > lastSummaryRound) {
+        const completed = lastSummaryRound;
+        lastSummaryRound = state.roundNumber;
+        if (prev) {
+          showRoundGazette(state, completed);
+          showMapEventCard(state.config.map, state.roundNumber);
+        }
+        roundRentPaid = {};
+        roundBiggestMoment = null;
+      }
+      resetIdleSleepTimer();
     }
     if (activeModal === 'chat') {
       lastSeenChatCount = state.chat.length;
@@ -3263,6 +3372,30 @@ function bindModalEvents(container: HTMLElement): void {
     sendAction({ type: 'DECLINE_PROPERTY' });
     closeModal();
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-quick-offer-tile]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tileId = Number(btn.dataset.quickOfferTile);
+      const toId = btn.dataset.quickOfferOwner ?? '';
+      const offerMoney = Number(btn.dataset.quickOfferPrice);
+      if (!toId || !Number.isFinite(tileId) || !Number.isFinite(offerMoney) || offerMoney <= 0) return;
+      audio.playClick();
+      sendAction({
+        type: 'PROPOSE_TRADE',
+        offer: {
+          toId,
+          offerMoney,
+          offerTiles: [],
+          requestMoney: 0,
+          requestTiles: [tileId],
+          offerJailCards: 0,
+          requestJailCards: 0,
+        },
+      });
+      activeModal = null;
+      showToast(`Oferta enviada por $${offerMoney}.`, 'info', 'trade');
+      renderHudAndModal();
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-trade-owner]').forEach((btn) => {
     btn.addEventListener('click', () => {
       tradePartnerId = btn.dataset.tradeOwner;
@@ -3373,6 +3506,9 @@ function bindModalEvents(container: HTMLElement): void {
       lastEmoteChatId = '';
       unreadChatCount = 0;
       lastMyMoney = null;
+      lastSummaryRound = 0;
+      roundRentPaid = {};
+      roundBiggestMoment = null;
       activeModal = null;
       moving = handoff = false;
       profile = recordGameStart(profile);
@@ -3718,13 +3854,20 @@ function renderLobbyView(): void {
   }
 }
 
-function getModeHudSummary(s: GameState): { name: string; color: string; progress: string } {
+function getModeHudSummary(s: GameState): { name: string; color: string; progress: string; pct: number; goalLabel: string } {
   const m = MODE_DESCRIPTIONS.find((x) => x.id === s.config.mode) ?? MODE_DESCRIPTIONS[0];
   let progress = '';
+  let pct = 0;
+  let goalLabel = '';
   if (s.config.mode === 'coop') {
+    const target = Math.max(1, s.coopTarget);
+    pct = Math.min(100, Math.round((s.coopFund / target) * 100));
+    goalLabel = `Meta coop: $${s.coopFund}/$${s.coopTarget}`;
     progress = `$${s.coopFund}/$${s.coopTarget} · R${s.roundNumber}${s.config.maxRounds ? '/' + s.config.maxRounds : ''}`;
   } else if (s.config.maxRounds) {
     const left = Math.max(0, s.config.maxRounds - s.roundNumber + 1);
+    pct = Math.min(100, Math.round((s.roundNumber / Math.max(1, s.config.maxRounds)) * 100));
+    goalLabel = `Meta: Ronda ${s.roundNumber}/${s.config.maxRounds}`;
     progress = `R${s.roundNumber}/${s.config.maxRounds} · ${left} rest.`;
     if (s.config.mode === 'sprint') {
       progress += s.roundNumber >= 5 ? ' · Rentas ×2' : ' · ×2 en R5';
@@ -3734,9 +3877,15 @@ function getModeHudSummary(s: GameState): { name: string; color: string; progres
       progress += ` · +${(s.roundNumber - 1) * 10}%`;
     }
   } else {
+    const ownedCounts = s.players.filter((p) => !p.bankrupt).map((p) =>
+      Object.values(s.properties).filter((pr) => pr.ownerId === p.id).length,
+    );
+    const maxOwned = ownedCounts.length ? Math.max(...ownedCounts) : 0;
+    pct = Math.min(100, Math.round((maxOwned / 28) * 100));
+    goalLabel = `Meta dominio: ${maxOwned}/28`;
     progress = `Ronda ${s.roundNumber} · Sin límite`;
   }
-  return { name: m.name, color: m.color, progress };
+  return { name: m.name, color: m.color, progress, pct, goalLabel };
 }
 
 function renderHudAndModal(): void {
@@ -3787,6 +3936,9 @@ function renderHudAndModal(): void {
             ${pxIcon('gear', 19)}
           </button>
         </div>
+      </div>
+      <div class="hud-goal-bar" role="progressbar" aria-valuenow="${modeSummary.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(modeSummary.goalLabel)}" title="${esc(modeSummary.goalLabel)}">
+        <span class="hud-goal-fill" style="width:${modeSummary.pct}%;background:${modeSummary.color};"></span>
       </div>
 
       <div class="game-notices">

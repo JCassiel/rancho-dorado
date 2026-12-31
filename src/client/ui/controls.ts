@@ -1,4 +1,5 @@
 import { postcard } from './postcard';
+import { getQuickOfferPrice } from '../../shared/mapEvents';
 import {
   AVATARS,
   BANK_HOTELS,
@@ -588,8 +589,13 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       </div>
     `;
   } else if (owner && !owner.bankrupt && prop && prop.level === 0 && tile.price != null) {
+    const suggested = getQuickOfferPrice(tile.price, prop.mortgaged);
+    const canAffordOffer = (me?.money ?? 0) >= suggested && !state.pendingTrade;
     actions = `
       <div class="ap-buttons" style="margin-top:8px;">
+        <button type="button" class="btn btn-primary" data-quick-offer-tile="${tile.id}" data-quick-offer-owner="${owner.id}" data-quick-offer-price="${suggested}" ${canAffordOffer ? '' : 'disabled'} title="Enviar oferta rápida por $${suggested}">
+          ${pxIcon('coin', 16)} <span>Ofrecer $${suggested}</span>
+        </button>
         <button type="button" class="btn btn-gold" data-trade-owner="${owner.id}">
           ${pxIcon('trade', 18)} <span>Proponer trueque</span>
         </button>
