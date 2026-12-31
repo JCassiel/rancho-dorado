@@ -8,6 +8,7 @@ import type { AvatarId, BotDifficulty, ClientMessage, DealCardId, GameMode, Game
 import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth } from '../shared/engine';
+import { GAME_EMOTES, QUICK_EMOTES, QUICK_PHRASES, resolveReaction } from '../shared/emotes';
 import { LocalController, readLocalSave, type LocalSave } from './localController';
 import { GameSocket, clearSession, createRoom, loadSession, saveSession } from './network';
 import {
@@ -135,7 +136,6 @@ type ModalType =
   | 'plaza'
   | 'shop';
 
-const QUICK_EMOTES = ['👍', '😄', '🎉', '😅', '🤝', '😮'] as const;
 const DEFAULT_HOUSE_RULES: HouseRules = {
   freeParkingPot: false,
   doubleOnStart: false,
@@ -365,10 +365,10 @@ function showToast(msg: string, tone: 'info' | 'achievement' | 'good' = 'info', 
   deliver();
 }
 
-function showFloatingEmote(playerId: string, emoji: string): void {
+function showFloatingEmote(playerId: string, emoji: string, isPhrase = false): void {
   if (!fxLayerEl) return;
   const el = document.createElement('div');
-  el.className = 'emote-float';
+  el.className = isPhrase ? 'emote-float is-phrase' : 'emote-float';
   el.textContent = emoji;
   let placed = false;
   if (world3d) {
@@ -633,9 +633,10 @@ function handleIncomingState(nextState: GameState): void {
     if (prev && latestChat && latestChat.id !== lastEmoteChatId) {
       lastEmoteChatId = latestChat.id;
       const trimmed = latestChat.text.trim();
-      if ((QUICK_EMOTES as readonly string[]).includes(trimmed)) {
-        showFloatingEmote(latestChat.playerId, trimmed);
-        world3d?.setPlayerMood(latestChat.playerId, 'wave');
+      const reaction = resolveReaction(trimmed);
+      if (reaction) {
+        showFloatingEmote(latestChat.playerId, reaction.display, reaction.isPhrase);
+        world3d?.setPlayerMood(latestChat.playerId, reaction.mood);
         audio.playEmote();
       }
     }
@@ -3890,8 +3891,17 @@ function renderHudAndModal(): void {
           <button type="button" class="cam-ctrl-btn ${emotePopoverOpen ? 'is-fast-on' : ''}" id="btn-quick-emote" aria-expanded="${emotePopoverOpen}" aria-label="Enviar reacción rápida" title="Reacción rápida">
             <span aria-hidden="true">😄</span>
           </button>
-          ${emotePopoverOpen ? `<div class="quick-emote-popover" role="menu" aria-label="Reacciones rápidas">
-            ${QUICK_EMOTES.map((em) => `<button type="button" class="qep-btn" data-hud-emote="${esc(em)}" aria-label="Enviar ${esc(em)}">${esc(em)}</button>`).join('')}
+          ${emotePopoverOpen ? `<div class="quick-emote-popover" role="dialog" aria-label="Emotes y mensajes rápidos">
+            <div class="qep-head">
+              <span>Reacciones</span>
+              <button type="button" class="qep-close" id="btn-close-emote" aria-label="Cerrar reacciones">×</button>
+            </div>
+            <div class="qep-grid" role="group" aria-label="Emotes">
+              ${GAME_EMOTES.map((em) => `<button type="button" class="qep-btn" data-hud-emote="${esc(em.emoji)}" aria-label="Enviar ${esc(em.label)}" title="${esc(em.label)}">${esc(em.emoji)}</button>`).join('')}
+            </div>
+            <div class="qep-phrases" role="group" aria-label="Mensajes rápidos">
+              ${QUICK_PHRASES.map((p) => `<button type="button" class="qep-phrase-btn" data-hud-phrase="${esc(p.text)}" aria-label="Enviar mensaje: ${esc(p.text)}"><span aria-hidden="true">${esc(p.emoji)}</span> ${esc(p.text)}</button>`).join('')}
+            </div>
           </div>` : ''}
         </div>
       </div>
@@ -4054,11 +4064,24 @@ function renderHudAndModal(): void {
     emotePopoverOpen = !emotePopoverOpen;
     renderHudAndModal();
   });
+  hudLayerEl.querySelector('#btn-close-emote')?.addEventListener('click', () => {
+    audio.playClick();
+    emotePopoverOpen = false;
+    renderHudAndModal();
+  });
   hudLayerEl.querySelectorAll<HTMLButtonElement>('[data-hud-emote]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const em = btn.dataset.hudEmote ?? '';
       emotePopoverOpen = false;
       if (em) sendAction({ type: 'REACTION', emoji: em });
+      renderHudAndModal();
+    });
+  });
+  hudLayerEl.querySelectorAll<HTMLButtonElement>('[data-hud-phrase]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.hudPhrase ?? '';
+      emotePopoverOpen = false;
+      if (text) sendAction({ type: 'CHAT', text });
       renderHudAndModal();
     });
   });

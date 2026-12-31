@@ -5098,7 +5098,7 @@ html[data-contrast='high'] .hud-event-chip {
   text-align: center;
 }
 
-/* Quick Emote Popover */
+/* Quick Emote & Phrase Popover (v3.32.0) */
 .quick-emote-wrap {
   position: relative;
   display: inline-flex;
@@ -5107,36 +5107,198 @@ html[data-contrast='high'] .hud-event-chip {
 
 .quick-emote-popover {
   position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: min(292px, calc(100vw - 24px));
   display: flex;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 14px;
-  background: var(--cream);
-  border: 2.5px solid var(--wood);
-  box-shadow: 0 8px 20px rgba(32, 16, 6, 0.28);
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--cream, #fffdf8);
+  border: 2px solid rgba(73, 41, 29, 0.28);
+  box-shadow: 0 12px 28px rgba(24, 14, 6, 0.28);
   pointer-events: auto;
-  z-index: 80;
+  z-index: 90;
+  color: var(--ink, #2b1d12);
 }
 
-.qep-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1.5px solid var(--parchment-deep);
-  background: #fffaf0;
-  font-size: 18px;
+.qep-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  padding: 0 2px;
+}
+
+.qep-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: 1px solid rgba(73, 41, 29, 0.22);
+  background: rgba(73, 41, 29, 0.08);
+  color: inherit;
+  font-size: 16px;
   line-height: 1;
   display: grid;
   place-items: center;
   cursor: pointer;
 }
 
-.qep-btn:hover {
-  transform: scale(1.1);
+.qep-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
 }
+
+.qep-btn {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(73, 41, 29, 0.16);
+  background: #fffaf0;
+  font-size: 19px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-out-expo, ease), background 0.14s ease;
+}
+
+.qep-btn:hover,
+.qep-btn:focus-visible {
+  transform: scale(1.08);
+  background: #f5e6c8;
+  outline: none;
+}
+
+.qep-phrases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(73, 41, 29, 0.14);
+}
+
+.qep-phrase-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(73, 41, 29, 0.18);
+  background: rgba(255, 250, 240, 0.9);
+  color: #3a2618;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-out-expo, ease), background 0.14s ease;
+}
+
+.qep-phrase-btn:hover,
+.qep-phrase-btn:focus-visible {
+  background: #f2e0be;
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.emote-float.is-phrase {
+  font-size: 13px;
+  font-weight: 800;
+  padding: 5px 11px;
+  white-space: nowrap;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #2b1d12;
+}
+
+[data-theme='dark'] .quick-emote-popover {
+  background: #231f1b;
+  border-color: rgba(255, 232, 188, 0.24);
+  color: #f6efe2;
+}
+
+[data-theme='dark'] .qep-close {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme='dark'] .qep-btn {
+  background: #2e2924;
+  border-color: rgba(255, 232, 188, 0.16);
+}
+
+[data-theme='dark'] .qep-btn:hover,
+[data-theme='dark'] .qep-btn:focus-visible {
+  background: #3d352d;
+}
+
+[data-theme='dark'] .qep-phrases {
+  border-top-color: rgba(255, 232, 188, 0.14);
+}
+
+[data-theme='dark'] .qep-phrase-btn {
+  background: #2e2924;
+  border-color: rgba(255, 232, 188, 0.18);
+  color: #f6efe2;
+}
+
+[data-theme='dark'] .qep-phrase-btn:hover,
+[data-theme='dark'] .qep-phrase-btn:focus-visible {
+  background: #3f362d;
+}
+
+[data-theme='dark'] .emote-float {
+  background: rgba(35, 31, 27, 0.95);
+  border-color: rgba(255, 224, 152, 0.45);
+  color: #f6efe2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emote-float {
+    animation: emote-fade 1.6s ease forwards;
+  }
+  .qep-btn,
+  .qep-phrase-btn {
+    transition: none;
+  }
+}
+
+[data-reduced-motion='true'] .emote-float {
+  animation: emote-fade 1.6s ease forwards;
+}
+
+[data-reduced-motion='true'] .qep-btn,
+[data-reduced-motion='true'] .qep-phrase-btn {
+  transition: none;
+}
+
+@keyframes emote-fade {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (max-width: 600px) {
+  .quick-emote-popover {
+    position: fixed;
+    right: 12px;
+    left: auto;
+    bottom: 78px;
+    width: min(296px, calc(100vw - 24px));
+  }
+}
+
 
 /* Group Progress Box (Tile Inspector & My Properties) */
 .group-progress-box {
