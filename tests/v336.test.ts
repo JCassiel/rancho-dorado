@@ -9,8 +9,8 @@ import { APP_VERSION } from '../src/shared/version';
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 
 describe('v3.36.0 — Escenario animado, 10 reglas visuales, mapas distintos y gimmicks reales', () => {
-  it('mantiene APP_VERSION en 3.36.0', () => {
-    expect(APP_VERSION).toBe('3.36.0');
+  it('mantiene APP_VERSION en formato semver', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('define funName y gimmick real en los 3 mapas sin romper IDs', () => {

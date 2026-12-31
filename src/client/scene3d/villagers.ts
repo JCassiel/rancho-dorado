@@ -107,13 +107,13 @@ export class VillageCenter {
     if(city) for(const side of [-1,1]) for(let i=-3;i<=3;i++) {
       const x=i*2.9;
       for(const [a,b] of [[x,8.48*side],[8.48*side,x]]) {
-        border.box('#303455',a,.77,b,.08,1.5,.08);
-        border.box('#ffcd51',a,1.53,b,.21,.32,.21);
-        border.add(new THREE.ConeGeometry(.23,.22,4),'#273051',a,1.8,b);
+        border.box('#303455',a,.55,b,.08,1.1,.08);
+        border.box('#ffcd51',a,1.12,b,.19,.28,.19);
+        border.add(new THREE.ConeGeometry(.2,.18,4),'#273051',a,1.34,b);
       }
       for(let n=0;n<5;n++) {
         const c=['#fa5481','#ffaf17','#00bda9','#9b5ede','#ff6c41'][n];
-        border.box(c,x+n*.48-1,1.27+.04*(n-2)**2,side*8.48,.4,.33,.03);
+        border.box(c,x+n*.48-1,.95+.03*(n-2)**2,side*8.48,.38,.28,.03);
       }
     }
     // Crossed cobbled walks (quarry stone in Barrio del Comal), twin reflecting pools and striped market stalls.
@@ -160,8 +160,8 @@ export class VillageCenter {
         for(let i=0;i<4;i++) border.ball(i%2?'#f49027':'#ce3022',x-1+i*.64,1.12,z+1.46,.32);
         if (city) {
           // Tianguis café umbrella beside Barrio del Comal stalls
-          border.box('#5C341B', x - 1.8 * k, 1.0, z - 1.2 * j, 0.08, 2.0, 0.08);
-          border.add(new THREE.ConeGeometry(0.95, 0.42, 8), k * j > 0 ? '#F29F05' : '#D93D7A', x - 1.8 * k, 2.08, z - 1.2 * j);
+          border.box('#5C341B', x - 1.8 * k, 0.72, z - 1.2 * j, 0.08, 1.45, 0.08);
+          border.add(new THREE.ConeGeometry(0.85, 0.36, 8), k * j > 0 ? '#F29F05' : '#D93D7A', x - 1.8 * k, 1.52, z - 1.2 * j);
         }
       }
     }

@@ -11,8 +11,8 @@ describe('Corrección z-fighting de bordes v3.31.2', () => {
     const env = readFileSync(new URL('../src/client/scene3d/environment.ts', import.meta.url), 'utf8');
     expect(env).toContain('this.waterMesh.position.set(0, -0.82, 0);');
     expect(env).toContain('this.waterMat.polygonOffset = true;');
-    expect(env).toContain("art.box('#eed6a3', 0, -0.54, k * 34, 84, 0.44, 18);");
-    expect(env).toContain("art.box('#eed6a3', k * 34, -0.56, 0, 18, 0.4, 50);");
+    expect(env).toContain("art.box('#eed6a3', 0, -0.54, k * 37, 92, 0.44, 16);");
+    expect(env).toContain("art.box('#eed6a3', k * 37, -0.56, 0, 16, 0.4, 58);");
   });
 
   it('separa franjas interiores y piedras en VillageCenter para evitar parpadeo en los 3 mapas', () => {

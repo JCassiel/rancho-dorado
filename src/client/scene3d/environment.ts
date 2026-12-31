@@ -251,7 +251,7 @@ export class RanchEnvironment {
 
     // 5. Instanced trees, bushes & rocks outside board & roads
     const dummy = new THREE.Object3D();
-    const halfClear = BOARD_LAYOUT.span / 2 + 5.2;
+    const halfClear = BOARD_LAYOUT.span / 2 + 12.5;
     const isClearZone = (x: number, z: number) => {
       if (Math.abs(x) < halfClear && Math.abs(z) < halfClear) return false;
       // Keep crossroad axes open
@@ -265,11 +265,11 @@ export class RanchEnvironment {
     const pinePts: Array<{ x: number; z: number; s: number; rot: number }> = [];
     for (let i = 0; i < 240 && pinePts.length < 72; i++) {
       const angle = hash2(i, 1) * Math.PI * 2;
-      const dist = 36 + hash2(i, 2) * 52;
+      const dist = 44 + hash2(i, 2) * 48;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
       if (!isClearZone(x, z)) continue;
-      pinePts.push({ x, z, s: 0.85 + hash2(i, 3) * 0.85, rot: hash2(i, 4) * Math.PI * 2 });
+      pinePts.push({ x, z, s: 0.78 + hash2(i, 3) * 0.55, rot: hash2(i, 4) * Math.PI * 2 });
     }
 
     this.pineTrunks = new THREE.InstancedMesh(
@@ -310,11 +310,11 @@ export class RanchEnvironment {
     const leafPts: Array<{ x: number; z: number; s: number; rot: number }> = [];
     for (let i = 0; i < 200 && leafPts.length < 36; i++) {
       const angle = hash2(i, 11) * Math.PI * 2;
-      const dist = 33 + hash2(i, 12) * 44;
+      const dist = 42 + hash2(i, 12) * 42;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
       if (!isClearZone(x, z)) continue;
-      leafPts.push({ x, z, s: 0.9 + hash2(i, 13) * 0.65, rot: hash2(i, 14) * Math.PI * 2 });
+      leafPts.push({ x, z, s: 0.8 + hash2(i, 13) * 0.45, rot: hash2(i, 14) * Math.PI * 2 });
     }
     this.leafTrunks = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.26, 0.4, 2.3, 6),
@@ -454,95 +454,94 @@ export class RanchEnvironment {
 
     // Flat warm quarry-stone urban ground spanning well past the board
     art.box('#c7b49e', 0, -1.02, 0, 260, 0.36, 260);
-    // Darker asphalt perimeter avenue loop framing all 4 sides of the board
-    const roadR = 26.8;
-    const roadW = 6.2;
+    // Darker asphalt perimeter avenue loop strictly outside the playable board plinth (±29.7)
+    const roadR = 35.5;
+    const roadW = 5.4;
     for (const k of [-1, 1]) {
       art.box('#454a5c', 0, -0.78, k * roadR, roadR * 2 + roadW, 0.14, roadW);
       art.box('#454a5c', k * roadR, -0.78, 0, roadW, 0.14, roadR * 2 - roadW);
       // White dashed lane markings
-      for (let i = -22; i <= 22; i += 4.4) {
+      for (let i = -30; i <= 30; i += 4.6) {
         art.box('#f7f2e4', i, -0.7, k * roadR, 1.9, 0.03, 0.24);
         art.box('#f7f2e4', k * roadR, -0.7, i, 0.24, 0.03, 1.9);
       }
       // Crisp crosswalk zebra stripes near the center of each avenue
-      for (let z = -2.2; z <= 2.2; z += 1.1) {
-        art.box('#fffdf7', -1.8, -0.69, k * roadR + z, 2.2, 0.03, 0.55);
-        art.box('#fffdf7', k * roadR + z, -0.69, -1.8, 0.55, 0.03, 2.2);
+      for (let z = -1.9; z <= 1.9; z += 0.95) {
+        art.box('#fffdf7', -1.8, -0.69, k * roadR + z, 2.2, 0.03, 0.48);
+        art.box('#fffdf7', k * roadR + z, -0.69, -1.8, 0.48, 0.03, 2.2);
       }
     }
 
-    // 16 colorful Mexican urban buildings around the outer block
+    // 16 colorful Mexican urban buildings — compact and set far back (±51.5) so they never block tiles or cards
     const bColors = ['#d95d39', '#2b6ea3', '#e8a838', '#cf5c78', '#2f9b86', '#e67d4f', '#f4e3c6', '#6e529b'];
     const spots: Array<[number, number, number, number, number]> = [];
-    for (let i = -21; i <= 21; i += 14) {
-      spots.push([i, -38.5, 9.2, 7.2 + Math.abs(i % 6) * 1.1, 7.6]);
-      spots.push([i, 38.5, 9.2, 6.8 + Math.abs((i + 3) % 5) * 1.2, 7.6]);
-      spots.push([-38.5, i, 7.6, 7.6 + Math.abs((i + 2) % 6) * 1.0, 9.2]);
-      spots.push([38.5, i, 7.6, 6.4 + Math.abs((i + 4) % 5) * 1.3, 9.2]);
+    const buildRing = 51.5;
+    for (const i of [-30, -10, 10, 30]) {
+      spots.push([i, -buildRing, 6.4, 3.6 + Math.abs(i % 5) * 0.45, 5.2]);
+      spots.push([i, buildRing, 6.4, 3.4 + Math.abs((i + 3) % 5) * 0.45, 5.2]);
+      spots.push([-buildRing, i, 5.2, 3.8 + Math.abs((i + 2) % 5) * 0.4, 6.4]);
+      spots.push([buildRing, i, 5.2, 3.5 + Math.abs((i + 4) % 5) * 0.45, 6.4]);
     }
     spots.forEach(([x, z, w, h, d], idx) => {
       const col = bColors[idx % bColors.length];
       art.box(col, x, h / 2 - 0.84, z, w, h, d);
       // Cornice roof rim
-      art.box('#f5ead6', x, h - 0.65, z, w + 0.55, 0.45, d + 0.55);
-      // Warm glowing windows facing the board
+      art.box('#f5ead6', x, h - 0.72, z, w + 0.42, 0.34, d + 0.42);
+      // Warm glowing windows facing the board (single tidy row for the lower facade)
       const winCount = 2;
       for (let wi = 0; wi < winCount; wi++) {
-        const off = (wi - 0.5) * 2.8;
+        const off = (wi - 0.5) * 2.1;
         if (Math.abs(z) > Math.abs(x)) {
           const faceZ = z < 0 ? z + d / 2 + 0.08 : z - d / 2 - 0.08;
-          art.box('#ffe599', x + off, h * 0.55, faceZ, 1.35, 1.5, 0.14);
-          art.box('#ffe599', x + off, h * 0.22, faceZ, 1.35, 1.5, 0.14);
+          art.box('#ffe599', x + off, h * 0.52 - 0.25, faceZ, 1.05, 1.0, 0.12);
         } else {
           const faceX = x < 0 ? x + w / 2 + 0.08 : x - w / 2 - 0.08;
-          art.box('#ffe599', faceX, h * 0.55, z + off, 0.14, 1.5, 1.35);
-          art.box('#ffe599', faceX, h * 0.22, z + off, 0.14, 1.5, 1.35);
+          art.box('#ffe599', faceX, h * 0.52 - 0.25, z + off, 0.12, 1.0, 1.05);
         }
       }
       // Colorful street awning at ground level
       const awnCol = idx % 2 === 0 ? '#fff5dc' : '#f4b942';
       if (Math.abs(z) > Math.abs(x)) {
-        art.box(awnCol, x, 1.1, z < 0 ? z + d / 2 + 0.65 : z - d / 2 - 0.65, w * 0.72, 0.28, 1.3);
+        art.box(awnCol, x, 0.72, z < 0 ? z + d / 2 + 0.52 : z - d / 2 - 0.52, w * 0.72, 0.22, 1.0);
       } else {
-        art.box(awnCol, x < 0 ? x + w / 2 + 0.65 : x - w / 2 - 0.65, 1.1, z, 1.3, 0.28, d * 0.72);
+        art.box(awnCol, x < 0 ? x + w / 2 + 0.52 : x - w / 2 - 0.52, 0.72, z, 1.0, 0.22, d * 0.72);
       }
     });
 
-    // 4 corner traffic lights (semáforos) + street lamps (farolas) + Talavera planters
+    // 4 corner traffic lights (semáforos) + street lamps (farolas) + Talavera planters outside the avenue
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const tx = sx * 22.8;
-        const tz = sz * 22.8;
-        art.box('#2c3242', tx, 1.8, tz, 0.28, 4.4, 0.28);
-        art.box('#1f232e', tx, 3.65, tz, 0.62, 1.55, 0.52);
-        art.ball('#ef4444', tx, 4.08, tz + sz * 0.28, 0.18);
-        art.ball('#facc15', tx, 3.65, tz + sz * 0.28, 0.18);
-        art.ball('#22c55e', tx, 3.22, tz + sz * 0.28, 0.18);
-        // Talavera urban planter beside each corner
-        const px = sx * 31.6;
-        const pz = sz * 31.6;
-        art.box('#2b5fa3', px, 0.0, pz, 1.5, 1.1, 1.5);
-        art.box('#f8f2e4', px, 0.52, pz, 1.66, 0.2, 1.66);
-        art.ball('#3c9454', px, 1.15, pz, 0.85);
+        const tx = sx * 39.6;
+        const tz = sz * 39.6;
+        art.box('#2c3242', tx, 0.65, tz, 0.24, 2.9, 0.24);
+        art.box('#1f232e', tx, 2.15, tz, 0.54, 1.15, 0.44);
+        art.ball('#ef4444', tx, 2.45, tz + sz * 0.24, 0.14);
+        art.ball('#facc15', tx, 2.15, tz + sz * 0.24, 0.14);
+        art.ball('#22c55e', tx, 1.85, tz + sz * 0.24, 0.14);
+        // Talavera urban planter beside each outer corner
+        const px = sx * 41.2;
+        const pz = sz * 41.2;
+        art.box('#2b5fa3', px, -0.2, pz, 1.35, 0.95, 1.35);
+        art.box('#f8f2e4', px, 0.26, pz, 1.5, 0.18, 1.5);
+        art.ball('#3c9454', px, 0.82, pz, 0.72);
       }
     }
     for (const k of [-1, 1]) {
-      for (const p of [-12, 0, 12]) {
-        art.box('#303448', p, 1.3, k * 31.4, 0.22, 3.8, 0.22);
-        art.ball('#ffe07d', p, 3.3, k * 31.4, 0.36);
-        art.box('#303448', k * 31.4, 1.3, p, 0.22, 3.8, 0.22);
-        art.ball('#ffe07d', k * 31.4, 3.3, p, 0.36);
+      for (const p of [-22, 0, 22]) {
+        art.box('#303448', p, 0.45, k * 39.2, 0.2, 2.5, 0.2);
+        art.ball('#ffe07d', p, 1.85, k * 39.2, 0.3);
+        art.box('#303448', k * 39.2, 0.45, p, 0.2, 2.5, 0.2);
+        art.ball('#ffe07d', k * 39.2, 1.85, p, 0.3);
       }
     }
     g.add(art.bake());
 
-    // 4 moving low-poly cars / delivery truck orbiting the asphalt avenue
+    // 4 moving low-poly cars / delivery truck orbiting the outer asphalt avenue
     const carSpecs = [
-      { color: '#e63946', cab: '#fff5e4', offset: 0.0, speed: 0.095, radius: roadR - 1.35, truck: false },
-      { color: '#f4b942', cab: '#2b2d42', offset: 0.25, speed: 0.088, radius: roadR + 1.35, truck: false },
-      { color: '#2a9d8f', cab: '#fffdf7', offset: 0.52, speed: 0.092, radius: roadR - 1.35, truck: false },
-      { color: '#f77f00', cab: '#fff8e6', offset: 0.76, speed: 0.072, radius: roadR + 1.35, truck: true },
+      { color: '#e63946', cab: '#fff5e4', offset: 0.0, speed: 0.082, radius: roadR - 1.25, truck: false },
+      { color: '#f4b942', cab: '#2b2d42', offset: 0.25, speed: 0.075, radius: roadR + 1.25, truck: false },
+      { color: '#2a9d8f', cab: '#fffdf7', offset: 0.52, speed: 0.078, radius: roadR - 1.25, truck: false },
+      { color: '#f77f00', cab: '#fff8e6', offset: 0.76, speed: 0.064, radius: roadR + 1.25, truck: true },
     ];
     for (const spec of carSpecs) {
       const vg = new THREE.Group();
@@ -571,20 +570,20 @@ export class RanchEnvironment {
     const art = new Diorama();
     // Non-coplanar sandy outer beach ring framing the board (strictly separated from ocean y=-0.82 and plinth)
     for (const k of [-1, 1]) {
-      art.box('#eed6a3', 0, -0.54, k * 34, 84, 0.44, 18);
-      art.box('#eed6a3', k * 34, -0.56, 0, 18, 0.4, 50);
+      art.box('#eed6a3', 0, -0.54, k * 37, 92, 0.44, 16);
+      art.box('#eed6a3', k * 37, -0.56, 0, 16, 0.4, 58);
     }
-    // 12 tall coastal palm trees
+    // 12 coastal palm trees pushed back from the playable tiles
     const palms: Array<[number, number]> = [
-      [-31, -28], [-12, -31], [12, -31], [31, -28],
-      [-31, 28], [-12, 31], [12, 31], [31, 28],
-      [-34, -10], [-34, 10], [34, -10], [34, 10],
+      [-41, -38], [-14, -41], [14, -41], [41, -38],
+      [-41, 38], [-14, 41], [14, 41], [41, 38],
+      [-44, -12], [-44, 12], [44, -12], [44, 12],
     ];
     for (const [px, pz] of palms) {
-      art.box('#8d5b34', px, 2.2, pz, 0.55, 4.6, 0.55);
+      art.box('#8d5b34', px, 1.75, pz, 0.5, 3.8, 0.5);
       for (let f = 0; f < 5; f++) {
         const ang = (f * Math.PI * 2) / 5;
-        art.box('#2e9e5b', px + Math.cos(ang) * 1.45, 4.6, pz + Math.sin(ang) * 1.45, 2.6, 0.24, 0.72, 0, ang);
+        art.box('#2e9e5b', px + Math.cos(ang) * 1.35, 3.85, pz + Math.sin(ang) * 1.35, 2.4, 0.22, 0.68, 0, ang);
       }
     }
     // 4 wooden docks extending into the turquoise sea + 4 anchored sailboats
