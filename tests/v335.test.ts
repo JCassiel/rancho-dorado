@@ -6,8 +6,8 @@ import { MODE_DESCRIPTIONS } from '../src/shared/content';
 import { APP_VERSION } from '../src/shared/version';
 
 describe('v3.35.0 — Vista previa 3D real de mapas, diorama visual de reglas y escritorio ancho', () => {
-  it('mantiene APP_VERSION en 3.35.0', () => {
-    expect(APP_VERSION).toBe('3.35.0');
+  it('mantiene APP_VERSION en formato semver', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('genera mini escena SVG y frase "Ideal" para los 11 modos', () => {

@@ -32,16 +32,18 @@ export class VillageCenter {
   private lastPlaqueKey = '';
   private maxAnisotropy = 8;
   private isCosta = false;
+  private isCity = false;
 
   constructor(maxAnisotropy = 8, mapOrCity: boolean | 'valle' | 'mexico' | 'costa' = false) {
     this.maxAnisotropy = maxAnisotropy;
     const city = mapOrCity === true || mapOrCity === 'mexico';
     const costa = mapOrCity === 'costa';
     this.isCosta = costa;
+    this.isCity = city;
 
     // Soft flat felt inner surface spanning between the 4 property card rows
     this.groundMat = new THREE.MeshStandardMaterial({
-      color: costa ? '#eed8a8' : '#a5ce67',
+      color: costa ? '#eed8a8' : city ? '#d8cab8' : '#a5ce67',
       roughness: 0.96,
     });
     const ground = new THREE.Mesh(new THREE.BoxGeometry(22.1, 0.34, 22.1), this.groundMat);
@@ -52,30 +54,53 @@ export class VillageCenter {
     // A worn path, tiny daisies and hedges along the four inner edges.
     const border=new Diorama()
     for(const k of [-1,1]){
-      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',0,.045,k*9.65,21.68,.04,2.31)
-      border.box(costa?'#1d7f96':city?'#656881':'#e6bb79',k*9.65,.055,0,2.31,.04,17)
+      border.box(costa?'#1d7f96':city?'#4f5468':'#e6bb79',0,.045,k*9.65,21.68,.04,2.31)
+      border.box(costa?'#1d7f96':city?'#4f5468':'#e6bb79',k*9.65,.055,0,2.31,.04,17)
       for(let i=-8;i<=8;i++){
         const t=i*1.23
         border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',t,.09,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)
         if(Math.abs(i)<7)border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',k*9.65,.09,t,.43,.02,.75,0,Math.sin(i)*.21)
       }
-      for(let j=-17;j<=17;j++){
-        const t=j*.45
-        for(const [x,z] of [[t,k*8.05],[k*8.05,t]]){
-          const r=.24+.11*Math.cos(j*1.4)
-          border.ball(j%2?'#48883a':'#669e34',x,.11,z,r)
-          if(j%3===0){
-            for(let n=0;n<5;n++)border.ball(j%2?'#fffbe0':'#ff9b74',x+.1*Math.cos(n*1.257),.21+r,z+.1*Math.sin(n*1.257),.083)
-            border.ball('#ffbd1f',x,.25+r,z,.078)
-          }
+      if (city) {
+        // White urban crosswalk zebra bars on inner asphalt ring
+        for (let z = -0.8; z <= 0.8; z += 0.52) {
+          border.box('#fffdf7', -2.4, .095, k * 9.65 + z, 1.15, .025, .28);
+          border.box('#fffdf7', k * 9.65 + z, .095, 2.4, .28, .025, 1.15);
         }
       }
+      if (!city) {
+        for(let j=-17;j<=17;j++){
+          const t=j*.45
+          for(const [x,z] of [[t,k*8.05],[k*8.05,t]]){
+            const r=.24+.11*Math.cos(j*1.4)
+            border.ball(j%2?'#48883a':'#669e34',x,.11,z,r)
+            if(j%3===0){
+              for(let n=0;n<5;n++)border.ball(j%2?'#fffbe0':'#ff9b74',x+.1*Math.cos(n*1.257),.21+r,z+.1*Math.sin(n*1.257),.083)
+              border.ball('#ffbd1f',x,.25+r,z,.078)
+            }
+          }
+        }
+      } else {
+        // Low urban stone curb with Talavera accents
+        border.box('#a89b8c', 0, .14, k * 8.15, 16.2, .22, .34);
+        border.box('#a89b8c', k * 8.15, .14, 0, .34, .22, 16.2);
+      }
       for(const n of [-1,1]){
-        for(const [x,z,h] of [[7,6.82,1.02],[5.92,7.12,.61],[7.25,5.8,.68]]){
-          border.box('#805039',x*k,h*.5,z*n,.26,h,.26)
-          border.ball('#45883d',x*k,h,z*n,h*.78)
-          border.ball('#86b93e',x*k,h*1.34,z*n,h*.62)
-          for(let i=-1;i<=1;i++) border.ball('#f74e31',x*k+i*h*.48,h*1.25+Math.sin(i)*.19,z*n+h*.59,.125)
+        if (city) {
+          // Urban Talavera planters instead of country apple trees
+          for (const [x, z] of [[7, 6.82], [5.85, 7.05]]) {
+            border.box('#285D96', x * k, 0.28, z * n, 0.72, 0.52, 0.72);
+            border.box('#FFF5DE', x * k, 0.54, z * n, 0.8, 0.08, 0.8);
+            border.ball('#3C9454', x * k, 0.82, z * n, 0.36);
+            border.ball(n > 0 ? '#E94E77' : '#F6B93B', x * k + 0.14, 1.04, z * n, 0.14);
+          }
+        } else {
+          for(const [x,z,h] of [[7,6.82,1.02],[5.92,7.12,.61],[7.25,5.8,.68]]){
+            border.box('#805039',x*k,h*.5,z*n,.26,h,.26)
+            border.ball('#45883d',x*k,h,z*n,h*.78)
+            border.ball('#86b93e',x*k,h*1.34,z*n,h*.62)
+            for(let i=-1;i<=1;i++) border.ball('#f74e31',x*k+i*h*.48,h*1.25+Math.sin(i)*.19,z*n+h*.59,.125)
+          }
         }
       }
     }
@@ -118,7 +143,7 @@ export class VillageCenter {
       for (const j of [-1,1]) {
         if (costa) continue;
         const x=4.72*k, z=4.5*j;
-        if (j < 0 && (!city || k < 0)) {
+        if (j < 0 && !city) {
           ranchYard(border,x,z,k<0);
           if (k < 0) {
             this.millBlades = createMillBlades(x - 1.32, 2.74, z + 0.94);
@@ -133,10 +158,10 @@ export class VillageCenter {
           border.ball(color,x+i*.57,1.66,z+1.6,.32);
         }
         for(let i=0;i<4;i++) border.ball(i%2?'#f49027':'#ce3022',x-1+i*.64,1.12,z+1.46,.32);
-        if (city && j > 0) {
+        if (city) {
           // Tianguis café umbrella beside Barrio del Comal stalls
-          border.box('#5C341B', x - 1.8 * k, 1.0, z - 1.2, 0.08, 2.0, 0.08);
-          border.add(new THREE.ConeGeometry(0.95, 0.42, 8), k > 0 ? '#F29F05' : '#D93D7A', x - 1.8 * k, 2.08, z - 1.2);
+          border.box('#5C341B', x - 1.8 * k, 1.0, z - 1.2 * j, 0.08, 2.0, 0.08);
+          border.add(new THREE.ConeGeometry(0.95, 0.42, 8), k * j > 0 ? '#F29F05' : '#D93D7A', x - 1.8 * k, 2.08, z - 1.2 * j);
         }
       }
     }
@@ -389,6 +414,30 @@ export class VillageCenter {
         }
         this.group.add(coast.bake());
       }
+      // Farm animals strolling along the visible inner dirt ring in Valle del Agave
+      if (!this.isCosta && !this.isCity) {
+        const animalSpecs: Array<{ kind: 'cow' | 'pig' | 'sheep' | 'hen'; waypoints: Array<[number, number]>; speed: number; scale: number }> = [
+          { kind: 'cow', waypoints: [[-6.8, 9.55], [6.8, 9.55], [6.8, 9.15], [-6.8, 9.15]], speed: 0.11, scale: 1.55 },
+          { kind: 'pig', waypoints: [[6.8, -9.55], [-6.8, -9.55], [-6.8, -9.15], [6.8, -9.15]], speed: 0.15, scale: 1.4 },
+          { kind: 'sheep', waypoints: [[9.55, -6.2], [9.55, 6.2], [9.15, 6.2], [9.15, -6.2]], speed: 0.13, scale: 1.4 },
+          { kind: 'hen', waypoints: [[-9.55, 5.8], [-9.55, -5.8], [-9.15, -5.8], [-9.15, 5.8]], speed: 0.22, scale: 1.3 },
+        ];
+        animalSpecs.forEach((a, i) => {
+          const g = createFarmAnimal(a.kind);
+          g.scale.setScalar(a.scale);
+          g.position.set(a.waypoints[0][0], 0.08, a.waypoints[0][1]);
+          this.group.add(g);
+          this.chibis.push({
+            group: g,
+            waypoints: a.waypoints,
+            speed: a.speed,
+            progress: i * 0.72,
+            phase: i * 1.9,
+            isCritter: true,
+          });
+        });
+      }
+
       specs.forEach((s, i) => {
         const g = s.isCart ? createVendorCart(s.palette) : createChibiNpc(s.palette, s.isCritter);
         g.scale.setScalar(s.scale);
@@ -560,6 +609,42 @@ function createVendorCart(palette: { body: string; head: string; accent: string 
   d.box('#6b4f35', 0, 0.65, 0, 0.05, 0.55, 0.05);
   d.add(new THREE.ConeGeometry(0.42, 0.18, 6), palette.head, 0, 0.96, 0);
   for (const wx of [-0.24, 0.24]) d.add(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 8), '#3b2b20', wx, 0.11, 0.18);
+  g.add(d.bake());
+  return g;
+}
+
+function createFarmAnimal(kind: 'cow' | 'pig' | 'sheep' | 'hen'): THREE.Group {
+  const g = new THREE.Group();
+  const d = new Diorama();
+  if (kind === 'cow') {
+    d.box('#fffaf0', 0, 0.28, 0, 0.34, 0.26, 0.52);
+    d.box('#2b2623', 0.08, 0.32, -0.06, 0.2, 0.2, 0.22);
+    d.box('#2b2623', -0.1, 0.26, 0.14, 0.18, 0.16, 0.18);
+    d.box('#fffaf0', 0, 0.38, 0.32, 0.26, 0.24, 0.24);
+    d.box('#f2b6b6', 0, 0.32, 0.45, 0.22, 0.12, 0.08);
+    for (const lx of [-0.11, 0.11]) {
+      for (const lz of [-0.18, 0.18]) d.box('#3b332f', lx, 0.1, lz, 0.08, 0.2, 0.08);
+    }
+  } else if (kind === 'pig') {
+    d.box('#f7a8b8', 0, 0.2, 0, 0.28, 0.22, 0.4);
+    d.ball('#f7a8b8', 0, 0.24, 0.22, 0.13);
+    d.box('#e57a92', 0, 0.21, 0.34, 0.14, 0.1, 0.06);
+    for (const lx of [-0.09, 0.09]) {
+      for (const lz of [-0.13, 0.13]) d.box('#e57a92', lx, 0.08, lz, 0.07, 0.14, 0.07);
+    }
+  } else if (kind === 'sheep') {
+    d.ball('#fffdf7', 0, 0.26, 0, 0.22);
+    d.ball('#f5efe0', -0.1, 0.25, -0.1, 0.16);
+    d.ball('#3b332f', 0, 0.3, 0.24, 0.12);
+    for (const lx of [-0.09, 0.09]) {
+      for (const lz of [-0.12, 0.12]) d.box('#3b332f', lx, 0.09, lz, 0.06, 0.18, 0.06);
+    }
+  } else {
+    d.ball('#fffaf0', 0, 0.18, 0, 0.15);
+    d.ball('#fffaf0', 0, 0.3, 0.1, 0.1);
+    d.box('#e03e36', 0, 0.39, 0.1, 0.06, 0.08, 0.12);
+    d.box('#f4a226', 0, 0.29, 0.2, 0.06, 0.05, 0.09);
+  }
   g.add(d.bake());
   return g;
 }

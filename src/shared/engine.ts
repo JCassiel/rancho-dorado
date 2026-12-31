@@ -480,10 +480,22 @@ export function groupHasImprovements(state: GameState, group: NonNullable<Tile['
 }
 
 export const HARVEST_PER_LEVEL = 10;
+export const FERRY_PASS_BONUS = 25;
+
 export function harvestIncome(state: GameState, owner: string): number {
-  if (state.config.map === 'mexico') return 0;
+  if (state.config.map === 'mexico' || state.config.map === 'costa') return 0;
   return Object.values(state.properties).reduce((sum,p) =>
     sum + (p.ownerId === owner && !p.mortgaged ? p.level * HARVEST_PER_LEVEL : 0), 0);
+}
+
+export function portFerryIncome(state: GameState, owner: string): number {
+  if (state.config.map !== 'costa') return 0;
+  const tiles = tilesFor('costa');
+  return Object.entries(state.properties).reduce((sum, [idStr, p]) => {
+    if (p.ownerId !== owner || p.mortgaged) return sum;
+    const t = tiles[Number(idStr)];
+    return sum + (t?.type === 'station' ? FERRY_PASS_BONUS : 0);
+  }, 0);
 }
 
 function awardDealCard(state: GameState, player: Player, rng?: RngFn): void {
@@ -505,6 +517,12 @@ function awardPlazaPass(state: GameState, player: Player, landedExactly = false,
   player.money += amount;
   player.stats.timesPassedStart += 1;
   collectHarvest(state, player);
+  const ferryBonus = portFerryIncome(state, player.id);
+  if (ferryBonus > 0) {
+    player.money += ferryBonus;
+    recordMoneyEvent(state, player.id, ferryBonus, 'Brisa de Ferry', 'start', { tileId: 0 });
+    addLog(state, `⛵ ${player.name} cobró $${ferryBonus} de brisa portuaria por sus ferrys.`, 'good');
+  }
   const startName = tilesFor(state.config.map)[0]?.name ?? 'Plaza del Gallo';
   const reason = doubleBonus
     ? 'Caída exacta en Salida (×2)'

@@ -3619,8 +3619,12 @@ function applyMapPreviewInPlace(next: 'valle' | 'mexico' | 'costa', playSfx = fa
   if (showcase) showcase.style.setProperty('--map-accent', mapDef.accent);
   const badge = root.querySelector<HTMLElement>('#mf-map-badge');
   if (badge) badge.textContent = mapDef.badge;
+  const fun = root.querySelector<HTMLElement>('#mf-map-fun');
+  if (fun) fun.textContent = mapDef.funName;
   const title = root.querySelector<HTMLElement>('#mf-map-title');
   if (title) title.textContent = mapDef.name;
+  const gimmick = root.querySelector<HTMLElement>('#mf-map-gimmick');
+  if (gimmick) gimmick.innerHTML = `<strong>Efecto real:</strong> ${esc(mapDef.gimmick)}`;
   const syn = root.querySelector<HTMLElement>('#mf-map-synopsis');
   if (syn) syn.textContent = mapDef.synopsis;
   const meta = root.querySelector<HTMLElement>('#mf-map-meta');
@@ -4245,9 +4249,10 @@ function renderLobbyView(): void {
       },
       onMfMapNext: () => {
         selectedMap = menuFlow.focusedMap;
+        const mDef = MAP_CATALOG.find((m) => m.id === selectedMap) ?? MAP_CATALOG[0];
         audio.unlock();
         audio.playConfirmStamp();
-        mfFlashStamp(`✓ ${selectedMap === 'costa' ? 'Puerto Brisa' : selectedMap === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'}`);
+        mfFlashStamp(`✓ ${mDef.funName}`);
         mfTransition('rules', 'forward');
       },
       onMfRuleMode: (mode) => {

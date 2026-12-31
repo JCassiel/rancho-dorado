@@ -999,15 +999,19 @@ export interface MapCatalogItem {
   bgFrom: string;
   bgTo: string;
   badge: string;
+  funName: string;
+  gimmick: string;
 }
 
 export const MAP_CATALOG: MapCatalogItem[] = [
   {
     id: 'valle',
     name: 'Valle del Agave',
+    funName: 'Rancho Relajo',
     shortName: 'Valle',
-    synopsis: 'Huertos, haciendas y cosecha extra al pasar por la Plaza del Gallo.',
-    vibe: 'Campo soleado',
+    synopsis: 'Cultivos, granero, molino y animales de granja en el corazón del valle.',
+    gimmick: 'Cosecha de Salida: cobras +$10 extra por cada mejora en tus fincas al pasar por Salida.',
+    vibe: 'Granja soleada',
     pace: 'Equilibrado',
     players: '2–6 jug.',
     accent: '#2e8b57',
@@ -1018,9 +1022,11 @@ export const MAP_CATALOG: MapCatalogItem[] = [
   {
     id: 'mexico',
     name: 'Barrio del Comal',
+    funName: 'Avenida del Antojo',
     shortName: 'Barrio',
-    synopsis: 'Locales de esquina, antojitos y bono de $75 cada tres compras.',
-    vibe: 'Pueblo festivo',
+    synopsis: 'Calles con semáforos, toldos, papel picado, puestos y coches rodando.',
+    gimmick: 'Bono de Esquina: cada 3 locales que compres te da +$75 de pilón al instante.',
+    vibe: 'Ciudad festiva',
     pace: 'Ágil',
     players: '2–6 jug.',
     accent: '#d95d39',
@@ -1031,8 +1037,10 @@ export const MAP_CATALOG: MapCatalogItem[] = [
   {
     id: 'costa',
     name: 'Puerto Brisa',
+    funName: 'Bahía Chiringuito',
     shortName: 'Puerto',
-    synopsis: 'Palapas, muelles, faros y ferrys bajo la brisa turquesa del malecón.',
+    synopsis: 'Palapas, faro, veleros y muelles sobre el mar turquesa.',
+    gimmick: 'Brisa de Ferry: cobras +$25 extra por cada Ferry propio al pasar por Malecón Salida.',
     vibe: 'Costa tropical',
     pace: 'Estratégico',
     players: '2–6 jug.',

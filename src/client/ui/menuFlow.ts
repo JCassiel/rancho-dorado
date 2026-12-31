@@ -1,5 +1,5 @@
 import { AVATARS, MAP_CATALOG, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, getAvatarGender, roster } from '../../shared/board';
-import { MODE_DESCRIPTIONS, MODE_GROUPS, PRO_FEATURE_TOGGLES } from '../../shared/content';
+import { MODE_DESCRIPTIONS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import type { AvatarId, BotDifficulty, GameMode, HouseRules, MapId } from '../../shared/types';
 import { isAvatarUnlocked, type PlayerProfile } from '../progression';
 import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
@@ -478,40 +478,88 @@ function renderCharacterStep(opts: MenuFlowOptions): string {
   const filter = flow.genderFilter;
   const visibleRoster = filter === 'all' ? fullRoster : fullRoster.filter((a) => getAvatarGender(a) === filter);
 
-  // Substep for Local: first choose how many players (2-6)
+  // Substep for Local: first choose how many players (2-6) with live animated party stage
   if (flow.playBranch === 'local' && flow.localSubstep === 'count') {
     const maxBots = Math.max(0, MAX_PLAYERS - opts.sharedHumanCount);
     const safeBots = Math.min(opts.sharedBotCount, maxBots);
+    const totalParty = opts.sharedHumanCount + safeBots;
+    const usedAvatars = new Set<string>();
+    const partyColors = ['#d97706', '#2563eb', '#16a34a', '#dc2626', '#7c3aed', '#0891b2'];
+    const humanCards = Array.from({ length: opts.sharedHumanCount }, (_, i) => {
+      const entry = opts.sharedPlayers[i];
+      const avId = entry?.avatar || fullRoster[i % fullRoster.length].id;
+      usedAvatars.add(avId);
+      const avDef = fullRoster.find((a) => a.id === avId) ?? fullRoster[i % fullRoster.length];
+      const color = partyColors[i % partyColors.length];
+      const label = entry?.name?.trim() || `Jugador ${i + 1}`;
+      return `
+        <div class="mf-party-actor is-human" style="--actor-color:${color}; --stagger-i:${i};">
+          <span class="mf-pa-tag">J${i + 1}</span>
+          <div class="mf-pa-figure">${pxPortrait(avDef.id, 66)}</div>
+          <strong class="mf-pa-name">${esc(label)}</strong>
+          <small class="mf-pa-role">${esc(avDef.name)}</small>
+        </div>
+      `;
+    });
+    const botPool = fullRoster.filter((a) => !usedAvatars.has(a.id));
+    const botCards = Array.from({ length: safeBots }, (_, b) => {
+      const avDef = botPool[b % botPool.length] ?? fullRoster[(opts.sharedHumanCount + b) % fullRoster.length];
+      return `
+        <div class="mf-party-actor is-bot" style="--actor-color:#4f7999; --stagger-i:${opts.sharedHumanCount + b};">
+          <span class="mf-pa-tag is-ai">IA</span>
+          <div class="mf-pa-figure">${pxPortrait(avDef.id, 66)}</div>
+          <strong class="mf-pa-name">${esc(avDef.name)}</strong>
+          <small class="mf-pa-role">Vecino IA</small>
+        </div>
+      `;
+    });
     return `
       <section class="mf-step mf-step-character mf-local-count" aria-label="¿Cuántos juegan aquí?">
-        <div class="mf-step-heading">
-          <h2>¿Cuántos juegan aquí?</h2>
-          <p>Elige entre 2 y 6 personas. Después cada una escoge su personaje y nombre.</p>
-        </div>
-        <div class="mf-count-card">
-          <div class="mf-count-row" role="group" aria-label="Número de jugadores humanos">
-            ${[2, 3, 4, 5, 6].map((n, i) => `
-              <button type="button" class="mf-count-btn ${opts.sharedHumanCount === n ? 'is-selected' : ''}" data-mf-local-count="${n}" aria-pressed="${opts.sharedHumanCount === n}" style="--stagger-i:${i};">
-                <strong>${n}</strong>
-                <span>jugadores</span>
-              </button>
-            `).join('')}
-          </div>
-          ${maxBots > 0 ? `
-            <div class="mf-bots-inline">
-              <span class="mf-inline-lbl">¿Sumar vecinos IA?</span>
-              <div class="mf-pill-group">
-                ${Array.from({ length: maxBots + 1 }, (_, b) => `
-                  <button type="button" class="mf-opt-pill ${safeBots === b ? 'is-selected' : ''}" data-mf-local-bots="${b}" aria-pressed="${safeBots === b}">
-                    ${b === 0 ? 'Sin IA' : `+${b} IA`}
-                  </button>
-                `).join('')}
-              </div>
+        <div class="mf-party-layout">
+          <div class="mf-party-stage" aria-label="Grupo actual de ${totalParty} jugadores">
+            <div class="mf-party-stage-head">
+              <span class="mf-party-pill">${opts.sharedHumanCount} ${opts.sharedHumanCount === 1 ? 'humano' : 'humanos'}${safeBots > 0 ? ` + ${safeBots} IA` : ''}</span>
+              <span class="mf-party-total">${totalParty}/${MAX_PLAYERS} en el tablero</span>
             </div>
-          ` : ''}
-          <button type="button" class="btn btn-primary mf-cta-btn" id="btn-mf-local-count-next">
-            <span>Elegir personajes →</span>
-          </button>
+            <div class="mf-party-grid mf-party-count-${Math.min(6, Math.max(2, totalParty))}">
+              ${humanCards.join('')}${botCards.join('')}
+            </div>
+            <div class="mf-party-floor" aria-hidden="true"></div>
+          </div>
+
+          <div class="mf-count-card">
+            <div class="mf-step-heading">
+              <h2>¿Cuántos juegan aquí?</h2>
+              <p>Elige de 2 a 6 personas en este dispositivo. Después cada una escoge personaje, nombre y color.</p>
+            </div>
+            <div class="mf-count-row" role="group" aria-label="Número de jugadores humanos">
+              ${[2, 3, 4, 5, 6].map((n, i) => `
+                <button type="button" class="mf-count-btn ${opts.sharedHumanCount === n ? 'is-selected' : ''}" data-mf-local-count="${n}" aria-pressed="${opts.sharedHumanCount === n}" style="--stagger-i:${i};">
+                  <strong>${n}</strong>
+                  <span>jug.</span>
+                </button>
+              `).join('')}
+            </div>
+            ${maxBots > 0 ? `
+              <div class="mf-bots-inline">
+                <span class="mf-inline-lbl">¿Sumar vecinos IA?</span>
+                <div class="mf-pill-group">
+                  ${Array.from({ length: maxBots + 1 }, (_, b) => `
+                    <button type="button" class="mf-opt-pill ${safeBots === b ? 'is-selected' : ''}" data-mf-local-bots="${b}" aria-pressed="${safeBots === b}">
+                      ${b === 0 ? 'Sin IA' : `+${b} IA`}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : `
+              <div class="mf-bots-inline mf-bots-full">
+                <span class="mf-inline-lbl">¡Mesa llena con ${MAX_PLAYERS} jugadores!</span>
+              </div>
+            `}
+            <button type="button" class="btn btn-primary mf-cta-btn" id="btn-mf-local-count-next">
+              <span>Elegir personajes →</span>
+            </button>
+          </div>
         </div>
       </section>
     `;
@@ -805,7 +853,11 @@ function renderMapStep(opts: MenuFlowOptions): string {
             </div>
             <span class="mf-map-badge" id="mf-map-badge">${esc(focused.badge)}</span>
             <div class="mf-map-details-overlay">
-              <h2 id="mf-map-title">${esc(focused.name)}</h2>
+              <div class="mf-map-name-stack">
+                <h2 id="mf-map-fun">${esc(focused.funName)}</h2>
+                <span class="mf-map-real-name" id="mf-map-title">${esc(focused.name)}</span>
+              </div>
+              <p class="mf-map-gimmick-pill" id="mf-map-gimmick"><strong>Efecto real:</strong> ${esc(focused.gimmick)}</p>
               <p class="mf-map-synopsis" id="mf-map-synopsis">${esc(focused.synopsis)}</p>
               <div class="mf-map-meta-row" id="mf-map-meta">
                 <span class="mf-meta-chip"><b>Ambiente:</b> ${esc(focused.vibe)}</span>
@@ -827,8 +879,9 @@ function renderMapStep(opts: MenuFlowOptions): string {
             >
               <span class="mf-mc-thumb">${renderMapVistaSvg(m.id)}</span>
               <span class="mf-mc-info">
-                <strong>${esc(m.name)}</strong>
-                <small>${esc(m.vibe)} · ${esc(m.pace)}</small>
+                <strong>${esc(m.funName)}</strong>
+                <small class="mf-mc-real">${esc(m.name)} · ${esc(m.pace)}</small>
+                <span class="mf-mc-gimmick">${esc(m.gimmick)}</span>
                 <span class="mf-mc-sub">${esc(m.badge)} · ${esc(m.players)}</span>
               </span>
             </button>
@@ -848,8 +901,9 @@ function renderMapStep(opts: MenuFlowOptions): string {
 
 function renderRulesStep(opts: MenuFlowOptions): string {
   const { flow } = opts;
-  const availableModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly && (flow.playBranch !== 'local' || m.id !== 'solo_bots'));
-  const activeMode = availableModes.find((m) => m.id === opts.selectedMode) ?? availableModes[0];
+  const allRuleModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
+  const selectableModes = allRuleModes.filter((m) => flow.playBranch !== 'local' || m.id !== 'solo_bots');
+  const activeMode = selectableModes.find((m) => m.id === opts.selectedMode) ?? selectableModes[0];
   const hr: Record<string, boolean> = {
     luckyDie: Boolean(opts.houseRules?.luckyDie),
     dealCards: Boolean(opts.houseRules?.dealCards),
@@ -868,6 +922,7 @@ function renderRulesStep(opts: MenuFlowOptions): string {
     { val: '0', label: '∞' },
   ];
   const curRoundVal = flow.customRounds === 'auto' ? 'auto' : String(flow.customRounds ?? 0);
+  const totalOnlineIncl = MODE_DESCRIPTIONS.length;
 
   const proBodyHtml = `
     <div class="mf-pro-toggles">
@@ -884,6 +939,45 @@ function renderRulesStep(opts: MenuFlowOptions): string {
     <section class="mf-step mf-step-rules" aria-label="Reglas y modo de juego">
       <div class="mf-rules-layout">
         <div class="mf-rules-modes-col">
+          <div class="mf-rules-head-bar">
+            <div class="mf-rules-title-wrap">
+              <h2>Elige las reglas</h2>
+              <span class="mf-rules-count-pill">${allRuleModes.length} modos de reglas · + Multijugador online (${totalOnlineIncl} en total)</span>
+            </div>
+          </div>
+          <div class="mf-rule-cards-grid" role="group" aria-label="Modos de juego disponibles">
+            ${allRuleModes.map((m, i) => {
+              const lockedForLocal = flow.playBranch === 'local' && m.id === 'solo_bots';
+              const isSelected = !lockedForLocal && m.id === activeMode.id;
+              return `
+                <button
+                  type="button"
+                  class="mf-rule-card ${isSelected ? 'is-selected' : ''} ${lockedForLocal ? 'is-disabled' : ''}"
+                  data-mf-rule-mode="${m.id}"
+                  aria-pressed="${isSelected}"
+                  ${lockedForLocal ? 'disabled aria-disabled="true" title="Disponible en Jugar solo"' : ''}
+                  style="--mode-color:${m.color}; --stagger-i:${i};"
+                >
+                  <div class="mf-mcd-top">
+                    <span class="mf-mcd-ico">${pxIcon(getModeIconName(m.id), 20)}</span>
+                    <div class="mf-mcd-head-txt">
+                      <strong class="mf-mcd-name">${esc(m.name)}</strong>
+                      <span class="mf-mcd-badges">
+                        <small class="mf-mcd-tag">${esc(m.paceLabel)}</small>
+                        <small class="mf-mcd-dur">${esc(m.duration)}</small>
+                        ${lockedForLocal ? '<small class="mf-mcd-lock">Solo 1 jug.</small>' : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <p class="mf-mcd-short">${esc(m.short)}</p>
+                  <span class="mf-mcd-aud">${esc(getModeAudience(m.id))}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="mf-rules-cfg-col">
           <div class="mf-rule-diorama" style="--mode-color:${activeMode.color};">
             <div class="mf-diorama-art">${renderModeSceneSvg(activeMode.id)}</div>
             <div class="mf-diorama-copy">
@@ -898,37 +992,10 @@ function renderRulesStep(opts: MenuFlowOptions): string {
               </div>
             </div>
           </div>
-          <div class="mf-modes-groups">
-            ${MODE_GROUPS.map((g) => {
-              const list = availableModes.filter((m) => m.group === g.id);
-              if (!list.length) return '';
-              return `
-                <div class="mf-mode-group">
-                  <h3 class="mf-group-lbl">${esc(g.label)}</h3>
-                  <div class="mf-rule-mode-grid">
-                    ${list.map((m) => `
-                      <button
-                        type="button"
-                        class="mf-rule-mode-btn ${m.id === activeMode.id ? 'is-selected' : ''}"
-                        data-mf-rule-mode="${m.id}"
-                        aria-pressed="${m.id === activeMode.id}"
-                        style="--mode-color:${m.color};"
-                      >
-                        <span class="mf-rm-ico">${pxIcon(getModeIconName(m.id), 18)}</span>
-                        <span class="mf-rm-name">${esc(m.name)}</span>
-                      </button>
-                    `).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
 
-        <div class="mf-rules-cfg-col">
           <div class="mf-cfg-block">
             <span class="mf-inline-lbl">Rondas</span>
-            <div class="mf-pill-group">
+            <div class="mf-pill-group mf-pill-big">
               ${roundOptions.map((r) => `
                 <button type="button" class="mf-opt-pill ${curRoundVal === r.val ? 'is-selected' : ''}" data-mf-rounds="${r.val}" aria-pressed="${curRoundVal === r.val}">${r.label}</button>
               `).join('')}
@@ -938,7 +1005,7 @@ function renderRulesStep(opts: MenuFlowOptions): string {
           ${flow.playBranch === 'solo' ? `
             <div class="mf-cfg-block">
               <span class="mf-inline-lbl">Rivales IA</span>
-              <div class="mf-pill-group">
+              <div class="mf-pill-group mf-pill-big">
                 ${(activeMode.id === 'teams' ? [3, 5] : [1, 2, 3, 4, 5]).map((n) => `
                   <button type="button" class="mf-opt-pill ${opts.botCount === n ? 'is-selected' : ''}" data-mf-bots="${n}" aria-pressed="${opts.botCount === n}">${n} IA</button>
                 `).join('')}
@@ -946,7 +1013,7 @@ function renderRulesStep(opts: MenuFlowOptions): string {
             </div>
             <div class="mf-cfg-block">
               <span class="mf-inline-lbl">Dificultad</span>
-              <div class="mf-pill-group">
+              <div class="mf-pill-group mf-pill-big">
                 <button type="button" class="mf-opt-pill ${opts.botDifficulty === 'easy' ? 'is-selected' : ''}" data-mf-diff="easy">Tranquila</button>
                 <button type="button" class="mf-opt-pill ${opts.botDifficulty === 'medium' ? 'is-selected' : ''}" data-mf-diff="medium">Equilibrada</button>
                 <button type="button" class="mf-opt-pill ${opts.botDifficulty === 'hard' ? 'is-selected' : ''}" data-mf-diff="hard">Experta</button>
@@ -957,14 +1024,14 @@ function renderRulesStep(opts: MenuFlowOptions): string {
           ${flow.playBranch === 'online' ? `
             <div class="mf-cfg-block">
               <span class="mf-inline-lbl">Sala</span>
-              <div class="mf-pill-group">
+              <div class="mf-pill-group mf-pill-big">
                 <button type="button" class="mf-opt-pill ${!opts.onlineRoomIsPublic ? 'is-selected' : ''}" data-mf-online-vis="private">Privada</button>
                 <button type="button" class="mf-opt-pill ${opts.onlineRoomIsPublic ? 'is-selected' : ''}" data-mf-online-vis="public">Pública</button>
               </div>
             </div>
             <div class="mf-cfg-block">
               <span class="mf-inline-lbl">Máx. jug.</span>
-              <div class="mf-pill-group">
+              <div class="mf-pill-group mf-pill-big">
                 ${[2, 3, 4, 5, 6].map((n) => `
                   <button type="button" class="mf-opt-pill ${opts.onlineMaxPlayers === n ? 'is-selected' : ''}" data-mf-online-max="${n}">${n}</button>
                 `).join('')}
@@ -1055,7 +1122,7 @@ function renderSummaryStep(opts: MenuFlowOptions): string {
 
           <button type="button" class="mf-sum-chip" data-mf-jump="map" style="--stagger-i:2; --map-accent:${mapDef.accent};">
             <span class="mf-sc-lbl">Mapa</span>
-            <span class="mf-sc-val"><span class="mf-sum-map-dot" style="background:${mapDef.accent};"></span><strong>${esc(mapDisplayName(opts.map))}</strong></span>
+            <span class="mf-sc-val"><span class="mf-sum-map-dot" style="background:${mapDef.accent};"></span><strong>${esc(mapDef.funName)} <small class="mf-sum-sub">(${esc(mapDef.name)})</small></strong></span>
             <span class="mf-sc-edit">Cambiar</span>
           </button>
 
