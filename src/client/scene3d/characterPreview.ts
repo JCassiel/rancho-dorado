@@ -131,6 +131,26 @@ export class CharacterPreview3D {
     this.reducedMotion = val;
   }
 
+  public celebrate(): void {
+    this.rig?.setMood('celebrate', 1.38);
+    if (!this.reducedMotion && !this.dragging) {
+      this.dragVelocity = 3.2;
+    }
+  }
+
+  public resize(width: number, height: number): void {
+    if (this.disposed) return;
+    if (this.canvas.width === width && this.canvas.height === height) return;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.canvas.style.width = `${width}px`;
+    this.canvas.style.height = `${height}px`;
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer?.setSize(width, height, false);
+    this.renderNow();
+  }
+
   public setAvatar(avatar: AvatarId, color: string, accentColor?: string): void {
     if (this.currentAvatar === avatar && this.currentColor === color) return;
     this.currentAvatar = avatar;
@@ -144,9 +164,10 @@ export class CharacterPreview3D {
     this.rig.active = false;
     this.rig.heading = 0;
     this.rig.group.scale.setScalar(1.06);
-    this.rig.setMood('wave', 1.15);
+    this.rig.setMood('celebrate', 1.32);
     this.stage.add(this.rig.group);
     this.yaw = 0.22;
+    if (!this.reducedMotion) this.dragVelocity = 2.6;
     this.stage.rotation.y = this.yaw;
     this.renderNow();
   }

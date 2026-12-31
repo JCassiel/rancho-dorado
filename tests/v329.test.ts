@@ -24,11 +24,11 @@ describe('Selector visual unificado de 3 mapas y menú claro v3.29.0', () => {
     expect(hub).toContain("mapId === 'costa' ? 'Puerto Brisa'");
 
     const lobby = readFileSync(new URL('../src/client/ui/lobby.ts', import.meta.url), 'utf8');
-    expect(lobby).toContain("renderRichMapSelectorHtml(opts.map, 'data-home-map')");
     expect(lobby).toContain("renderRichMapSelectorHtml(opts.map, 'data-fh-map')");
-    expect(lobby).toContain('Partida online');
-    expect(lobby).toContain('En este dispositivo');
-    expect(lobby).toContain('Jugar solo');
+    const menuFlow = readFileSync(new URL('../src/client/ui/menuFlow.ts', import.meta.url), 'utf8');
+    expect(menuFlow).toContain('Partida online');
+    expect(menuFlow).toContain('En este dispositivo');
+    expect(menuFlow).toContain('Jugar solo');
   });
 
   it('mantiene la sinopsis visible en móvil 390px', () => {

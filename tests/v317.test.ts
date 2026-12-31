@@ -25,7 +25,7 @@ function createFakeRoot() {
 }
 
 describe('v3.17.0: selección directa desde el menú principal', () => {
-  it('renderLobby muestra mapa (1 toque), modo y personaje con Cambiar desde la principal', () => {
+  it('renderLobby muestra pantalla de título viva con botón ¡Jugar! y dock lateral', () => {
     const profile = createDefaultProfile();
     const root = createFakeRoot();
     const chosenAvatar = roster('valle')[0];
@@ -77,17 +77,14 @@ describe('v3.17.0: selección directa desde el menú principal', () => {
     );
 
     const html = root.innerHTML;
-    expect(html).toContain('data-home-map="valle"');
-    expect(html).toContain('data-home-map="mexico"');
-    expect(html).toContain('Valle del Agave');
-    expect(html).toContain('Barrio del Comal');
-    expect(html).toContain('id="btn-open-modes"');
-    expect(html).toContain('id="btn-open-characters"');
-    expect(html).toContain(chosenAvatar.name);
-    expect(html).toContain('Cambiar');
-    expect(html).toContain('id="btn-start-local"');
-    expect(html).toContain('id="btn-open-friends-here"');
-    expect(html).toContain('id="btn-open-plaza"');
+    expect(html).toContain('id="btn-mf-play"');
+    expect(html).toContain('¡Jugar!');
+    expect(html).toContain('mf-side-dock');
+    expect(html).toContain('id="dock-profile"');
+    expect(html).toContain('id="dock-shop"');
+    expect(html).toContain('id="dock-missions"');
+    expect(html).toContain('id="dock-album"');
+    expect(html).toContain('id="dock-leaderboard"');
   });
 
   it('renderFriendsHereModalHtml incluye cambio rápido de mapa y personajes por jugador', () => {

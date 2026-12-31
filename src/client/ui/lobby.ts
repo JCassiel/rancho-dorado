@@ -7,6 +7,13 @@ import { getDailySeedString } from '../../shared/rng';
 import { isAvatarUnlocked, type PlayerProfile } from '../progression';
 import { getModeIconName, pxIcon, pxPortrait } from './pixelArt';
 import { renderVillageBackdropHtml } from './villageBackdrop';
+import {
+  createInitialMenuFlow,
+  renderMenuFlowHtml,
+  type MenuFlowState,
+  type MenuStep,
+  type PlayBranch,
+} from './menuFlow';
 
 function esc(str: string): string {
   return str
@@ -149,6 +156,30 @@ export interface LobbyCallbacks {
   onSharedPlayerName?: (index: number, name: string) => void;
   onSharedPlayerAvatar?: (index: number, avatar: AvatarId) => void;
   onToggleMute: () => void;
+  // Chained menu flow callbacks
+  onMfGoStep?: (step: MenuStep) => void;
+  onMfBack?: () => void;
+  onMfSelectBranch?: (branch: PlayBranch) => void;
+  onMfSelectOnlineJoin?: () => void;
+  onMfGenderFilter?: (filter: AvatarGenderFilter) => void;
+  onMfToggleCompare?: (avatarId: AvatarId) => void;
+  onMfSetCompareOpen?: (open: boolean) => void;
+  onMfPickChar?: (avatarId: AvatarId) => void;
+  onMfCharNext?: () => void;
+  onMfLocalCount?: (count: number) => void;
+  onMfLocalBots?: (bots: number) => void;
+  onMfLocalCountNext?: () => void;
+  onMfLocalTab?: (index: number) => void;
+  onMfFocusMap?: (map: MapId) => void;
+  onMfMapNext?: () => void;
+  onMfRuleMode?: (mode: GameMode) => void;
+  onMfRounds?: (rounds: number | null | 'auto') => void;
+  onMfOnlineVis?: (isPublic: boolean) => void;
+  onMfOnlineMax?: (maxPlayers: number) => void;
+  onMfProDrawer?: (open: boolean) => void;
+  onMfRulesNext?: () => void;
+  onMfLaunch?: () => void;
+  onOpenMissions?: () => void;
 }
 
 export function renderLobby(
@@ -160,6 +191,8 @@ export function renderLobby(
     tab: 'local' | 'online';
     selectedMode: GameMode;
     shared: boolean;
+    sharedHumanCount?: number;
+    sharedBotCount?: number;
     sharedPlayers?: Array<{ name: string; avatar: AvatarId }>;
     savedRound?: number;
     savedMap?: MapId;
@@ -168,6 +201,9 @@ export function renderLobby(
     houseRules?: HouseRules;
     turnTimerSec?: number | null;
     joinCode: string;
+    onlineRoomIsPublic?: boolean;
+    onlineMaxPlayers?: number;
+    onlineInitialBots?: number;
     busy: boolean;
     state: GameState | null;
     myPlayerId: string | null;
@@ -177,6 +213,7 @@ export function renderLobby(
     accountName?: string | null;
     muted: boolean;
     config?: Partial<GameConfig>;
+    menuFlow?: MenuFlowState;
   },
   cb: LobbyCallbacks,
 ): void {
@@ -256,7 +293,7 @@ export function renderLobby(
             <div class="brand-emblem">${pxIcon('barn', 34)}</div>
             <div class="brand-copy">
               <h1>Monopolio Bravío</h1>
-              <p>${state.config.map==='mexico'?'Barrio del Comal':'Valle del Agave'} · ${state.players.length}/${MAX_PLAYERS} vecinos${state.spectatorCount ? ` · ${state.spectatorCount} viendo` : ''}</p>
+              <p>${state.config.map==='mexico'?'Barrio del Comal':state.config.map==='costa'?'Puerto Brisa':'Valle del Agave'} · ${state.players.length}/${MAX_PLAYERS} vecinos${state.spectatorCount ? ` · ${state.spectatorCount} viendo` : ''}</p>
             </div>
           </header>
 
@@ -305,7 +342,7 @@ export function renderLobby(
             ` : `
               <div class="field-group">
                 <span class="deal-note">
-                  ${state.config.map === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'} ·
+                  ${state.config.map === 'mexico' ? 'Barrio del Comal' : state.config.map === 'costa' ? 'Puerto Brisa' : 'Valle del Agave'} ·
                   ${esc(MODE_DESCRIPTIONS.find((m) => m.id === state.config.mode)?.name ?? state.config.mode)} ·
                   ${state.config.maxRounds ? state.config.maxRounds + ' rondas' : 'Sin límite'}
                 </span>
@@ -368,7 +405,7 @@ export function renderLobby(
                 : me?.isHost
                   ? `<button type="button" class="btn btn-primary btn-hero" id="btn-start-game" ${canStart ? '' : 'disabled'}>
                       ${pxIcon('wheat', 22)}
-                      <span>${canStart ? (state.config.map === 'mexico' ? 'Iniciar en el Barrio' : 'Iniciar en el Valle') : `Esperando al menos ${MIN_PLAYERS} vecinos...`}</span>
+                      <span>${canStart ? (state.config.map === 'mexico' ? 'Iniciar en el Barrio' : state.config.map === 'costa' ? 'Iniciar en el Puerto' : 'Iniciar en el Valle') : `Esperando al menos ${MIN_PLAYERS} vecinos...`}</span>
                     </button>`
                   : `<div class="parchment-notice">${pxIcon('clock', 18)} <span>Esperando a que el anfitrión inicie la partida...</span></div>`
             }
@@ -385,8 +422,10 @@ export function renderLobby(
     root.querySelector('#btn-copy-code')?.addEventListener('click', () => (cb.onCopyCode ?? cb.onCopyInvite)());
     root.querySelector('#btn-copy-link')?.addEventListener('click', cb.onCopyInvite);
     root.querySelector('#btn-share-link')?.addEventListener('click', cb.onShareInvite);
-    root.querySelector('#room-map')?.addEventListener('change', (e) =>
-      cb.onMapChange(((e.target as HTMLSelectElement).value as MapId) === 'mexico' ? 'mexico' : 'valle'));
+    root.querySelector('#room-map')?.addEventListener('change', (e) => {
+      const val = (e.target as HTMLSelectElement).value as MapId;
+      cb.onMapChange(val === 'mexico' || val === 'costa' ? val : 'valle');
+    });
     root.querySelector('#room-mode')?.addEventListener('change', (e) =>
       cb.onModeChange((e.target as HTMLSelectElement).value as GameMode));
     root.querySelector('#room-rounds')?.addEventListener('change', e =>
@@ -407,16 +446,6 @@ export function renderLobby(
     return;
   }
 
-  const localModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
-  const onlineMode = MODE_DESCRIPTIONS.find((m) => m.id === 'online') ?? MODE_DESCRIPTIONS[0];
-  const activePreview = opts.tab === 'online'
-    ? onlineMode
-    : (localModes.find((m) => m.id === opts.selectedMode) ?? localModes[0]);
-  const mapRoster = roster(opts.map);
-  const activeAvatar = mapRoster.find((a) => a.id === opts.avatar)
-    ?? AVATARS.find((a) => a.id === opts.avatar)
-    ?? mapRoster[0]
-    ?? AVATARS[0];
   const dailyClaimable = getDailyMissions(getDailySeedString()).filter(
     (m) => (opts.profile.dailyMissions.progress[m.id] ?? 0) >= m.target && !opts.profile.dailyMissions.claimed.includes(m.id),
   ).length;
@@ -429,154 +458,176 @@ export function renderLobby(
   const passClaimableCount = SEASON_PASS_TIERS.filter(
     (tier) => seasonXp >= tier.xpRequired && !passClaimed.has(tier.level),
   ).length;
+  const flow = opts.menuFlow ?? createInitialMenuFlow(opts.map);
 
-  root.innerHTML = `
-    <div class="lobby-viewport home-min-viewport">
-      ${renderVillageBackdropHtml()}
-      <main class="lobby-shell home-min-shell">
-        <div class="home-min-topbar">
-          <div class="topbar-actions home-min-actions">
-            <button type="button" class="wood-icon-btn" id="btn-toggle-mute" aria-label="${opts.muted ? 'Activar sonido' : 'Silenciar sonido'}" aria-pressed="${opts.muted}" title="${opts.muted ? 'Activar sonido' : 'Silenciar'}">
-              ${pxIcon(opts.muted ? 'soundOff' : 'soundOn', 20)}
-            </button>
-            <button type="button" class="wood-icon-btn" id="btn-lobby-rules" aria-label="Cómo se juega" title="Cómo se juega">
-              ${pxIcon('book', 20)}
-            </button>
-            <button type="button" class="wood-icon-btn" id="btn-home-settings" aria-label="Ajustes" title="Ajustes">
-              ${pxIcon('gear', 20)}
-            </button>
-          </div>
-        </div>
-
-        <section class="home-min-center" aria-label="Pantalla principal">
-          <header class="brand-sign home-min-brand">
-            <div class="sign-nails" aria-hidden="true"><span></span><span></span></div>
-            <div class="brand-emblem">${pxIcon('sunflower', 40)}</div>
-            <div class="brand-copy">
-              <h1>Monopolio Bravío</h1>
-              <p>Compra negocios. Haz tratos. Domina el valle.</p>
-            </div>
-          </header>
-
-          <div class="home-min-card">
-            ${opts.savedRound ? `
-              <button type="button" class="btn btn-gold btn-compact home-continue-btn" id="continue-local">
-                ${pxIcon('sunflower', 20)}
-                <span>Continuar partida · Ronda ${opts.savedRound}</span>
-              </button>
-            ` : ''}
-
-            <div class="home-play-ways" role="group" aria-label="¿Cómo quieres jugar?">
-              <button type="button" class="play-way-btn play-way-solo" id="btn-start-local">
-                <span class="pwb-ico">${pxIcon('wheat', 28)}</span>
-                <span class="pwb-copy">
-                  <strong>Jugar solo</strong>
-                  <small>Contra vecinos IA, al instante</small>
-                </span>
-                <span class="pwb-go" aria-hidden="true">›</span>
-              </button>
-
-              <button type="button" class="play-way-btn play-way-friends" id="btn-open-friends-here">
-                <span class="pwb-ico">${pxIcon('users', 28)}</span>
-                <span class="pwb-copy">
-                  <strong>En este dispositivo</strong>
-                  <small>2 a 6 en este cel, pasando el turno</small>
-                </span>
-                <span class="pwb-go" aria-hidden="true">›</span>
-              </button>
-
-              <button type="button" class="play-way-btn play-way-online" id="btn-open-plaza" ${opts.busy ? 'disabled' : ''}>
-                <span class="pwb-ico">${pxIcon('globe', 28)}</span>
-                <span class="pwb-copy">
-                  <strong>Partida online</strong>
-                  <small>Plaza y salas por internet</small>
-                </span>
-                <span class="pwb-go" aria-hidden="true">›</span>
-              </button>
-            </div>
-
-            <div class="home-online-quick" role="group" aria-label="Accesos rápidos online">
-              <button type="button" class="btn btn-gold btn-compact" id="btn-home-create-online" ${opts.busy ? 'disabled' : ''}>
-                ${pxIcon('plus', 16)} <span>Crear partida</span>
-              </button>
-              <button type="button" class="btn btn-parchment btn-compact" id="btn-home-join-code" ${opts.busy ? 'disabled' : ''}>
-                ${pxIcon('door', 16)} <span>Unirse con código</span>
-              </button>
-            </div>
-
-            <div class="home-setup-block" aria-label="Configuración de partida">
-              ${renderRichMapSelectorHtml(opts.map, 'data-home-map')}
-
-              <div class="home-setup-pair">
-                <button
-                  type="button"
-                  class="home-setup-card home-setup-mode"
-                  id="btn-open-modes"
-                  style="--mode-color:${activePreview.color}"
-                  aria-haspopup="dialog"
-                  aria-label="Modo: ${esc(activePreview.name)}. Cambiar modo de juego"
-                >
-                  <span class="hsc-head">
-                    <span class="hsc-ico" style="background:color-mix(in srgb, ${activePreview.color} 18%, #fff5dd);">
-                      ${pxIcon(getModeIconName(activePreview.id), 20)}
-                    </span>
-                    <span class="hsc-change">Cambiar</span>
-                  </span>
-                  <span class="hsc-copy">
-                    <span class="hsc-label">Modo</span>
-                    <strong class="hsc-value">${esc(activePreview.name)}</strong>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  class="home-setup-card home-setup-char"
-                  id="btn-open-characters"
-                  style="--p-color:${activeAvatar.color}"
-                  aria-haspopup="dialog"
-                  aria-label="Personaje: ${esc(activeAvatar.name)}. Cambiar personaje"
-                >
-                  <span class="hsc-head">
-                    <span class="hsc-portrait">
-                      ${pxPortrait(activeAvatar.id, 34)}
-                    </span>
-                    <span class="hsc-change">Cambiar</span>
-                  </span>
-                  <span class="hsc-copy">
-                    <span class="hsc-label">Personaje</span>
-                    <strong class="hsc-value">${esc(activeAvatar.name)}</strong>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-      ${renderLobbyNavHtml('home', claimableCount, passClaimableCount)}
-    </div>
-  `;
-
-  root.querySelectorAll<HTMLButtonElement>('[data-home-map]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.homeMap as MapId;
-      if (next === 'valle' || next === 'mexico' || next === 'costa') cb.onMapChange(next);
-    });
+  root.innerHTML = renderMenuFlowHtml({
+    map: opts.map,
+    name: opts.name,
+    avatar: opts.avatar,
+    selectedMode: opts.selectedMode,
+    sharedHumanCount: opts.sharedHumanCount ?? 2,
+    sharedBotCount: opts.sharedBotCount ?? 0,
+    sharedPlayers: opts.sharedPlayers ?? [],
+    savedRound: opts.savedRound,
+    botCount: opts.botCount,
+    botDifficulty: opts.botDifficulty,
+    houseRules: opts.houseRules,
+    turnTimerSec: opts.turnTimerSec,
+    joinCode: opts.joinCode,
+    onlineRoomIsPublic: opts.onlineRoomIsPublic ?? false,
+    onlineMaxPlayers: opts.onlineMaxPlayers ?? 6,
+    onlineInitialBots: opts.onlineInitialBots ?? 0,
+    busy: opts.busy,
+    profile: opts.profile,
+    muted: opts.muted,
+    claimableCount,
+    passClaimableCount,
+    flow,
   });
-  root.querySelector('#btn-open-modes')?.addEventListener('click', () => cb.onOpenModes?.());
-  root.querySelector('#btn-open-characters')?.addEventListener('click', () => cb.onOpenCharacters?.());
-  root.querySelector('#btn-start-local')?.addEventListener('click', cb.onStartLocal);
-  root.querySelector('#btn-open-friends-here')?.addEventListener('click', () => cb.onOpenFriendsHere?.());
-  root.querySelector('#btn-open-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
-  root.querySelector('#btn-home-create-online')?.addEventListener('click', () => cb.onCreateOnline?.());
-  root.querySelector('#btn-home-join-code')?.addEventListener('click', () => cb.onJoinOnlineCode?.());
+
+  // Top bar & side dock
+  root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);
   root.querySelector('#btn-lobby-rules')?.addEventListener('click', cb.onOpenRules);
   root.querySelector('#btn-home-settings')?.addEventListener('click', () => cb.onOpenSettings?.());
-  root.querySelector('#btn-toggle-mute')?.addEventListener('click', cb.onToggleMute);
-  root.querySelector('#nav-home')?.addEventListener('click', () => cb.onOpenNavHome?.());
-  root.querySelector('#nav-modes')?.addEventListener('click', () => cb.onOpenModes?.());
-  root.querySelector('#nav-plaza')?.addEventListener('click', () => cb.onOpenPlaza?.());
-  root.querySelector('#nav-profile')?.addEventListener('click', () => (cb.onOpenProfile ?? cb.onOpenAchievements)());
-  root.querySelector('#nav-shop')?.addEventListener('click', () => cb.onOpenShop?.());
+  root.querySelector('#btn-mf-back')?.addEventListener('click', () => cb.onMfBack?.());
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.mfJump as MenuStep | undefined;
+      if (target) cb.onMfGoStep?.(target);
+    });
+  });
+
+  root.querySelector('#dock-profile')?.addEventListener('click', () => (cb.onOpenProfile ?? cb.onOpenAchievements)());
+  root.querySelector('#dock-shop')?.addEventListener('click', () => cb.onOpenShop?.());
+  root.querySelector('#dock-missions')?.addEventListener('click', () => (cb.onOpenMissions ?? cb.onOpenProfile ?? cb.onOpenAchievements)());
+  root.querySelector('#dock-album')?.addEventListener('click', () => cb.onOpenAlbum?.());
+  root.querySelector('#dock-leaderboard')?.addEventListener('click', () => cb.onOpenLeaderboard?.());
+
+  // Step 1: Title
+  root.querySelector('#btn-mf-play')?.addEventListener('click', () => cb.onMfGoStep?.('mode'));
+
+  // Step 2: Mode branches
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-branch]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const b = btn.dataset.mfBranch as PlayBranch | undefined;
+      if (b) cb.onMfSelectBranch?.(b);
+    });
+  });
+  root.querySelector('#btn-mf-online-join')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cb.onMfSelectOnlineJoin?.();
+  });
+  root.querySelector('#btn-open-plaza')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cb.onOpenPlaza?.();
+  });
+
+  // Step 3: Character (local count & pick + solo/online)
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-local-count]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const n = Number(btn.dataset.mfLocalCount);
+      if (n >= 2 && n <= 6) cb.onMfLocalCount?.(n);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-local-bots]').forEach((btn) => {
+    btn.addEventListener('click', () => cb.onMfLocalBots?.(Number(btn.dataset.mfLocalBots) || 0));
+  });
+  root.querySelector('#btn-mf-local-count-next')?.addEventListener('click', () => cb.onMfLocalCountNext?.());
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-local-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => cb.onMfLocalTab?.(Number(btn.dataset.mfLocalTab) || 0));
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-gender]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.mfGender as AvatarGenderFilter | undefined;
+      if (f) cb.onMfGenderFilter?.(f);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-char]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.mfChar as AvatarId | undefined;
+      if (id) cb.onMfPickChar?.(id);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-compare]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.mfCompare as AvatarId | undefined;
+      if (id) cb.onMfToggleCompare?.(id);
+    });
+  });
+  root.querySelector('#btn-mf-compare-open')?.addEventListener('click', () => cb.onMfSetCompareOpen?.(true));
+  root.querySelector('#btn-mf-compare-close')?.addEventListener('click', () => cb.onMfSetCompareOpen?.(false));
+  root.querySelector<HTMLInputElement>('#mf-player-name')?.addEventListener('input', (e) => {
+    const val = (e.target as HTMLInputElement).value;
+    if (flow.playBranch === 'local') {
+      cb.onSharedPlayerName?.(flow.localPickerIndex, val);
+    } else {
+      cb.onNameChange(val);
+    }
+  });
+  root.querySelector<HTMLInputElement>('#mf-join-code')?.addEventListener('input', (e) => {
+    const cleaned = (e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    (e.target as HTMLInputElement).value = cleaned;
+    cb.onJoinCodeChange(cleaned);
+  });
+  root.querySelector('#btn-mf-char-next')?.addEventListener('click', () => cb.onMfCharNext?.());
+
+  // Step 4: Map
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-map]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.mfMap as MapId | undefined;
+      if (m === 'valle' || m === 'mexico' || m === 'costa') cb.onMfFocusMap?.(m);
+    });
+  });
+  root.querySelector('#btn-mf-map-next')?.addEventListener('click', () => cb.onMfMapNext?.());
+
+  // Step 5: Rules
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-rule-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.mfRuleMode as GameMode | undefined;
+      if (m) cb.onMfRuleMode?.(m);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-rounds]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.mfRounds;
+      if (raw === 'auto') cb.onMfRounds?.('auto');
+      else cb.onMfRounds?.(Number(raw) || null);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-bots]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      cb.onBotCountChange(Number(btn.dataset.mfBots) || 1);
+      cb.onMfGoStep?.('rules');
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-diff]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const d = btn.dataset.mfDiff as BotDifficulty | undefined;
+      if (d) {
+        cb.onBotDifficultyChange(d);
+        cb.onMfGoStep?.('rules');
+      }
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-online-vis]').forEach((btn) => {
+    btn.addEventListener('click', () => cb.onMfOnlineVis?.(btn.dataset.mfOnlineVis === 'public'));
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-online-max]').forEach((btn) => {
+    btn.addEventListener('click', () => cb.onMfOnlineMax?.(Number(btn.dataset.mfOnlineMax) || 6));
+  });
+  root.querySelectorAll<HTMLInputElement>('[data-pro-rule]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const key = input.dataset.proRule as keyof HouseRules;
+      if (key) cb.onHouseRulesChange({ [key]: input.checked });
+    });
+  });
+  root.querySelector('#btn-mf-pro-drawer')?.addEventListener('click', () => cb.onMfProDrawer?.(true));
+  root.querySelector('#btn-mf-pro-close')?.addEventListener('click', () => cb.onMfProDrawer?.(false));
+  root.querySelector('#btn-mf-rules-next')?.addEventListener('click', () => cb.onMfRulesNext?.());
+
+  // Step 6: Summary Launch
+  root.querySelector('#btn-mf-launch')?.addEventListener('click', () => cb.onMfLaunch?.());
 }
 
 export type LobbyNavTab = 'home' | 'modes' | 'plaza' | 'profile' | 'shop';

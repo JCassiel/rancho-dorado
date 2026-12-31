@@ -1,5 +1,7 @@
 import type { GameState, GameMode, WeatherType, Season } from '../shared/types';
 
+export type MenuMusicStep = 'title' | 'mode' | 'character' | 'map' | 'rules' | 'summary';
+
 export type Scene = {
   mood: 'menu' | 'walk' | 'event' | 'offer' | 'auction' | 'debt' | 'jail' | 'finale' | 'win' | 'loss';
   themeId: string;
@@ -11,6 +13,7 @@ export type Scene = {
   weather: WeatherType;
   season: Season;
   myTurn?: boolean;
+  menuStep?: MenuMusicStep;
 };
 
 const THEME_LABELS: Record<string, string> = {
@@ -43,9 +46,21 @@ function themeFor(mood: Scene['mood'], city: boolean, costa = false): string {
   }
 }
 
-export function menu(mode: GameMode, city: boolean): Scene {
-  const themeId = themeFor('menu', city);
-  return { mood: 'menu', themeId, themeLabel: THEME_LABELS[themeId], city, mode, zone: 0, weather: 'sol', season: 'primavera', myTurn: false };
+export function menu(mode: GameMode, city: boolean, costa = false, menuStep?: MenuMusicStep): Scene {
+  const themeId = themeFor('menu', city, costa);
+  return {
+    mood: 'menu',
+    themeId,
+    themeLabel: THEME_LABELS[themeId],
+    city,
+    costa,
+    mode,
+    zone: 0,
+    weather: 'sol',
+    season: 'primavera',
+    myTurn: false,
+    ...(menuStep ? { menuStep } : {}),
+  };
 }
 
 export function sceneFor(state: GameState, id: string | null): Scene {
@@ -246,20 +261,178 @@ const MINOR_GENTLE: Array<Array<[number, number, number]>> = [
   [[0, 69, 4.4]],
 ];
 
+// Upbeat, original Mexican-folk / tabletop fiesta menu motifs (6/8 eighth-note offsets, MIDI, length)
+const MENU_A: Array<Array<[number, number, number]>> = [
+  [[0, 67, 1.0], [1.5, 72, 1.0], [3, 76, 1.2], [4.5, 74, 1.0]],
+  [[0, 71, 1.2], [1.5, 74, 1.0], [3, 72, 1.5], [4.8, 67, 0.9]],
+  [[0, 69, 1.0], [1.5, 72, 1.0], [3, 74, 1.0], [4.5, 72, 1.1]],
+  [[0, 67, 2.2], [3, 71, 1.2], [4.5, 74, 1.0]],
+  [[0, 65, 1.0], [1.5, 69, 1.0], [3, 72, 1.2], [4.5, 74, 1.0]],
+  [[0, 72, 1.2], [1.5, 74, 1.0], [3, 76, 1.5]],
+  [[0, 71, 1.0], [1.5, 67, 1.0], [3, 71, 1.2], [4.5, 74, 1.0]],
+  [[0, 72, 3.0], [4, 76, 1.4]],
+];
+
+const MENU_B: Array<Array<[number, number, number]>> = [
+  [[0, 72, 1.1], [1.5, 76, 1.0], [3, 79, 1.2], [4.5, 76, 1.0]],
+  [[0, 74, 1.2], [2, 71, 1.0], [3.5, 74, 1.2]],
+  [[0, 69, 1.0], [1.5, 72, 1.0], [3, 76, 1.2], [4.5, 74, 1.0]],
+  [[0, 72, 2.0], [3, 69, 1.6]],
+  [[0, 67, 1.0], [1.5, 71, 1.0], [3, 74, 1.2], [4.5, 72, 1.0]],
+  [[0, 76, 1.2], [2, 74, 1.0], [3.5, 72, 1.4]],
+  [[0, 71, 1.0], [1.5, 74, 1.0], [3, 72, 1.0], [4.5, 71, 1.0]],
+  [[0, 72, 3.4], [4.2, 67, 1.2]],
+];
+
+const MENU_C: Array<Array<[number, number, number]>> = [
+  [[0, 64, 1.2], [2, 67, 1.0], [3.5, 72, 1.6]],
+  [[0, 71, 1.2], [2, 74, 1.0], [3.5, 71, 1.4]],
+  [[0, 72, 1.2], [2, 76, 1.0], [3.5, 72, 1.5]],
+  [[0, 67, 2.4], [3.5, 72, 1.4]],
+  [[0, 69, 1.2], [2, 72, 1.0], [3.5, 74, 1.4]],
+  [[0, 67, 1.2], [2, 71, 1.0], [3.5, 74, 1.5]],
+  [[0, 71, 1.0], [1.5, 72, 1.0], [3, 74, 1.2], [4.5, 76, 1.0]],
+  [[0, 72, 3.8]],
+];
+
+const MENU_BARRIO: Array<Array<[number, number, number]>> = [
+  [[0, 72, 0.9], [1.5, 72, 0.9], [3, 76, 1.0], [4.5, 74, 0.9]],
+  [[0, 74, 1.0], [2, 71, 0.9], [3.5, 74, 0.9], [5, 71, 0.8]],
+  [[0, 72, 0.9], [1.5, 74, 0.9], [3, 76, 1.1], [4.5, 79, 0.9]],
+  [[0, 76, 1.4], [2.5, 74, 1.0], [4.2, 72, 1.0]],
+  [[0, 69, 0.9], [1.5, 72, 0.9], [3, 74, 1.0], [4.5, 72, 0.9]],
+  [[0, 71, 1.0], [2, 74, 0.9], [3.5, 76, 1.1]],
+  [[0, 74, 0.9], [1.5, 72, 0.9], [3, 71, 1.0], [4.5, 74, 0.9]],
+  [[0, 72, 2.6], [3.5, 76, 0.9], [4.8, 72, 0.9]],
+];
+
+const MENU_COSTA: Array<Array<[number, number, number]>> = [
+  [[0, 67, 1.1], [1.5, 71, 0.9], [3, 74, 1.1], [4.5, 76, 0.9]],
+  [[0, 74, 1.3], [2.5, 71, 0.9], [4, 67, 1.2]],
+  [[0, 69, 1.1], [1.5, 72, 0.9], [3, 76, 1.2], [4.5, 74, 0.9]],
+  [[0, 72, 1.8], [3, 74, 0.9], [4.5, 72, 1.0]],
+  [[0, 65, 1.1], [1.5, 69, 0.9], [3, 72, 1.1], [4.5, 74, 0.9]],
+  [[0, 76, 1.2], [2.5, 74, 0.9], [4, 71, 1.2]],
+  [[0, 71, 1.0], [1.5, 74, 0.9], [3, 76, 1.1], [4.5, 74, 0.9]],
+  [[0, 72, 2.8], [4, 79, 1.2]],
+];
+
+function menuBar(scene: Scene, index: number) {
+  const { city, costa, season } = scene;
+  const step = scene.menuStep ?? 'title';
+  const isModePlus = step === 'mode' || step === 'character' || step === 'map' || step === 'rules' || step === 'summary';
+  const isCharPlus = step === 'character' || step === 'map' || step === 'rules' || step === 'summary';
+  const isMapPlus = step === 'map' || step === 'rules' || step === 'summary';
+  const isSummary = step === 'summary';
+
+  const baseBpm = city ? 112 : costa ? 110 : 108;
+  const bpm = Math.min(116, baseBpm + { primavera: 0, verano: 2, otono: -2, invierno: -4 }[season]);
+  const pulse = 20 / bpm;
+
+  const phrase = Math.floor(index / 8);
+  const section = phrase % 4;
+  const beat = index % 8;
+  const verse = verses[phrase % verses.length];
+  const chordIdx = beat === 7 ? 0 : verse[beat];
+  const chord = chords[chordIdx];
+  const notes: Note[] = [];
+
+  function add(at: number, voice: Voice, midi: number, length: number, level: number) {
+    const safeMidi = voice === 'brush' ? 0 : Math.max(29, Math.min(79, midi));
+    notes.push({ at: at * pulse, voice, midi: safeMidi, length: length * pulse, level });
+  }
+
+  // Layer 1 (title+): lively acoustic bass bounce
+  const bassVoice: Voice = city ? 'tololoche' : 'bass';
+  add(0, bassVoice, chord[0], 2.2, 0.165);
+  add(3, bassVoice, chord[0] + (costa ? 7 : 12), 1.5, 0.115);
+  if (isCharPlus) {
+    add(4.5, bassVoice, chord[0] + 7, 1.0, 0.088);
+  }
+
+  // Layer 2 (title+): bright chord bed tailored by map
+  if (isMapPlus && costa) {
+    // Coastal breezy harp arpeggios
+    chord.slice(1).forEach((n, s) => add(0.4 + s * 0.85, 'harp', n + 12, 1.5, 0.056));
+    add(4.5, 'marimba', chord[2] + 12, 0.8, 0.052);
+  } else if (isMapPlus && city) {
+    // Street cumbia offbeat jarana + accordion accent
+    [1.5, 3.0, 4.5].forEach((t, i) => add(t, 'jarana', chord[1 + (i % 3)], 0.72, 0.058));
+    if (beat % 2 === 0) add(0.5, 'accordion', chord[2], 1.1, 0.052);
+    if (beat % 4 === 3) add(4.2, 'trompeta', chord[1] + 12, 0.75, 0.04);
+  } else if (isMapPlus) {
+    // Valle son-ranchero vihuela + warm guitar
+    [0.5, 2.0, 3.5, 5.0].forEach((t, i) => add(t, 'vihuela', chord[1 + (i % 3)], 0.8, 0.054));
+    if (beat % 2 === 1) add(1.5, 'violin', chord[3], 1.3, 0.045);
+  } else {
+    // Title / mode / character cheerful marimba + harp bounce
+    [0.5, 2.0, 3.5].forEach((t, i) => add(t, 'marimba', chord[1 + (i % 3)], 0.85, 0.055));
+    add(4.5, 'harp', chord[2] + 12, 1.1, 0.046);
+  }
+
+  // Layer 3 (mode+): offbeat strums & crisp shaker groove
+  if (isModePlus) {
+    const strumVoice: Voice = city ? 'jarana' : costa ? 'harp' : 'guitar';
+    add(1.5, strumVoice, chord[1], 0.65, 0.048);
+    add(4.5, strumVoice, chord[2], 0.65, 0.048);
+    [0, 2, 3, 5].forEach((t) => add(t, 'brush', 0, 0.22, t % 3 === 0 ? 0.038 : 0.022));
+  }
+
+  // Layer 4 (character+): playful marimba counter-riff
+  if (isCharPlus && beat % 2 === 0) {
+    add(1.0, 'marimba', chord[3] + 12, 0.6, 0.046);
+    add(2.5, 'marimba', chord[1] + 12, 0.55, 0.042);
+    add(5.0, 'marimba', chord[2] + 12, 0.55, 0.046);
+  }
+
+  // Summary shimmer
+  if (isSummary && beat % 2 === 0) {
+    add(0, 'bell', chord[3] + 12, 1.5, 0.052);
+    add(3, 'bell', chord[2] + 12, 1.2, 0.038);
+  }
+
+  // Lead melody
+  const lead: Voice = isMapPlus
+    ? (costa ? 'flauta' : city ? 'accordion' : 'violin')
+    : section % 2 === 0 ? 'flauta' : 'piano';
+  const motifTable = isMapPlus && costa
+    ? MENU_COSTA
+    : isMapPlus && city
+      ? MENU_BARRIO
+      : section === 0
+        ? MENU_A
+        : section === 1
+          ? MENU_B
+          : section === 2
+            ? MENU_C
+            : MENU_A;
+  const motif = motifTable[beat];
+  if (motif) {
+    motif.forEach(([t, midi, len], i) => {
+      const variation = section === 3 && !isMapPlus && i === 1 && beat < 6 ? 2 : 0;
+      const lvl = isSummary ? 0.118 : isMapPlus ? 0.108 : 0.098;
+      add(t, lead, midi + variation, len * 0.92, i === 0 ? lvl : lvl * 0.84);
+    });
+  }
+
+  return { seconds: pulse * 6, notes: notes.sort((a, b) => a.at - b.at) };
+}
+
 export function bar(scene: Scene, index: number) {
+  if (scene.mood === 'menu') return menuBar(scene, index);
   const { mood, city, zone, weather, mode, myTurn } = scene;
   const dark = mood === 'debt' || mood === 'loss' || mood === 'jail';
   const isAuction = mood === 'auction';
-  const isMenu = mood === 'menu';
+  const isMenu = false;
   const isWin = mood === 'win';
-  const isQuiet = isMenu || mood === 'offer' || mood === 'loss' || mood === 'jail' || weather === 'niebla';
+  const isQuiet = mood === 'offer' || mood === 'loss' || mood === 'jail' || weather === 'niebla';
   const isActiveTurn = Boolean(myTurn && !isQuiet && !dark);
   const festive = isWin || mood === 'finale' || mood === 'event';
 
   const baseBpm = city ? 82 : 76;
   const bpm =
     baseBpm +
-    (isAuction ? 8 : mood === 'debt' || mood === 'finale' ? 9 : isWin ? 6 : mood === 'jail' ? -10 : mood === 'offer' || mood === 'loss' ? -8 : isMenu ? -4 : isActiveTurn ? 4 : mode === 'duel' ? 4 : 0) +
+    (isAuction ? 8 : mood === 'debt' || mood === 'finale' ? 9 : isWin ? 6 : mood === 'jail' ? -10 : mood === 'offer' || mood === 'loss' ? -8 : isActiveTurn ? 4 : mode === 'duel' ? 4 : 0) +
     { primavera: 0, verano: 2, otono: -2, invierno: -4 }[scene.season];
   const pulse = 20 / bpm;
 
@@ -282,8 +455,8 @@ export function bar(scene: Scene, index: number) {
   }
 
   // Layer 1: Warm acoustic bass foundation (always gentle)
-  const bassVoice: Voice = isMenu || mood === 'loss' || mood === 'jail' ? 'bass' : 'tololoche';
-  add(0, bassVoice, chord[0], 3.2, isMenu ? 0.16 : mood === 'jail' ? 0.14 : 0.19);
+  const bassVoice: Voice = mood === 'loss' || mood === 'jail' ? 'bass' : 'tololoche';
+  add(0, bassVoice, chord[0], 3.2, mood === 'jail' ? 0.14 : 0.19);
   if (isAuction) {
     add(2, 'bass', chord[0] + 7, 1.4, 0.11);
     add(4, 'bass', chord[0] + 12, 1.2, 0.12);

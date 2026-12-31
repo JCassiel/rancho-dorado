@@ -56,6 +56,7 @@ import {
   renderWinnerHtml,
 } from './ui/controls';
 import { type AvatarGenderFilter, renderCharactersModalHtml, renderFriendsHereModalHtml, renderLobby, renderModePickerModalHtml } from './ui/lobby';
+import { createInitialMenuFlow, type MenuFlowState, type MenuStep, type MenuTransitionDir } from './ui/menuFlow';
 import {
   renderAccountModalHtml,
   renderCreateOnlineContentHtml,
@@ -172,6 +173,11 @@ let avatar: AvatarId = (saved?.avatar as AvatarId) || (profile.preferredAvatar a
 if (!AVATARS.some((a) => a.id === avatar)) avatar = 'fox';
 let lobbyTab: 'local' | 'online' = urlCode ? 'online' : 'local';
 let selectedMap: 'mexico' | 'valle' | 'costa' = roster('mexico').some(a => a.id === avatar) ? 'mexico' : 'valle';
+let menuFlow: MenuFlowState = {
+  ...createInitialMenuFlow(selectedMap),
+  ...(urlCode ? { step: 'character' as MenuStep, playBranch: 'online' as const, onlineIntent: 'join' as const } : {}),
+};
+let mfStampTimer = 0;
 const initialLastMode = profile.lastMode && MODE_DESCRIPTIONS.some((m) => m.id === profile.lastMode && !m.isOnlineOnly)
   ? profile.lastMode
   : 'solo_bots';
@@ -1432,7 +1438,7 @@ async function handleCreateRoom(overridePublic?: boolean): Promise<void> {
       {
         mode: modeToUse,
         map: selectedMap,
-        maxRounds: onlineRounds,
+        maxRounds: menuFlow.customRounds !== 'auto' ? menuFlow.customRounds : onlineRounds,
         maxPlayers: Math.max(2, Math.min(6, onlineMaxPlayers)),
         botDifficulty,
         turnTimerSec,
@@ -3527,9 +3533,181 @@ function bindModalEvents(container: HTMLElement): void {
   });
 }
 
+const MF_STEPS: MenuStep[] = ['title', 'mode', 'character', 'map', 'rules', 'summary'];
+const MF_MAPS: Array<'valle' | 'mexico' | 'costa'> = ['valle', 'mexico', 'costa'];
+
+function mfFlashStamp(text: string): void {
+  if (mfStampTimer) window.clearTimeout(mfStampTimer);
+  menuFlow = { ...menuFlow, confirmStampText: text };
+  mfStampTimer = window.setTimeout(() => {
+    mfStampTimer = 0;
+    if (menuFlow.confirmStampText === text) {
+      menuFlow = { ...menuFlow, confirmStampText: null };
+      root.querySelector('.mf-confirm-stamp')?.remove();
+    }
+  }, 680);
+}
+
+function mfTransition(nextStep: MenuStep, explicitDir?: MenuTransitionDir): void {
+  const prev = menuFlow.step;
+  const pIdx = MF_STEPS.indexOf(prev);
+  const nIdx = MF_STEPS.indexOf(nextStep);
+  const dir: MenuTransitionDir = explicitDir ?? (nextStep === prev ? 'none' : nIdx > pIdx ? 'forward' : nIdx < pIdx ? 'back' : 'jump');
+  menuFlow = {
+    ...menuFlow,
+    prevStep: prev,
+    step: nextStep,
+    dir: profile.settings.reducedMotion ? 'none' : dir,
+    rulesDrawerOpen: false,
+  };
+  audio.unlock();
+  if (dir === 'forward') audio.playWhoosh('forward');
+  else if (dir === 'back') audio.playWhoosh('back');
+  else if (dir === 'jump') audio.playPop();
+  renderLobbyView();
+}
+
+function mfHandleBack(): void {
+  if (menuFlow.rulesDrawerOpen) {
+    menuFlow = { ...menuFlow, rulesDrawerOpen: false };
+    audio.playPop();
+    renderLobbyView();
+    return;
+  }
+  if (menuFlow.step === 'character' && menuFlow.playBranch === 'local' && menuFlow.localSubstep === 'pick') {
+    if (menuFlow.localPickerIndex > 0) {
+      menuFlow = { ...menuFlow, localPickerIndex: menuFlow.localPickerIndex - 1, dir: 'none' };
+      audio.playPop();
+      renderLobbyView();
+      return;
+    }
+    menuFlow = { ...menuFlow, localSubstep: 'count', dir: profile.settings.reducedMotion ? 'none' : 'back' };
+    audio.playWhoosh('back');
+    renderLobbyView();
+    return;
+  }
+  const idx = MF_STEPS.indexOf(menuFlow.step);
+  if (idx > 0) {
+    mfTransition(MF_STEPS[idx - 1], 'back');
+  }
+}
+
+function mfCycleMap(delta: number): void {
+  const curIdx = MF_MAPS.indexOf(menuFlow.focusedMap);
+  const next = MF_MAPS[(curIdx + delta + MF_MAPS.length) % MF_MAPS.length];
+  menuFlow = { ...menuFlow, focusedMap: next, dir: 'none' };
+  selectedMap = next;
+  audio.unlock();
+  audio.playPop();
+  renderLobbyView();
+}
+
+function ensureMenuFlowAudioUnlock(): void {
+  if ((window as unknown as { __mfAudioUnlockBound?: boolean }).__mfAudioUnlockBound) return;
+  (window as unknown as { __mfAudioUnlockBound?: boolean }).__mfAudioUnlockBound = true;
+  const unlockOnce = () => {
+    audio.unlock();
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('keydown', unlockOnce);
+}
+
+function ensureMenuFlowKeyboard(): void {
+  if ((window as unknown as { __mfKeysBound?: boolean }).__mfKeysBound) return;
+  (window as unknown as { __mfKeysBound?: boolean }).__mfKeysBound = true;
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (gameShellMounted || activeModal || (state && state.phase === 'lobby')) return;
+    const tag = (document.activeElement?.tagName ?? '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      if (e.key === 'Escape') (document.activeElement as HTMLElement)?.blur();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (menuFlow.step !== 'title') {
+        e.preventDefault();
+        mfHandleBack();
+      }
+      return;
+    }
+    if (e.key === 'ArrowLeft' && menuFlow.step === 'map') {
+      e.preventDefault();
+      mfCycleMap(-1);
+      return;
+    }
+    if (e.key === 'ArrowRight' && menuFlow.step === 'map') {
+      e.preventDefault();
+      mfCycleMap(1);
+      return;
+    }
+    if (e.key === 'Enter' && tag !== 'button') {
+      if (menuFlow.step === 'title') {
+        e.preventDefault();
+        mfTransition('mode', 'forward');
+      } else if (menuFlow.step === 'map') {
+        e.preventDefault();
+        selectedMap = menuFlow.focusedMap;
+        audio.playConfirmStamp();
+        mfFlashStamp(`✓ ${selectedMap === 'costa' ? 'Puerto Brisa' : selectedMap === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'}`);
+        mfTransition('rules', 'forward');
+      }
+    }
+  });
+}
+
+function bindMenuFlowSwipe(): void {
+  const mapStep = root.querySelector<HTMLElement>('.mf-step-map');
+  if (mapStep) {
+    let sx = 0;
+    let sy = 0;
+    mapStep.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      if (t) { sx = t.clientX; sy = t.clientY; }
+    }, { passive: true });
+    mapStep.addEventListener('touchend', (e) => {
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        mfCycleMap(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+  }
+  const charStep = root.querySelector<HTMLElement>('.mf-step-character');
+  if (charStep) {
+    let sx = 0;
+    let sy = 0;
+    const filters: AvatarGenderFilter[] = ['all', 'mujer', 'hombre'];
+    charStep.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      if (t) { sx = t.clientX; sy = t.clientY; }
+    }, { passive: true });
+    charStep.addEventListener('touchend', (e) => {
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        const cur = filters.indexOf(menuFlow.genderFilter);
+        const next = filters[(cur + (dx < 0 ? 1 : -1) + filters.length) % filters.length];
+        menuFlow = { ...menuFlow, genderFilter: next, dir: 'none' };
+        audio.playPop();
+        renderLobbyView();
+      }
+    }, { passive: true });
+  }
+}
+
 function renderLobbyView(): void {
-  root.dataset.mode=state?.config.mode ?? selectedMode;
-  audio.setScene(menu(state?.config.mode ?? selectedMode, (state?.config.map ?? selectedMap) === 'mexico'));
+  ensureMenuFlowAudioUnlock();
+  ensureMenuFlowKeyboard();
+  const bgMap = state?.phase === 'lobby'
+    ? state.config.map
+    : (menuFlow.step === 'map' ? menuFlow.focusedMap : selectedMap);
+  root.dataset.mode = state?.config.mode ?? selectedMode;
+  audio.setScene(menu(state?.config.mode ?? selectedMode, bgMap === 'mexico', bgMap === 'costa', state?.phase === 'lobby' ? 'summary' : menuFlow.step));
   const offset = root.querySelector('.lobby-viewport')?.scrollTop ?? 0;
   const hrOpen = root.querySelector<HTMLDetailsElement>('.house-rules-box')?.open ?? false;
   const wasWaitingRoom = Boolean(root.querySelector('#invite-code-display'));
@@ -3538,18 +3716,23 @@ function renderLobbyView(): void {
     {
       name,
       avatar,
-      map:selectedMap,
+      map: selectedMap,
       tab: lobbyTab,
       shared,
+      sharedHumanCount,
+      sharedBotCount,
       sharedPlayers,
-      savedRound:readLocalSave()?.state.roundNumber,
-      savedMap:readLocalSave()?.state.config.map ?? 'valle',
+      savedRound: readLocalSave()?.state.roundNumber,
+      savedMap: readLocalSave()?.state.config.map ?? 'valle',
       selectedMode,
       botCount,
       botDifficulty,
       houseRules: state?.config.houseRules ?? houseRules,
       turnTimerSec: state?.config.turnTimerSec ?? turnTimerSec,
       joinCode,
+      onlineRoomIsPublic,
+      onlineMaxPlayers,
+      onlineInitialBots,
       busy,
       state,
       myPlayerId,
@@ -3558,24 +3741,18 @@ function renderLobbyView(): void {
       profile,
       accountName: currentAccount ? (currentAccount.publicName || 'Cuenta') : null,
       muted: audio.getSettings().muted,
+      menuFlow,
     },
     {
-      onMapChange: map=>{
-        if(map===selectedMap) return;
-        selectedMap=map;
-        const mapRoster = roster(map);
-        const unlocked = mapRoster.filter((a) => isAvatarUnlocked(a, profile));
-        const pool = unlocked.length >= 2 ? unlocked : mapRoster;
-        avatar = pool[0].id;
-        sharedPlayers = sharedPlayers.map((p, i) => {
-          if (i === 0) return { ...p, avatar };
-          if (mapRoster.some((a) => a.id === p.avatar)) return p;
-          return { ...p, avatar: (pool[i % pool.length] ?? mapRoster[i % mapRoster.length]).id };
-        });
-        profile.preferredAvatar = avatar;
-        saveProfile(profile);
+      onMapChange: (map) => {
+        if (map === selectedMap) return;
+        selectedMap = map;
+        menuFlow = { ...menuFlow, focusedMap: map };
+        if (state && state.phase === 'lobby' && !localCtrl) {
+          sendAction({ type: 'UPDATE_CONFIG', config: { map } });
+        }
         audio.unlock();
-        audio.playClick();
+        audio.playPop();
         renderLobbyView();
       },
       onNameChange: (v) => {
@@ -3590,7 +3767,7 @@ function renderLobbyView(): void {
           return;
         }
         audio.unlock();
-        audio.playClick();
+        audio.playPop();
         avatar = a;
         profile.preferredAvatar = a;
         saveProfile(profile);
@@ -3618,7 +3795,7 @@ function renderLobbyView(): void {
         if (shared) renderLobbyView();
       },
       onSharedPlayerName: (idx, val) => {
-        const available = roster(selectedMap);
+        const available = roster('valle');
         while (sharedPlayers.length <= idx) {
           const i = sharedPlayers.length;
           sharedPlayers.push({
@@ -3634,7 +3811,7 @@ function renderLobbyView(): void {
         }
       },
       onSharedPlayerAvatar: (idx, avId) => {
-        const available = roster(selectedMap);
+        const available = roster('valle');
         while (sharedPlayers.length <= idx) {
           const i = sharedPlayers.length;
           sharedPlayers.push({
@@ -3678,7 +3855,7 @@ function renderLobbyView(): void {
       onCreateRoom: handleCreateRoom,
       onJoinRoom: handleJoinRoom,
       onSpectateRoom: handleSpectateRoom,
-      onRoundsChange: maxRounds => sendAction({ type: 'UPDATE_CONFIG', config: { maxRounds } }),
+      onRoundsChange: (maxRounds) => sendAction({ type: 'UPDATE_CONFIG', config: { maxRounds } }),
       onStartGame: () => sendAction({ type: 'START_GAME' }),
       onAddBotOnline: () => sendAction({ type: 'ADD_BOT', difficulty: botDifficulty }),
       onRemoveBotOnline: (botId) => sendAction({ type: 'REMOVE_BOT', botId }),
@@ -3714,6 +3891,9 @@ function renderLobbyView(): void {
       },
       onOpenAccount: openAccountModal,
       onOpenProfile: openProfileModal,
+      onOpenMissions: () => {
+        openProfileModal();
+      },
       onOpenLeaderboard: openLeaderboardModal,
       onOpenPlaza: () => openPlazaModal('plaza'),
       onCreateOnline: () => {
@@ -3780,27 +3960,247 @@ function renderLobbyView(): void {
         saveProfile(profile);
         renderLobbyView();
       },
+      // Chained menu flow callbacks
+      onMfGoStep: (step) => {
+        if (step === 'character' && menuFlow.playBranch === 'local') {
+          ensureSharedPlayers(sharedHumanCount);
+        }
+        mfTransition(step);
+      },
+      onMfBack: mfHandleBack,
+      onMfSelectBranch: (branch) => {
+        audio.unlock();
+        audio.playPop();
+        if (branch === 'local') {
+          shared = true;
+          lobbyTab = 'local';
+          if (selectedMode === 'solo_bots') selectedMode = 'classic';
+          ensureSharedPlayers(sharedHumanCount);
+          menuFlow = { ...menuFlow, playBranch: 'local', onlineIntent: 'create', localSubstep: 'count', localPickerIndex: 0 };
+        } else if (branch === 'online') {
+          shared = false;
+          lobbyTab = 'online';
+          if (selectedMode === 'solo_bots') selectedMode = 'classic';
+          menuFlow = { ...menuFlow, playBranch: 'online', onlineIntent: 'create' };
+        } else {
+          shared = false;
+          lobbyTab = 'local';
+          menuFlow = { ...menuFlow, playBranch: 'solo', onlineIntent: 'create' };
+        }
+        mfTransition('character', 'forward');
+      },
+      onMfSelectOnlineJoin: () => {
+        audio.unlock();
+        audio.playPop();
+        shared = false;
+        lobbyTab = 'online';
+        menuFlow = { ...menuFlow, playBranch: 'online', onlineIntent: 'join' };
+        mfTransition('character', 'forward');
+      },
+      onMfGenderFilter: (filter) => {
+        menuFlow = { ...menuFlow, genderFilter: filter, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfToggleCompare: (avatarId) => {
+        const cur = [...menuFlow.compareIds];
+        const idx = cur.indexOf(avatarId);
+        if (idx >= 0) cur.splice(idx, 1);
+        else {
+          if (cur.length >= 2) cur.shift();
+          cur.push(avatarId);
+        }
+        menuFlow = { ...menuFlow, compareIds: cur, compareOpen: cur.length >= 1, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfSetCompareOpen: (open) => {
+        menuFlow = { ...menuFlow, compareOpen: open, dir: 'none' };
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfPickChar: (avatarId) => {
+        const def = AVATARS.find((x) => x.id === avatarId);
+        if (def && !isAvatarUnlocked(def, profile)) {
+          showToast(def.unlockHint ?? `Requiere ${def.unlockSeeds} semillas`, 'info', 'shield');
+          return;
+        }
+        audio.unlock();
+        audio.playPop();
+        if (menuFlow.playBranch === 'local') {
+          ensureSharedPlayers(sharedHumanCount);
+          const idx = menuFlow.localPickerIndex;
+          const swapIdx = sharedPlayers.findIndex((p, i) => i !== idx && p.avatar === avatarId);
+          const prev = sharedPlayers[idx]?.avatar ?? avatar;
+          if (!sharedPlayers[idx]) sharedPlayers[idx] = { name: `Jugador ${idx + 1}`, avatar: avatarId };
+          else sharedPlayers[idx].avatar = avatarId;
+          if (swapIdx >= 0) sharedPlayers[swapIdx].avatar = prev;
+          if (idx === 0) avatar = avatarId;
+        } else {
+          avatar = avatarId;
+          profile.preferredAvatar = avatarId;
+          saveProfile(profile);
+        }
+        menuFlow = { ...menuFlow, compareOpen: false, dir: 'none' };
+        renderLobbyView();
+        lobbyPreview3d?.celebrate();
+      },
+      onMfCharNext: () => {
+        audio.unlock();
+        if (menuFlow.playBranch === 'local') {
+          if (menuFlow.localPickerIndex < sharedHumanCount - 1) {
+            menuFlow = { ...menuFlow, localPickerIndex: menuFlow.localPickerIndex + 1, dir: 'none' };
+            audio.playPop();
+            renderLobbyView();
+            return;
+          }
+          audio.playConfirmStamp();
+          mfFlashStamp(`✓ ${sharedHumanCount} jugadores listos`);
+          mfTransition('map', 'forward');
+          return;
+        }
+        if (menuFlow.playBranch === 'online' && menuFlow.onlineIntent === 'join') {
+          void handleJoinRoom();
+          return;
+        }
+        const def = AVATARS.find((x) => x.id === avatar) ?? AVATARS[0];
+        audio.playConfirmStamp();
+        mfFlashStamp(`✓ ${def.name}`);
+        mfTransition('map', 'forward');
+      },
+      onMfLocalCount: (count) => {
+        sharedHumanCount = count;
+        sharedBotCount = Math.min(sharedBotCount, Math.max(0, 6 - count));
+        ensureSharedPlayers(count);
+        menuFlow = { ...menuFlow, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfLocalBots: (bots) => {
+        sharedBotCount = Math.max(0, Math.min(6 - sharedHumanCount, bots));
+        menuFlow = { ...menuFlow, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfLocalCountNext: () => {
+        ensureSharedPlayers(sharedHumanCount);
+        menuFlow = { ...menuFlow, localSubstep: 'pick', localPickerIndex: 0, dir: profile.settings.reducedMotion ? 'none' : 'forward' };
+        audio.unlock();
+        audio.playWhoosh('forward');
+        renderLobbyView();
+      },
+      onMfLocalTab: (index) => {
+        menuFlow = { ...menuFlow, localPickerIndex: Math.max(0, Math.min(sharedHumanCount - 1, index)), dir: 'none' };
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfFocusMap: (map) => {
+        selectedMap = map;
+        menuFlow = { ...menuFlow, focusedMap: map, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfMapNext: () => {
+        selectedMap = menuFlow.focusedMap;
+        audio.unlock();
+        audio.playConfirmStamp();
+        mfFlashStamp(`✓ ${selectedMap === 'costa' ? 'Puerto Brisa' : selectedMap === 'mexico' ? 'Barrio del Comal' : 'Valle del Agave'}`);
+        mfTransition('rules', 'forward');
+      },
+      onMfRuleMode: (mode) => {
+        selectedMode = mode;
+        pickedMode = mode;
+        profile.lastMode = mode;
+        saveProfile(profile);
+        if (mode === 'teams' && botCount !== 5) botCount = 3;
+        menuFlow = { ...menuFlow, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfRounds: (rounds) => {
+        menuFlow = { ...menuFlow, customRounds: rounds, dir: 'none' };
+        if (rounds !== 'auto') onlineRounds = rounds;
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfOnlineVis: (isPublic) => {
+        onlineRoomIsPublic = isPublic;
+        menuFlow = { ...menuFlow, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfOnlineMax: (maxPlayers) => {
+        onlineMaxPlayers = Math.max(2, Math.min(6, maxPlayers));
+        menuFlow = { ...menuFlow, dir: 'none' };
+        audio.unlock();
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfProDrawer: (open) => {
+        menuFlow = { ...menuFlow, rulesDrawerOpen: open, dir: 'none' };
+        audio.playPop();
+        renderLobbyView();
+      },
+      onMfRulesNext: () => {
+        mfTransition('summary', 'forward');
+      },
+      onMfLaunch: () => {
+        audio.unlock();
+        audio.playConfirmStamp();
+        if (menuFlow.playBranch === 'online') {
+          if (menuFlow.onlineIntent === 'join') void handleJoinRoom();
+          else void handleCreateRoom(onlineRoomIsPublic);
+        } else if (menuFlow.playBranch === 'local') {
+          shared = true;
+          ensureSharedPlayers(sharedHumanCount);
+          startLocalGame();
+        } else {
+          shared = false;
+          profile.lastMode = selectedMode;
+          saveProfile(profile);
+          startLocalGame();
+        }
+      },
     },
   );
 
-  // Defer reusable 3D rotating character preview by a frame so initial home paint is snappy
+  // Bind swipe gestures on map & character steps
+  bindMenuFlowSwipe();
+
+  // Mount & size reusable 3D rotating character preview on Step 3 (and character modal)
   const previewSlot = root.querySelector<HTMLElement>('.svb-stage-3d');
   if (previewSlot) {
+    const isWide = window.innerWidth >= 900;
+    const pw = isWide ? 164 : 108;
+    const ph = isWide ? 174 : 114;
+    const activePreviewId: AvatarId = (menuFlow.step === 'character' && menuFlow.playBranch === 'local' && menuFlow.localSubstep === 'pick')
+      ? (sharedPlayers[menuFlow.localPickerIndex]?.avatar ?? avatar)
+      : avatar;
     const mountPreview = () => {
       if (!previewSlot.isConnected) return;
       if (!lobbyPreview3d) {
-        lobbyPreview3d = new CharacterPreview3D(108, 118);
+        lobbyPreview3d = new CharacterPreview3D(pw, ph);
+      } else {
+        lobbyPreview3d.resize(pw, ph);
       }
       lobbyPreview3d.setReducedMotion(profile.settings.reducedMotion);
       if (lobbyPreview3d.supported) {
-        const def = AVATARS.find((a) => a.id === avatar) ?? AVATARS[0];
+        const def = AVATARS.find((a) => a.id === activePreviewId) ?? AVATARS[0];
         previewSlot.innerHTML = '';
         previewSlot.appendChild(lobbyPreview3d.canvas);
-        lobbyPreview3d.setAvatar(avatar, def.color, def.accentColor);
+        lobbyPreview3d.setAvatar(activePreviewId, def.color, def.accentColor);
       }
     };
     if (lobbyPreview3d) mountPreview();
-    else requestAnimationFrame(() => window.setTimeout(mountPreview, 50));
+    else requestAnimationFrame(() => window.setTimeout(mountPreview, 40));
   }
 
   // Immediately clear boot loader once the first view mounts

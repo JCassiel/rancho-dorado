@@ -229,6 +229,8 @@ export class AudioEngine {
       prev.mood !== s.mood ||
       prev.themeId !== s.themeId ||
       prev.city !== s.city ||
+      Boolean(prev.costa) !== Boolean(s.costa) ||
+      prev.menuStep !== s.menuStep ||
       prev.zone !== s.zone ||
       prev.weather !== s.weather ||
       Boolean(prev.myTurn) !== Boolean(s.myTurn)
@@ -364,6 +366,28 @@ export class AudioEngine {
 
   playClick(): void {
     this.sfxTone(540, 380, 0.055, 'triangle', 0.14);
+  }
+
+  playPop(): void {
+    this.sfxTone(420, 760, 0.055, 'sine', 0.14, 0);
+    this.sfxTone(620, 880, 0.045, 'triangle', 0.07, 0.015);
+  }
+
+  playWhoosh(dir: 'forward' | 'back' = 'forward'): void {
+    if (dir === 'forward') {
+      this.sfxTone(280, 640, 0.11, 'sine', 0.11, 0);
+      this.sfxTone(420, 820, 0.09, 'triangle', 0.05, 0.02);
+    } else {
+      this.sfxTone(520, 240, 0.11, 'sine', 0.1, 0);
+      this.sfxTone(380, 190, 0.09, 'triangle', 0.045, 0.02);
+    }
+  }
+
+  playConfirmStamp(): void {
+    this.sfxTone(170, 92, 0.08, 'triangle', 0.16, 0);
+    this.sfxTone(523.25, 523.25, 0.11, 'triangle', 0.15, 0.03);
+    this.sfxTone(783.99, 783.99, 0.14, 'sine', 0.16, 0.09);
+    this.sfxTone(1046.5, 1046.5, 0.22, 'sine', 0.15, 0.15);
   }
 
   playDice(): void {
