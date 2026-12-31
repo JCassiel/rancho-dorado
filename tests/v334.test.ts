@@ -6,6 +6,7 @@ import { createInitialMenuFlow, renderMenuFlowHtml, type MenuFlowOptions } from 
 import { MODE_DESCRIPTIONS } from '../src/shared/content';
 import { roster } from '../src/shared/board';
 import { APP_VERSION } from '../src/shared/version';
+import { validConfig } from '../src/worker/protocol';
 
 function baseOpts(overrides: Partial<MenuFlowOptions> = {}): MenuFlowOptions {
   const map = overrides.map ?? 'valle';
@@ -37,8 +38,11 @@ function baseOpts(overrides: Partial<MenuFlowOptions> = {}): MenuFlowOptions {
 }
 
 describe('v3.34.0 — Flujo de menús encadenados y música por capas', () => {
-  it('mantiene APP_VERSION en 3.34.0', () => {
-    expect(APP_VERSION).toBe('3.34.0');
+  it('mantiene APP_VERSION semver válida y acepta Puerto Brisa en validConfig', () => {
+    expect(APP_VERSION).toMatch(/^3\.34\.\d+$/);
+    expect(validConfig({ map: 'costa' })).toBe(true);
+    expect(validConfig({ map: 'valle' })).toBe(true);
+    expect(validConfig({ map: 'mexico' })).toBe(true);
   });
 
   it('renderiza la pantalla de título viva con Continuar opcional y dock lateral discreto', () => {

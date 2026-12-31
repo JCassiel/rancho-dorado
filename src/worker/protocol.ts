@@ -35,7 +35,7 @@ export function validConfig(value: unknown): value is Partial<GameConfig> {
   return Object.entries(value).every(([key, v]) => {
     switch (key) {
       case 'mode': return MODE_DESCRIPTIONS.some(mode => mode.id === v);
-      case 'map': return v === 'valle' || v === 'mexico';
+      case 'map': return v === 'valle' || v === 'mexico' || v === 'costa';
       case 'botDifficulty': return difficulty(v);
       case 'auctionEnabled':
       case 'weatherEvents': return typeof v === 'boolean';
