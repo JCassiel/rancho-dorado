@@ -13379,3 +13379,12 @@ html[data-map='costa'] {
 
 
 
+
+/* v3.37.0 · Puedes construir */
+.build-now { margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: rgba(255, 213, 79, .18); border: 2px solid #c9902a; }
+.build-now h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 1rem; }
+.build-now-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; margin-top: 6px; border-radius: 8px; background: rgba(255, 255, 255, .55); }
+.build-now-row .bn-info { display: flex; flex-direction: column; min-width: 0; }
+.build-now-row .bn-info small { opacity: .8; }
+.build-now-row .btn { flex: none; }
+@media (prefers-color-scheme: dark) { .build-now-row { background: rgba(0, 0, 0, .3); } }

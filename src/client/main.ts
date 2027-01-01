@@ -9,7 +9,6 @@ import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth } from '../shared/engine';
 import { GAME_EMOTES, QUICK_EMOTES, QUICK_PHRASES, resolveReaction } from '../shared/emotes';
-import { getMapSurpriseEvent } from '../shared/mapEvents';
 import { LocalController, readLocalSave, type LocalSave } from './localController';
 import { GameSocket, clearSession, createRoom, loadSession, saveSession } from './network';
 import {
@@ -404,66 +403,6 @@ function showFloatingEmote(playerId: string, emoji: string, isPhrase = false): v
   window.setTimeout(() => el.remove(), 1950);
 }
 
-function showRoundGazette(s: GameState, completedRound: number): void {
-  if (!fxLayerEl) return;
-  fxLayerEl.querySelector('.round-gazette')?.remove();
-  const active = s.players.filter((p) => !p.bankrupt);
-  if (!active.length) return;
-  const leader = [...active].sort((a, b) => calculateNetWorth(s, b.id) - calculateNetWorth(s, a.id))[0];
-  const leaderWorth = calculateNetWorth(s, leader.id);
-
-  let topPayerName = '';
-  let topPaid = 0;
-  for (const [pid, amt] of Object.entries(roundRentPaid)) {
-    if (amt > topPaid) {
-      topPaid = amt;
-      topPayerName = s.players.find((p) => p.id === pid)?.name ?? '';
-    }
-  }
-  const bigMoment = roundBiggestMoment
-    ? `$${Math.abs(roundBiggestMoment.amount)} (${s.players.find((p) => p.id === roundBiggestMoment?.playerId)?.name ?? ''})`
-    : '';
-
-  const el = document.createElement('div');
-  el.className = 'round-gazette';
-  el.setAttribute('role', 'status');
-  el.innerHTML = `
-    <div class="rg-head">
-      <span>🗞️ Gaceta · Ronda ${completedRound}</span>
-      <button type="button" class="rg-close" aria-label="Cerrar gaceta">×</button>
-    </div>
-    <div class="rg-body">
-      <span><strong>Líder:</strong> ${esc(leader.name)} ($${leaderWorth})</span>
-      ${topPaid > 0 && topPayerName ? `<span><strong>Más renta pagada:</strong> ${esc(topPayerName)} ($${topPaid})</span>` : ''}
-      ${bigMoment ? `<span><strong>Mayor gasto:</strong> ${esc(bigMoment)}</span>` : ''}
-    </div>
-  `;
-  el.querySelector('.rg-close')?.addEventListener('click', () => el.remove());
-  fxLayerEl.appendChild(el);
-  window.setTimeout(() => el.remove(), 4800);
-}
-
-function showMapEventCard(map: GameState['config']['map'], roundNumber: number): void {
-  const evt = getMapSurpriseEvent(map ?? 'valle', roundNumber);
-  if (!evt || !fxLayerEl) return;
-  fxLayerEl.querySelector('.map-event-card')?.remove();
-  const el = document.createElement('div');
-  el.className = 'map-event-card';
-  el.style.setProperty('--me-accent', evt.accent);
-  el.setAttribute('role', 'status');
-  el.innerHTML = `
-    <span class="me-emoji" aria-hidden="true">${evt.emoji}</span>
-    <span class="me-text">
-      <strong>${esc(evt.title)}</strong>
-      <small>${esc(evt.subtitle)}</small>
-    </span>
-    <button type="button" class="rg-close" aria-label="Cerrar evento">×</button>
-  `;
-  el.querySelector('.rg-close')?.addEventListener('click', () => el.remove());
-  fxLayerEl.appendChild(el);
-  window.setTimeout(() => el.remove(), 4500);
-}
-
 function resetIdleSleepTimer(): void {
   if (idleSleepTimer) {
     window.clearTimeout(idleSleepTimer);
@@ -749,10 +688,7 @@ function handleIncomingState(nextState: GameState): void {
       } else if (state.roundNumber > lastSummaryRound) {
         const completed = lastSummaryRound;
         lastSummaryRound = state.roundNumber;
-        if (prev) {
-          showRoundGazette(state, completed);
-          showMapEventCard(state.config.map, state.roundNumber);
-        }
+        void completed; // v3.37: sin gaceta ni tarjeta de evento flotantes; el detalle vive en el Diario.
         roundRentPaid = {};
         roundBiggestMoment = null;
       }
@@ -4529,19 +4465,7 @@ function renderHudAndModal(): void {
       </div>
 
       <div class="game-notices">
-      <div class="hud-sub-ribbons"><div class="hud-event-chip hud-mode-chip" style="--mode-color:${modeSummary.color}">${pxIcon(getModeIconName(state.config.mode), 14)} <strong>${esc(modeSummary.name)}</strong> <span class="tabular">· ${esc(modeSummary.progress)}</span></div></div>
-      ${state.activeEvent ? `<div class="hud-sub-ribbons"><div class="hud-event-chip">${pxIcon('sunflower',15)} ${esc(state.activeEvent.title)}</div></div>` : ''}
-      ${state.config.weeklyEventId ? (() => {
-        const w = WEEKLY_SEASON_EVENTS.find((e) => e.id === state!.config.weeklyEventId);
-        return w ? `<div class="hud-sub-ribbons"><div class="hud-event-chip" title="${esc(w.ruleShort)}">${pxIcon(w.icon as PixelIconName, 14)} ${esc(w.title)}</div></div>` : '';
-      })() : ''}
       ${state.config.houseRules?.secretMissions && me?.secretMission ? `<div class="hud-sub-ribbons"><button type="button" class="hud-event-chip notice-mission" id="btn-hud-mission">${pxIcon('star', 14)} ${me.secretMission.completed ? 'Misión cumplida' : `Misión ${me.secretMission.progress}/${me.secretMission.target}`}</button></div>` : ''}
-      ${state.config.map==='mexico' ? `<div class="hud-sub-ribbons"><div class="hud-event-chip street-chip">
-        Barrio del Comal <span aria-hidden="true">·</span>
-        <span aria-label="Progreso del bono">${[0,1,2].map(i=>i<(me?.stats.propertiesBought??0)%3?'◆':'◇').join('')}</span> +$75
-      </div></div>`:''}
-      ${(state.freeParkingPot ?? 0) > 0 ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-pot">${pxIcon('gift', 14)} Bote: <strong class="tabular">$${state.freeParkingPot}</strong></div></div>` : ''}
-      ${(state.spectatorCount ?? 0) > 0 ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-spec">${pxIcon('eye', 14)} ${state.spectatorCount} viendo</div></div>` : ''}
       ${state.turnDeadlineAt && state.phase !== 'auction' && state.phase !== 'finished' ? `<div class="hud-sub-ribbons"><div class="hud-event-chip notice-clock tabular">${pxIcon('clock', 13)} <span data-turn-clock>${Math.max(0, Math.ceil((state.turnDeadlineAt - Date.now()) / 1000))}s</span></div></div>` : ''}
       </div>
       <div class="payment-slot"></div>
@@ -4722,6 +4646,9 @@ function renderHudAndModal(): void {
   const wasOpen = modalLayerEl.classList.contains('open');
   if (!wasOpen && (hasModal || handoff)) returnFocus = focusId || '';
   const previousScroll=modalLayerEl.querySelector<HTMLElement>('.modal-body')?.scrollTop ?? 0;
+  const previousKey = modalLayerEl.dataset.modalKey ?? '';
+  const nextKey = hasModal ? `${activeModal ?? ''}:${inspectedTileId ?? ''}` : '';
+  const previousSheetScroll = modalLayerEl.querySelector<HTMLElement>('.mp-groups-scroll')?.scrollTop ?? 0;
   const expanded=Array.from(modalLayerEl.querySelectorAll('details[open]'), item=>item.getAttribute('data-owner'));
   modalLayerEl.classList.toggle('open', hasModal);
   // Keep an unfinished negotiation intact across chat, presence and HUD updates.
@@ -4746,6 +4673,17 @@ function renderHudAndModal(): void {
       item.open=expanded.includes(item.dataset.owner ?? '');
     });
     modalLayerEl.querySelector('.modal-body')?.scrollTo(0,previousScroll);
+  }
+  modalLayerEl.dataset.modalKey = nextKey;
+  if (hasModal && previousKey === nextKey && ['props', 'tile'].includes(activeModal ?? '')) {
+    const restore = () => {
+      const body = modalLayerEl?.querySelector<HTMLElement>('.modal-body');
+      if (body) body.scrollTop = previousScroll;
+      const groups = modalLayerEl?.querySelector<HTMLElement>('.mp-groups-scroll');
+      if (groups) groups.scrollTop = previousSheetScroll;
+    };
+    restore();
+    requestAnimationFrame(restore);
   }
   const receiptHost = hasModal
     ? (['tile','card','props'].includes(activeModal ?? '') || state.phase==='finished'

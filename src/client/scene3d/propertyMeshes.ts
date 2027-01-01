@@ -755,7 +755,12 @@ export class PropertyVisualizer {
   private specialtyPop = 0;
   private upgradeGroups: T.Mesh[] = [];
   private stagePops: number[] = [];
+  private tileId = 0;
   private level = -1;
+  private miniHouses = new T.Group();
+  private miniHouseList: T.Group[] = [];
+  private miniHotel = new T.Group();
+  private ownerMat = new T.MeshStandardMaterial({ color: '#d94b3a', roughness: 0.6 });
   private mortgaged = false;
   private hadSpecialty = false;
   private pop = 0;
@@ -765,6 +770,7 @@ export class PropertyVisualizer {
   private baseScale = 1;
 
   constructor(id: number, label?: string) {
+    this.tileId = id;
     this.flagPhase = id * 0.7;
     this.house = label ? storefront(id, label) : landmark(id);
     this.house.rotation.y = label ? -0.045 : -0.08;
@@ -804,6 +810,8 @@ export class PropertyVisualizer {
       this.level1Extra.visible = false;
       this.group.add(this.level1Extra);
     }
+
+    this.buildMiniHouses();
 
     // Specialty upgrade (v3.10.0): glowing golden rooftop lantern/sign visible when specialty is built
     const specGroup = new T.Group();
@@ -922,6 +930,44 @@ export class PropertyVisualizer {
     this.group.add(this.mortgageSign);
   }
 
+  /** v3.37: 1-4 mini houses in a row behind the model, and a taller hotel at level 5. Roofs use the owner's colour. */
+  private buildMiniHouses() {
+    const wallMat = new T.MeshStandardMaterial({ color: '#fff2c9', roughness: 0.8 });
+    const doorMat = new T.MeshStandardMaterial({ color: '#6b3b26', roughness: 0.8 });
+    for (let i = 0; i < 4; i++) {
+      const h = new T.Group();
+      const wall = new T.Mesh(new T.BoxGeometry(0.34, 0.3, 0.3), wallMat);
+      wall.position.y = 0.15;
+      const roof = new T.Mesh(new T.ConeGeometry(0.29, 0.26, 4), this.ownerMat);
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 0.43;
+      const door = new T.Mesh(new T.BoxGeometry(0.08, 0.14, 0.02), doorMat);
+      door.position.set(0, 0.07, 0.16);
+      h.add(wall, roof, door);
+      h.position.set(-0.78 + i * 0.52, 0, -0.95);
+      h.traverse((o) => { o.userData.tileId = this.tileId; o.castShadow = true; });
+      h.visible = false;
+      this.miniHouseList.push(h);
+      this.miniHouses.add(h);
+    }
+    const hw = new T.Mesh(new T.BoxGeometry(1.3, 0.78, 0.6), wallMat);
+    hw.position.y = 0.39;
+    const band = new T.Mesh(new T.BoxGeometry(1.34, 0.12, 0.64), this.ownerMat);
+    band.position.y = 0.8;
+    const top = new T.Mesh(new T.BoxGeometry(0.7, 0.42, 0.5), wallMat);
+    top.position.y = 1.05;
+    const hroof = new T.Mesh(new T.ConeGeometry(0.5, 0.3, 4), this.ownerMat);
+    hroof.rotation.y = Math.PI / 4;
+    hroof.position.y = 1.41;
+    const sign = new T.Mesh(new T.BoxGeometry(0.34, 0.16, 0.04), new T.MeshStandardMaterial({ color: '#ffd54f', emissive: '#ffa000', emissiveIntensity: 0.4 }));
+    sign.position.set(0, 0.55, 0.32);
+    this.miniHotel.add(hw, band, top, hroof, sign);
+    this.miniHotel.position.set(0, 0, -1.0);
+    this.miniHotel.visible = false;
+    this.miniHouses.add(this.miniHotel);
+    this.group.add(this.miniHouses);
+  }
+
   updateState(
     level: number,
     mortgaged: boolean,
@@ -955,6 +1001,9 @@ export class PropertyVisualizer {
     this.upgradeGroups.forEach((mesh, idx) => {
       mesh.visible = !mortgaged && level >= idx + 2;
     });
+    this.ownerMat.color.set(mortgaged ? '#8A8A9A' : (ownerColor || '#d94b3a'));
+    this.miniHouseList.forEach((h, i) => { h.visible = level >= 1 && level <= 4 && i < level; });
+    this.miniHotel.visible = level >= 5;
     this.house.scale.y = mortgaged ? 0.72 : 1 + Math.min(level, 5) * 0.07;
     this.house.scale.x = this.house.scale.z = mortgaged ? 0.84 : 1;
     (this.house.material as T.MeshStandardMaterial).color.set(mortgaged ? '#8A8A9A' : '#ffffff');

@@ -1831,15 +1831,15 @@ export function buildImprovement(inputState: GameState, playerId: string, tileId
   }
   const buildCost = getUpgradeCost(state, player, tile);
   if (player.money < buildCost) {
-    return { state: inputState, error: `Necesitas $${buildCost} para mejorar esta finca.` };
+    return { state: inputState, error: `Necesitas $${buildCost} para construir en esta finca.` };
   }
 
   player.money -= buildCost;
   player.stats.buildsDone += 1;
   prop.level += 1;
   state.updatedAt = nowMs();
-  recordMoneyEvent(state, player.id, -buildCost, `Mejora en ${tile.name}`, 'build', { tileId });
-  const label = prop.level === 5 ? 'una Finca Completa' : `mejora nivel ${prop.level}`;
+  recordMoneyEvent(state, player.id, -buildCost, `Construcción en ${tile.name}`, 'build', { tileId });
+  const label = prop.level === 5 ? 'un hotel' : prop.level === 1 ? 'una casa' : `la casa ${prop.level}`;
   addLog(state, `${player.name} construyó ${label} en ${tile.name}.`, 'good');
   updateSecretMissions(state);
   checkCoopVictory(state);

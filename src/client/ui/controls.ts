@@ -521,7 +521,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
       if (!hasFullGroup) {
         buildHint = 'Reúne todas las propiedades del grupo para construir.';
       } else if (hasMortgagedInGroup) {
-        buildHint = 'Deshipoteca el grupo antes de mejorar.';
+        buildHint = 'Deshipoteca el grupo antes de construir.';
       } else if (!isEvenBuild) {
         buildHint = 'Sube tus propiedades del grupo de forma pareja.';
       }
@@ -550,7 +550,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
     const specMeta = tile.group ? GROUP_SPECIALTY_META[tile.group] : null;
 
     actions = `
-      ${tile.rents && prop.level<5 ? `<p class="harvest">Renta actual $${calculateRent(state,tileId,7,myPlayerId)} → $${calculateRent({...state,properties:{...state.properties,[tileId]:{...prop,level:prop.level+1}}},tileId,7,myPlayerId)} al mejorar${state.config.map!=='mexico' ? ' · +$'+HARVEST_PER_LEVEL+' de cosecha por vuelta' : ''}</p>` : ''}
+      ${tile.rents && prop.level<5 ? `<p class="harvest">Renta actual $${calculateRent(state,tileId,7,myPlayerId)} → $${calculateRent({...state,properties:{...state.properties,[tileId]:{...prop,level:prop.level+1}}},tileId,7,myPlayerId)} al construir${state.config.map!=='mexico' ? ' · +$'+HARVEST_PER_LEVEL+' de cosecha por vuelta' : ''}</p>` : ''}
       ${prop.specialty && specMeta ? `<div class="ti-hint">★ <span>${esc(specMeta.name)} activa (+20% renta)</span></div>` : ''}
       ${buildHint ? `<div class="ti-hint">${pxIcon('lamp', 15)} <span>${esc(buildHint)}</span></div>` : ''}
       <div class="ap-buttons" style="margin-top:8px;">
@@ -558,7 +558,7 @@ export function renderTileInspectorHtml(state: GameState, tileId: number, myPlay
           tile.type === 'property' && tile.upgradeCost
             ? `<button type="button" class="btn btn-primary" data-build="${tile.id}" ${canBuild ? '' : 'disabled'}>
                 ${pxIcon('arrowUp', 16)}
-                <span>${prop.level >= 5 ? 'Nivel Máximo' : `${stagesFor(state.config.map)[prop.level + 1]} ($${buildCost})`}</span>
+                <span>${prop.level >= 5 ? 'Nivel Máximo' : `${buildActionLabel(prop.level)} ($${buildCost})`}</span>
               </button>`
             : ''
         }
@@ -856,6 +856,11 @@ export function renderBankModalHtml(state: GameState, myPlayerId: string | null)
 
 export type PropsListFilter = 'mine' | 'free' | 'rivals' | 'all';
 
+/** v3.37: verbo de construcción según el nivel siguiente. */
+export function buildActionLabel(level: number): string {
+  return level >= 4 ? 'Construir hotel' : 'Construir casa';
+}
+
 export function renderMyPropertiesHtml(
   state: GameState,
   myPlayerId: string,
@@ -996,7 +1001,7 @@ export function renderMyPropertiesHtml(
     if (!visiting && isMine && tile.type === 'property' && !canBuild && prop.level < 5 && !prop.mortgaged) {
       if (!hasMonopoly) buildHint = 'Completa la región para construir';
       else if (groupMort) buildHint = 'Levanta la hipoteca del grupo';
-      else if (tile.upgradeCost && (me?.money ?? 0) < tile.upgradeCost) buildHint = `Faltan $${tile.upgradeCost - (me?.money ?? 0)} para mejorar`;
+      else if (tile.upgradeCost && (me?.money ?? 0) < tile.upgradeCost) buildHint = `Faltan $${tile.upgradeCost - (me?.money ?? 0)} para construir`;
       else buildHint = 'Construye parejo en la región';
     }
 
@@ -1035,7 +1040,7 @@ export function renderMyPropertiesHtml(
           <button type="button" class="btn btn-parchment btn-compact" data-inspect="${tile.id}">
             ${pxIcon('hammer', 14)} <span>${visiting || !isMine ? 'Ficha' : 'Detalles'}</span>
           </button>
-          ${canBuild ? `<button type="button" class="btn btn-primary btn-compact" data-build="${tile.id}">+$${tile.upgradeCost} Mejorar</button>` : ''}
+          ${canBuild ? `<button type="button" class="btn btn-primary btn-compact" data-build="${tile.id}">+$${tile.upgradeCost} ${buildActionLabel(prop.level)}</button>` : ''}
           ${canSell ? `<button type="button" class="btn btn-parchment btn-compact" data-sell="${tile.id}">Vender (+$${Math.floor((tile.upgradeCost ?? 0) / 2)})</button>` : ''}
           ${!visiting && isMine && prop.mortgaged ? `<button type="button" class="btn btn-gold btn-compact" data-unmortgage="${tile.id}" ${canUnmortgage ? '' : 'disabled'}>Deship. (-$${getUnmortgageCost(tile)})</button>` : ''}
           ${canMortgage ? `<button type="button" class="btn btn-danger btn-compact" data-mortgage="${tile.id}">Hipotecar (+$${getMortgageValue(tile)})</button>` : ''}
@@ -1046,10 +1051,39 @@ export function renderMyPropertiesHtml(
     `;
   };
 
+  const buildable = !visiting && activeFilter === 'mine'
+    ? mineIds.filter((tid) => {
+        const t = allTiles[tid];
+        const pr = state.properties[tid];
+        if (t.type !== 'property' || !t.group || !t.upgradeCost || !pr || pr.mortgaged || pr.level >= 5) return false;
+        if (!ownsFullGroup(state, myPlayerId, t.group) || groupHasMortgaged(state, t.group)) return false;
+        if (pr.level !== Math.min(...GROUP_META[t.group].tiles.map((id) => state.properties[id].level))) return false;
+        if (state.config.houseRules?.buildingScarcity !== false && (pr.level < 4 ? supply.housesLeft < 1 : supply.hotelsLeft < 1)) return false;
+        return true;
+      })
+    : [];
+  const buildableHtml = buildable.length
+    ? `<section class="build-now" aria-label="Puedes construir">
+        <h3>${pxIcon('hammer', 16)} Puedes construir</h3>
+        ${buildable.map((tid) => {
+          const t = allTiles[tid];
+          const pr = state.properties[tid];
+          const cost = getUpgradeCost(state, me, t);
+          const next = calculateRent({ ...state, properties: { ...state.properties, [tid]: { ...pr, level: pr.level + 1 } } }, tid, 7, myPlayerId);
+          const afford = (me?.money ?? 0) >= cost;
+          return `<div class="build-now-row" style="border-left:8px solid ${GROUP_META[t.group!].color}" data-focus-tile="${tid}">
+            <span class="bn-info"><strong>${esc(t.name)}</strong><small class="tabular">Nivel ${pr.level} · Costo $${cost} · Renta siguiente $${next}</small></span>
+            <button type="button" class="btn btn-primary btn-compact" data-build="${tid}" ${afford ? '' : 'disabled'}>${buildActionLabel(pr.level)}</button>
+          </div>`;
+        }).join('')}
+      </section>`
+    : '';
+
   return `
     ${debtBanner}
     ${filterBar}
     ${supplyBar}
+    ${buildableHtml}
     ${activeFilter === 'mine' && state.config.map !== 'mexico' ? `<p class="harvest">Cosecha por vuelta <b>$${harvestIncome(state,myPlayerId)}</b> · Cada nivel suma $${HARVEST_PER_LEVEL} al pasar por la Plaza.</p>` : ''}
     <div class="prop-list">
       ${Array.from(buckets.entries())
@@ -1193,7 +1227,7 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
         ? `Te faltaron $${winnerWorth - myWorth} de patrimonio para alcanzar a ${winner?.name ?? 'la cima'}.`
         : myProps < 3
           ? 'Comprar un grupo completo temprano te dará más rentas.'
-          : '¡Estuviste muy cerca! Intenta mejorar antes tus grupos.';
+          : '¡Estuviste muy cerca! Intenta construir antes en tus grupos.';
 
   const diffLabels: Record<BotDifficulty, string> = {
     easy: 'Tranquilo',
