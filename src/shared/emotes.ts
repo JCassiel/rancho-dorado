@@ -62,3 +62,14 @@ export function resolveReaction(rawText: string): ResolvedReaction | null {
   }
   return null;
 }
+
+/**
+ * v3.38 · Umbral de renta "cara" para los emotes automáticos de peligro.
+ * Una renta es cara si es >= $150 absolutos, o >= 35% del dinero que tenía el jugador (mínimo $50).
+ */
+export const EXPENSIVE_RENT_ABS = 150;
+export const EXPENSIVE_RENT_MONEY_RATIO = 0.35;
+export const EXPENSIVE_RENT_FLOOR = 50;
+export function isExpensiveRent(rent: number, money: number): boolean {
+  return rent >= EXPENSIVE_RENT_ABS || rent >= Math.max(EXPENSIVE_RENT_FLOOR, Math.max(0, money) * EXPENSIVE_RENT_MONEY_RATIO);
+}

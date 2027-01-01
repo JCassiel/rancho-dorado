@@ -7,8 +7,8 @@ import { getDailySeedString } from '../shared/rng';
 import type { AvatarId, BotDifficulty, ClientMessage, DealCardId, GameMode, GameState, HouseRules, MoneyEvent } from '../shared/types';
 import { menu, sceneFor } from './score';
 import { audio } from './audio';
-import { calculateNetWorth } from '../shared/engine';
-import { GAME_EMOTES, QUICK_EMOTES, QUICK_PHRASES, resolveReaction } from '../shared/emotes';
+import { calculateNetWorth, calculateRent } from '../shared/engine';
+import { isExpensiveRent, GAME_EMOTES, QUICK_EMOTES, QUICK_PHRASES, resolveReaction } from '../shared/emotes';
 import { LocalController, readLocalSave, type LocalSave } from './localController';
 import { GameSocket, clearSession, createRoom, loadSession, saveSession } from './network';
 import {
@@ -234,6 +234,29 @@ let tutorialJailDemo = 'doubles';
 let tutorialUpgradeLvl = 0;
 let lastAnimatedMoveSeq = 0;
 let lastProcessedMoneySeq = 0;
+let lastDangerEmoteKey = '';
+/** Máximo un emote de peligro por turno y jugador (v3.38). */
+function claimDangerEmote(s: GameState, playerId: string): boolean {
+  const key = `${playerId}:${s.roundNumber}:${s.currentTurnIndex}`;
+  if (key === lastDangerEmoteKey) return false;
+  lastDangerEmoteKey = key;
+  return true;
+}
+function reliefEmoteAfterMove(s: GameState, move: { playerId: string; path: number[] }): void {
+  const player = s.players.find((p) => p.id === move.playerId);
+  if (!player || player.bankrupt || !move.path.length) return;
+  const landing = move.path[move.path.length - 1];
+  const landProp = s.properties[landing];
+  if (landProp?.ownerId && landProp.ownerId !== player.id && !landProp.mortgaged) return; // cae en ajena: lo maneja el emote de renta
+  const passedDanger = move.path.slice(0, -1).some((tid) => {
+    const pr = s.properties[tid];
+    if (!pr?.ownerId || pr.ownerId === player.id || pr.mortgaged) return false;
+    return isExpensiveRent(calculateRent(s, tid, 7, player.id), player.money);
+  });
+  if (!passedDanger || !claimDangerEmote(s, player.id)) return;
+  world3d?.setPlayerMood(player.id, 'celebrate');
+  showFloatingEmote(player.id, '😮‍💨');
+}
 let lastSeenCardSeq = 0;
 let lastSeenChatCount = 0;
 let lastEmoteChatId = '';
@@ -523,8 +546,12 @@ function processMoneyEvents(nextState: GameState): void {
       if (ev.kind === 'buy') showFloatingEmote(ev.playerId, '🏠');
       if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.85);
     } else if (ev.kind === 'rent' && ev.delta < 0) {
-      world3d?.setPlayerMood(ev.playerId, 'sad');
-      showFloatingEmote(ev.playerId, '💢');
+      const paid = Math.abs(ev.delta);
+      const payer = nextState.players.find((p) => p.id === ev.playerId);
+      if (payer && isExpensiveRent(paid, payer.money + paid) && claimDangerEmote(nextState, ev.playerId)) {
+        world3d?.setPlayerMood(ev.playerId, 'sad');
+        showFloatingEmote(ev.playerId, '😭');
+      }
       if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.86);
     } else if (ev.kind === 'rent' && ev.delta > 0) {
       world3d?.celebratePlayer(ev.playerId);
@@ -748,6 +775,7 @@ function handleIncomingState(nextState: GameState): void {
             window.setTimeout(() => { myMoneyFlash = ''; }, 650);
           }
           if (meNow) lastMyMoney = meNow.money;
+          reliefEmoteAfterMove(state, move);
           processMoneyEvents(state);
         }
         renderHudAndModal();
