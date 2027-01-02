@@ -582,9 +582,25 @@ export function renderLobby(
   root.querySelector('#btn-mf-map-next')?.addEventListener('click', () => cb.onMfMapNext?.());
 
   // Step 5: Rules
+  const modeButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-mf-rule-mode]:not(:disabled)'));
+  const stepMode = (delta: number) => {
+    if (!modeButtons.length) return;
+    const cur = Math.max(0, modeButtons.findIndex((b) => b.classList.contains('is-selected')));
+    const nextBtn = modeButtons[(cur + delta + modeButtons.length) % modeButtons.length];
+    const nextId = nextBtn?.dataset.mfRuleMode as GameMode | undefined;
+    if (nextId) cb.onMfRuleMode?.(nextId);
+  };
   root.querySelectorAll<HTMLButtonElement>('[data-mf-rule-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const m = btn.dataset.mfRuleMode as GameMode | undefined;
+      if (m) cb.onMfRuleMode?.(m);
+    });
+  });
+  root.querySelector('#btn-mf-mode-prev')?.addEventListener('click', () => stepMode(-1));
+  root.querySelector('#btn-mf-mode-next')?.addEventListener('click', () => stepMode(1));
+  root.querySelectorAll<HTMLButtonElement>('[data-mf-mode-dot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.mfModeDot as GameMode | undefined;
       if (m) cb.onMfRuleMode?.(m);
     });
   });

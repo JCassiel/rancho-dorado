@@ -159,6 +159,7 @@ export class CharacterPreview3D {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer?.setSize(width, height, false);
+    this.rig?.update(0, this.elapsed, this.reducedMotion);
     this.renderNow();
   }
 

@@ -13871,3 +13871,174 @@ body:has(.mf-viewport) #toast-layer {
   animation: none !important;
 }
 [data-reduced-motion='true'] .cp-confetti { display: none; }
+
+
+/* v3.46.0 · Fix definitivo de carrusel táctil (especificidad CSS), flechas/puntos y detalle compacto en 390x844 */
+.mf-carousel-nav-row {
+  display: none;
+}
+.mf-mode-carousel-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 899px) {
+  .mf-step-rules .mf-rules-modes-col,
+  .mf-step-rules .mf-rules-cfg-col {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100%;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+}
+@media (max-width: 767px) {
+  .mf-step-rules .mf-rule-cards-grid.mf-mode-listbox {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    gap: 10px;
+    padding: 4px 18px 8px;
+    box-sizing: border-box;
+    scrollbar-width: none;
+  }
+  .mf-step-rules .mf-rule-cards-grid.mf-mode-listbox::-webkit-scrollbar {
+    display: none;
+  }
+  .mf-step-rules .mf-rule-cards-grid.mf-mode-listbox .mf-mode-option {
+    flex: 0 0 74% !important;
+    min-width: 210px !important;
+    max-width: 256px !important;
+    width: auto !important;
+    scroll-snap-align: center;
+    padding: 9px 11px;
+  }
+  .mf-carousel-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 4px 0;
+  }
+  .mf-car-arrow {
+    flex: none;
+    width: 34px;
+    height: 30px;
+    border-radius: 999px;
+    border: 2px solid #6b4120;
+    background: #fff8e8;
+    color: #3a1f0c;
+    font-size: 1.25rem;
+    font-weight: 900;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 0 rgba(58, 31, 12, 0.35);
+  }
+  .mf-car-arrow:active { transform: translateY(1px); }
+  .mf-carousel-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .mf-car-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 999px;
+    border: none;
+    background: rgba(90, 52, 24, 0.28);
+    cursor: pointer;
+    transition: transform 150ms ease, background 150ms ease, width 150ms ease;
+  }
+  .mf-car-dot.is-active {
+    width: 18px;
+    background: #2f7d41;
+  }
+  [data-theme='dark'] .mf-car-arrow {
+    background: #332642;
+    border-color: #a98153;
+    color: #fff2d2;
+  }
+  [data-theme='dark'] .mf-car-dot {
+    background: rgba(255, 232, 180, 0.28);
+  }
+  [data-theme='dark'] .mf-car-dot.is-active {
+    background: #6ee7a8;
+  }
+
+  /* Compactar tarjeta de detalle del modo en móvil 390x844 sin cortes */
+  .mf-mode-detail-card {
+    padding: 10px !important;
+    gap: 7px !important;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .mf-detail-top {
+    grid-template-columns: 76px minmax(0, 1fr) !important;
+    gap: 9px !important;
+    align-items: start !important;
+  }
+  .mf-detail-top .mf-diorama-art {
+    width: 76px !important;
+    height: 48px !important;
+    max-height: 48px !important;
+  }
+  .mf-detail-top h3 {
+    font-size: 1.06rem !important;
+  }
+  .mf-dio-obj, .mf-dio-win {
+    font-size: 0.78rem !important;
+    line-height: 1.24 !important;
+    margin-top: 2px !important;
+  }
+  .mf-mode-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .mf-spec-item {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 5px 7px !important;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .mf-spec-item > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .mf-spec-item small { font-size: 0.65rem !important; }
+  .mf-spec-item strong { font-size: 0.76rem !important; line-height: 1.15 !important; }
+  .mf-mode-rules-box {
+    padding: 6px 8px !important;
+    font-size: 0.76rem !important;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .mf-mode-rules-list {
+    margin: 3px 0 0 !important;
+    gap: 2px !important;
+    font-size: 0.74rem !important;
+    line-height: 1.22 !important;
+  }
+}

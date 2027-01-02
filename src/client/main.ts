@@ -4286,6 +4286,10 @@ function renderLobbyView(): void {
         audio.unlock();
         audio.playPop();
         renderLobbyView();
+        requestAnimationFrame(() => {
+          const active = root.querySelector<HTMLElement>('.mf-mode-listbox .mf-mode-option.is-selected');
+          active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+        });
       },
       onMfRounds: (rounds) => {
         menuFlow = { ...menuFlow, customRounds: rounds, dir: 'none' };

@@ -1018,6 +1018,7 @@ function renderRulesStep(opts: MenuFlowOptions): string {
               <span class="mf-rules-count-pill">${allRuleModes.length} modos · + Multijugador online (${totalOnlineIncl} en total)</span>
             </div>
           </div>
+          <div class="mf-mode-carousel-wrap">
           <div class="mf-rule-cards-grid mf-mode-listbox" role="listbox" aria-label="Modos de juego disponibles">
             ${allRuleModes.map((m, i) => {
               const lockedForLocal = flow.playBranch === 'local' && m.id === 'solo_bots';
@@ -1043,6 +1044,18 @@ function renderRulesStep(opts: MenuFlowOptions): string {
               `;
             }).join('')}
           </div>
+          <div class="mf-carousel-nav-row" aria-label="Navegar modos">
+            <button type="button" class="mf-car-arrow" id="btn-mf-mode-prev" aria-label="Modo anterior">‹</button>
+            <div class="mf-carousel-dots" role="group" aria-label="Indicador de modo">
+              ${allRuleModes.map((m) => {
+                const lockedForLocal = flow.playBranch === 'local' && m.id === 'solo_bots';
+                const isSelected = !lockedForLocal && m.id === activeMode.id;
+                return `<button type="button" class="mf-car-dot ${isSelected ? 'is-active' : ''}" data-mf-mode-dot="${m.id}" aria-label="${esc(m.name)}" ${isSelected ? 'aria-current="true"' : ''} ${lockedForLocal ? 'disabled' : ''}></button>`;
+              }).join('')}
+            </div>
+            <button type="button" class="mf-car-arrow" id="btn-mf-mode-next" aria-label="Siguiente modo">›</button>
+          </div>
+          </div>
         </div>
 
         <div class="mf-rules-cfg-col">
@@ -1052,7 +1065,7 @@ function renderRulesStep(opts: MenuFlowOptions): string {
               <div class="mf-diorama-copy">
                 <div class="mf-diorama-head">
                   <h3>${esc(activeMode.name)}</h3>
-                  <span class="mf-dio-badge">${esc(activeMode.paceLabel)} · ${esc(activeMode.difficultyLabel)}</span>
+                  <span class="mf-dio-badge">${esc(activeMode.paceLabel)}</span>
                 </div>
                 <p class="mf-dio-obj"><strong>Objetivo:</strong> ${esc(activeMode.objective)}</p>
                 <p class="mf-dio-win"><strong>Cómo se gana:</strong> ${esc(activeMode.winCondition)}</p>
@@ -1061,10 +1074,10 @@ function renderRulesStep(opts: MenuFlowOptions): string {
             </div>
 
             <div class="mf-mode-specs" role="list" aria-label="Datos del modo">
-              <div class="mf-spec-item" role="listitem"><small>Dinero inicial</small><strong>${esc(activeMode.startingMoneyLabel)}</strong></div>
-              <div class="mf-spec-item" role="listitem"><small>Rondas / duración</small><strong>${esc(activeMode.roundsLabel)}</strong></div>
-              <div class="mf-spec-item" role="listitem"><small>Jugadores recomendados</small><strong>${esc(activeMode.recommendedPlayers)}</strong></div>
-              <div class="mf-spec-item" role="listitem"><small>Dificultad</small><strong>${esc(activeMode.difficultyLabel)}</strong></div>
+              <div class="mf-spec-item" role="listitem">${pxIcon('coin', 14)} <span><small>Dinero</small> <strong>${esc(activeMode.startingMoneyLabel)}</strong></span></div>
+              <div class="mf-spec-item" role="listitem">${pxIcon('clock', 14)} <span><small>Rondas</small> <strong>${esc(activeMode.roundsLabel)}</strong></span></div>
+              <div class="mf-spec-item" role="listitem">${pxIcon('users', 14)} <span><small>Jugadores</small> <strong>${esc(activeMode.recommendedPlayers)}</strong></span></div>
+              <div class="mf-spec-item" role="listitem">${pxIcon('star', 14)} <span><small>Dificultad</small> <strong>${esc(activeMode.difficultyLabel)}</strong></span></div>
             </div>
 
             <div class="mf-mode-rules-box">

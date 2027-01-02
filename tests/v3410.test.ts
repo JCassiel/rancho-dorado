@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 import { getBotBigPlayLine } from '../src/shared/bots';
 
-describe('v3.45.0 — cierre de pendientes', () => {
-  it('versión 3.45.0', () => {
-    expect(APP_VERSION).toBe('3.45.0');
+describe('v3.46.0 — cierre de pendientes', () => {
+  it('versión 3.46.0', () => {
+    expect(APP_VERSION).toBe('3.46.0');
   });
   it('skin y bandera equipadas cableadas en 3D', () => {
     const world = readFileSync(new URL('../src/client/scene3d/world.ts', import.meta.url), 'utf8');

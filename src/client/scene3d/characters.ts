@@ -96,12 +96,6 @@ export class CharacterRig {
     this.turnPointer.position.y = 1.62;
     this.turnPointer.visible = false;
 
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.48, 24),
-      new THREE.MeshBasicMaterial({ color: '#24140A', transparent: true, opacity: 0.3, depthWrite: false }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.008;
 
     this.jailBars = new THREE.Group();
     const barMat = new THREE.MeshStandardMaterial({ color: '#2D3748', metalness: 0.65, roughness: 0.38 });
@@ -118,7 +112,7 @@ export class CharacterRig {
     this.jailBars.add(barRim);
     this.jailBars.visible = false;
 
-    this.group.add(shadow, this.halo, this.turnPointer, this.jailBars);
+    this.group.add(this.halo, this.turnPointer, this.jailBars);
 
     this.group.add(this.bodyPivot);
 
@@ -132,12 +126,20 @@ export class CharacterRig {
 
     // Torso (shirt/overalls or dress)
     const isDress = avatar !== 'fox' && hash % 4 === 1;
-    const torso = isDress
-      ? new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 10), outfitMat)
-      : new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 6, 10), outfitMat);
-    torso.position.y = 0.46;
-    torso.castShadow = true;
-    this.bodyPivot.add(torso);
+    if (isDress) {
+      const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.08, 6, 10), outfitMat);
+      chest.position.y = 0.54;
+      chest.castShadow = true;
+      const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.30, 10), outfitMat);
+      skirt.position.y = 0.36;
+      skirt.castShadow = true;
+      this.bodyPivot.add(chest, skirt);
+    } else {
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 6, 10), outfitMat);
+      torso.position.y = 0.46;
+      torso.castShadow = true;
+      this.bodyPivot.add(torso);
+    }
 
     if (!isDress) {
       // Overall bib / suspenders
@@ -153,14 +155,15 @@ export class CharacterRig {
       }
     }
 
-    // Arms
+    // Arms (origin at shoulder so rotations swing naturally without detaching)
     const armGeo = new THREE.CapsuleGeometry(0.052, 0.16, 4, 6);
+    armGeo.translate(0, -0.09, 0);
     this.leftArm = new THREE.Mesh(armGeo, outfitMat);
-    this.leftArm.position.set(-0.22, 0.48, 0);
-    this.leftArm.rotation.z = 0.3;
+    this.leftArm.position.set(-0.175, 0.56, 0);
+    this.leftArm.rotation.z = -0.22;
     this.rightArm = new THREE.Mesh(armGeo, outfitMat);
-    this.rightArm.position.set(0.22, 0.48, 0);
-    this.rightArm.rotation.z = -0.3;
+    this.rightArm.position.set(0.175, 0.56, 0);
+    this.rightArm.rotation.z = 0.22;
     this.bodyPivot.add(this.leftArm, this.rightArm);
 
     // Head
@@ -189,12 +192,13 @@ export class CharacterRig {
     smile.rotation.z = Math.PI;
     smile.position.set(0, 0.75, 0.185);
     this.bodyPivot.add(smile);
-    const blush = new THREE.MeshBasicMaterial({ color: '#eb8466' });
+    const blush = new THREE.MeshBasicMaterial({ color: '#eb8466', transparent: true, opacity: 0.55 });
     for (const side of [-1, 1]) {
       const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.027, 7, 5), blush);
       cheek.scale.y = 0.55;
       cheek.position.set(0.113 * side, 0.759, 0.148);
       this.bodyPivot.add(cheek);
+      this.cheeks.push(cheek);
     }
     // Stylized farmer/villager hats & accessories
     // Rigid details share one draw call per articulated section.
@@ -212,7 +216,7 @@ export class CharacterRig {
       boot.position.set(0, -0.091, 0.02);
       (k < 0 ? this.leftLeg : this.rightLeg).add(boot);
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.063, 8, 6), skinMat);
-      hand.position.y = -0.13;
+      hand.position.y = -0.22;
       (k < 0 ? this.leftArm : this.rightArm).add(hand);
     }
     gear.box(ink, 0, 0.337, 0.104, 0.292, 0.055, 0.09);
@@ -346,7 +350,7 @@ export class CharacterRig {
           gear.ball(white, k * 0.246, 0.224, 0.22, 0.037);
         }
         gear.box(ink, 0.244, 0.373, 0.211, 0.035, 0.32, 0.04, 0.07);
-        gear.box(ink, 0.216, 0.53, 0.211, 0.15, 0.032, 0.036);
+        gear.box(ink, 0.17, 0.53, 0.211, 0.15, 0.032, 0.036);
         break;
       case 'abuela':
         glasses();
@@ -475,18 +479,10 @@ export class CharacterRig {
         this.addAccessory(hash % 6, outfitMat, darkMat, goldMat);
     }
     this.bodyPivot.add(hat.bake());
-    this.bodyPivot.add(gear.bake());
+    const torsoGear = gear.bake();
+    this.bodyPivot.add(torsoGear);
     this.eyes = [eyeL, eyeR];
     this.mouth = smile;
-    const cheekMat = new THREE.MeshBasicMaterial({ color: '#f27d72', transparent: true, opacity: 0.55 });
-    const cheekGeo = new THREE.CircleGeometry(0.032, 10);
-    const cheekL = new THREE.Mesh(cheekGeo, cheekMat);
-    cheekL.position.set(-0.088, 0.76, 0.175);
-    const cheekR = new THREE.Mesh(cheekGeo, cheekMat);
-    cheekR.position.set(0.088, 0.76, 0.175);
-    this.bodyPivot.add(cheekL, cheekR);
-    this.cheeks = [cheekL, cheekR];
-    const torsoGear = this.bodyPivot.children.at(-1)!;
     const face = new THREE.Group();
     face.position.y = 0.79;
     for (const part of this.bodyPivot.children.slice(this.bodyPivot.children.indexOf(this.head))) {
@@ -631,16 +627,13 @@ export class CharacterRig {
       eye.scale.y = this.mood === 'nervous' ? 1.25 : sad ? 0.45 : !reducedMotion && (elapsed + this.seed) % 3.7 < 0.102 ? 0.1 : 1;
     this.bodyPivot.rotation.set(0, 0, 0);
     this.bodyPivot.position.y = 0;
+    this.bodyPivot.scale.set(1, 1, 1);
     this.leftLeg.rotation.x = this.rightLeg.rotation.x = 0;
-    this.leftArm.rotation.set(0, 0, 0.3);
-    this.rightArm.rotation.set(0, 0, -0.3);
-    const lift = Math.max(0, this.bodyPivot.position.y);
-    const sScale = Math.max(0.55, 1 - lift * 0.65);
-    this.shadowDisc.scale.setScalar(sScale);
-    (this.shadowDisc.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.28 - lift * 0.35);
+    this.leftArm.rotation.set(0, 0, -0.22);
+    this.rightArm.rotation.set(0, 0, 0.22);
     if (reducedMotion) {
-      this.bodyPivot.position.y = 0;
-      this.bodyPivot.rotation.set(0, 0, 0);
+      this.shadowDisc.scale.setScalar(1);
+      (this.shadowDisc.material as THREE.MeshBasicMaterial).opacity = 0.28;
       return;
     }
 
@@ -659,10 +652,10 @@ export class CharacterRig {
       this.leftArm.rotation.x = this.rightArm.rotation.x = 0;
       this.leftLeg.rotation.x = 0;
       this.rightLeg.rotation.x = 0;
-      this.leftArm.rotation.z = 0.3 + Math.sin(t * 2.0) * 0.06;
-      this.rightArm.rotation.z = -0.3 - Math.sin(t * 2.0) * 0.06;
+      this.leftArm.rotation.z = -0.22 - Math.sin(t * 2.0) * 0.05;
+      this.rightArm.rotation.z = 0.22 + Math.sin(t * 2.0) * 0.05;
       if(this.avatar==='brisa'){
-        this.leftArm.rotation.z=1.2+.35*Math.sin(t*5);
+        this.leftArm.rotation.z=-1.1-.3*Math.sin(t*5);
         this.rightArm.rotation.z=-this.leftArm.rotation.z;
       } else if(this.avatar==='chile'||this.avatar==='pico_picoso'){
         this.bodyPivot.position.y=.12*Math.abs(Math.sin(t*4));
@@ -689,26 +682,30 @@ export class CharacterRig {
       const lift = Math.sin(Math.PI*u);
       this.bodyPivot.position.y = Math.abs(Math.sin(u*Math.PI*3))*.38*lift;
       this.bodyPivot.rotation.y = Math.sin(u*12)*.72*lift;
-      this.leftArm.rotation.z = .3+2.35*lift;
-      this.rightArm.rotation.z = -.3-2.35*lift;
+      this.leftArm.rotation.z = -0.22 - 2.2 * lift;
+      this.rightArm.rotation.z = 0.22 + 2.2 * lift;
     } else if (this.mood === 'sad') {
       const bow = Math.sin(Math.PI*Math.max(0, Math.min(1, this.moodTimer/1.32)));
       this.bodyPivot.position.y = -.08*bow;
       this.bodyPivot.rotation.x = .38*bow;
       this.bodyPivot.rotation.y = Math.sin(elapsed * 9) * 0.16 * bow;
       this.rightArm.rotation.x = -1.36*bow;
-      this.leftArm.rotation.z = .3+.44*bow;
+      this.leftArm.rotation.z = -0.22 - 0.3 * bow;
     } else if (this.mood === 'nervous') {
       const u = Math.max(0, Math.min(1, this.moodTimer/1.32));
       const jolt = Math.sin(Math.PI * u);
       this.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 14)) * 0.09 * jolt;
       this.bodyPivot.rotation.y = Math.sin(elapsed * 18) * 0.24 * jolt;
       this.leftArm.rotation.x = this.rightArm.rotation.x = -1.45 * jolt;
-      this.leftArm.rotation.z = 0.72 * jolt;
-      this.rightArm.rotation.z = -0.72 * jolt;
+      this.leftArm.rotation.z = -0.58 * jolt;
+      this.rightArm.rotation.z = 0.58 * jolt;
     } else if (this.mood === 'wave') {
       this.bodyPivot.position.y = Math.sin(t * 3) * 0.03;
-      this.rightArm.rotation.z = -2.1 + Math.sin(elapsed * 10) * 0.4;
+      this.rightArm.rotation.z = 2.1 + Math.sin(elapsed * 10) * 0.4;
     }
+    const lift = Math.max(0, this.bodyPivot.position.y);
+    const sScale = Math.max(0.55, 1 - lift * 0.65);
+    this.shadowDisc.scale.setScalar(sScale);
+    (this.shadowDisc.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.28 - lift * 0.35);
   }
 }
