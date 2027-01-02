@@ -1,3 +1,4 @@
+import { getSkinDef } from '../../shared/cosmetics';
 import { Diorama } from './propertyMeshes';
 import * as THREE from 'three';
 import type { AvatarId } from '../../shared/types';
@@ -16,6 +17,8 @@ export class CharacterRig {
   private leftLeg: THREE.Mesh;
   private rightLeg: THREE.Mesh;
   private mood: CharacterMood = 'idle';
+  private skinRing?: THREE.Mesh;
+  private lastSkinId = 'classic';
   private moodTimer = 0;
   private seed: number;
   heading = -.23;
@@ -548,6 +551,37 @@ export class CharacterRig {
       const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 0.16), darkMat);
       visor.position.set(0, 0.88, 0.17);
       this.bodyPivot.add(cap, visor);
+    }
+  }
+
+
+  public applySkin(skinId?: string): void {
+    const id = skinId || 'classic';
+    if (id === this.lastSkinId) return;
+    this.lastSkinId = id;
+    if (id === 'classic') {
+      if (this.skinRing) this.skinRing.visible = false;
+      return;
+    }
+    const def = getSkinDef(id);
+    if (!this.skinRing) {
+      const geo = new THREE.TorusGeometry(0.46, 0.055, 8, 24);
+      geo.rotateX(Math.PI / 2);
+      const mat = new THREE.MeshStandardMaterial({
+        color: def.accent,
+        emissive: def.accent,
+        emissiveIntensity: 0.35,
+        roughness: 0.35,
+        metalness: 0.25,
+      });
+      this.skinRing = new THREE.Mesh(geo, mat);
+      this.skinRing.position.y = 0.08;
+      this.group.add(this.skinRing);
+    } else {
+      const mat = this.skinRing.material as THREE.MeshStandardMaterial;
+      mat.color.set(def.accent);
+      mat.emissive.set(def.accent);
+      this.skinRing.visible = true;
     }
   }
 

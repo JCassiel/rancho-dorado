@@ -976,6 +976,7 @@ export class PropertyVisualizer {
     ownerSymbol?: string | null,
     colorblind = false,
     specialty = false,
+    flagId?: string,
   ) {
     const prevLevel = this.level;
     if (prevLevel >= 0 && level > prevLevel) {
@@ -1018,12 +1019,12 @@ export class PropertyVisualizer {
       this.flagGroup.visible = true;
       const initial = (ownerInitial || 'R').slice(0, 1).toUpperCase();
       const sym = ownerSymbol || '●';
-      const flagKey = `${ownerColor}|${initial}|${sym}|${colorblind ? 1 : 0}`;
+      const flagKey = `${ownerColor}|${initial}|${sym}|${colorblind ? 1 : 0}|${flagId || 'classic'}`;
       if (flagKey !== this.lastFlagKey) {
         this.lastFlagKey = flagKey;
         let tex = flagTexCache.get(flagKey);
         if (!tex) {
-          tex = createFlagTexture(ownerColor, initial, sym, colorblind);
+          tex = createFlagTexture(ownerColor, initial, sym, colorblind, flagId);
           flagTexCache.set(flagKey, tex);
         }
         this.flagClothMat.map = tex;

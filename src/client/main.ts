@@ -72,7 +72,7 @@ import {
   type ShopTab,
 } from './ui/hubModals';
 import { renderAchievementsModalHtml, renderSettingsModalHtml, renderTradeModalHtml } from './ui/modals';
-import { BOT_PERSONALITY_META, getBotPersonality, getRivalMemoryLine } from '../shared/bots';
+import { BOT_PERSONALITY_META, getBotBigPlayLine, getBotPersonality, getRivalMemoryLine } from '../shared/bots';
 import { getModeIconName, getSeasonIconName, getWeatherIconName, pxIcon, pxPortrait, type PixelIconName } from './ui/pixelArt';
 import { renderTutorialHtml, TUTORIAL_STEPS } from './ui/tutorial';
 import {
@@ -559,7 +559,15 @@ function processMoneyEvents(nextState: GameState): void {
     if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta < 0) {
       world3d?.celebratePlayer(ev.playerId);
       if (ev.kind === 'buy') showFloatingEmote(ev.playerId, '🏠');
-      if (ev.kind === 'build') showFloatingEmote(ev.playerId, '🔨');
+      if (ev.kind === 'build') {
+        const actor = nextState.players.find((p) => p.id === ev.playerId);
+        if (actor?.isBot) {
+          fxLayerEl?.querySelectorAll('.emote-float').forEach((n) => n.remove());
+          showFloatingEmote(ev.playerId, getBotBigPlayLine(getBotPersonality(actor), 'build'), true);
+        } else {
+          showFloatingEmote(ev.playerId, '🔨');
+        }
+      }
       if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.85);
     } else if (ev.kind === 'rent' && ev.delta < 0) {
       const paid = Math.abs(ev.delta);
@@ -1109,6 +1117,7 @@ function mountGameShell(): void {
   world3d.setBoardThemeDef(activeTheme);
   profile.settings.cameraMode = 'follow';
   isAutoFollowing = true;
+  world3d.setLocalCosmetics(profile.equippedSkin, profile.equippedFlag);
   world3d.setCameraMode('follow');
 }
 
@@ -2512,6 +2521,7 @@ function bindHubModalEvents(container: HTMLElement): void {
     container.querySelectorAll<HTMLButtonElement>('[data-equip-flag]').forEach((btn) => {
       btn.addEventListener('click', () => {
         profile = { ...profile, equippedFlag: btn.dataset.equipFlag || 'classic', updatedAt: Date.now() };
+        world3d?.setLocalCosmetics(profile.equippedSkin, profile.equippedFlag);
         saveProfile(profile);
         triggerCloudSyncQuiet();
         audio.playClick();
@@ -2522,6 +2532,7 @@ function bindHubModalEvents(container: HTMLElement): void {
     container.querySelectorAll<HTMLButtonElement>('[data-equip-skin]').forEach((btn) => {
       btn.addEventListener('click', () => {
         profile = { ...profile, equippedSkin: btn.dataset.equipSkin || 'classic', updatedAt: Date.now() };
+        world3d?.setLocalCosmetics(profile.equippedSkin, profile.equippedFlag);
         saveProfile(profile);
         triggerCloudSyncQuiet();
         audio.playClick();

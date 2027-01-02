@@ -1,4 +1,4 @@
-import { canTradeTile } from '../../shared/engine';
+import { calculateNetWorth, canTradeTile } from '../../shared/engine';
 import { BOARD_THEMES, DICE, EFFECTS, FRAMES, getAlbumStats, getDisplayTitle, isTitleUnlocked } from '../progression';
 import { BUYABLE_TYPES, GROUP_MARK, GROUP_META, tilesFor } from '../../shared/board';
 import { ACHIEVEMENTS, getAchievementProgress, getDailyMissions, getLevelFromXp, getWeekKey, getWeeklyMissions, PLAYER_TITLES } from '../../shared/achievements';
@@ -60,6 +60,63 @@ export function findMonopolyTradeSuggestions(state: GameState, playerId: string)
   return out;
 }
 
+
+export interface TradeImpactSummary {
+  fromBefore: number;
+  fromAfter: number;
+  toBefore: number;
+  toAfter: number;
+  fromCompletes: string[];
+  toCompletes: string[];
+  breaksRival: string[];
+}
+
+export function simulateTradeImpact(
+  state: GameState,
+  fromId: string,
+  toId: string,
+  offerMoney: number,
+  requestMoney: number,
+  offerTiles: number[],
+  requestTiles: number[],
+): TradeImpactSummary {
+  const tiles = tilesFor(state.config.map);
+  const fromBefore = calculateNetWorth(state, fromId);
+  const toBefore = calculateNetWorth(state, toId);
+  const nextProps: GameState['properties'] = { ...state.properties };
+  for (const tid of offerTiles) {
+    if (nextProps[tid]) nextProps[tid] = { ...nextProps[tid], ownerId: toId };
+  }
+  for (const tid of requestTiles) {
+    if (nextProps[tid]) nextProps[tid] = { ...nextProps[tid], ownerId: fromId };
+  }
+  const nextPlayers = state.players.map((p) => {
+    if (p.id === fromId) return { ...p, money: p.money - offerMoney + requestMoney };
+    if (p.id === toId) return { ...p, money: p.money + offerMoney - requestMoney };
+    return p;
+  });
+  const afterState: GameState = { ...state, properties: nextProps, players: nextPlayers };
+  const fromAfter = calculateNetWorth(afterState, fromId);
+  const toAfter = calculateNetWorth(afterState, toId);
+
+  const fromCompletes: string[] = [];
+  const toCompletes: string[] = [];
+  const breaksRival: string[] = [];
+  const groups = new Set(tiles.map((t) => t.group).filter(Boolean) as NonNullable<(typeof tiles)[number]['group']>[]);
+  for (const g of groups) {
+    const gTiles = tiles.filter((t) => t.group === g);
+    const fHad = gTiles.every((t) => state.properties[t.id]?.ownerId === fromId);
+    const fHas = gTiles.every((t) => nextProps[t.id]?.ownerId === fromId);
+    const tHad = gTiles.every((t) => state.properties[t.id]?.ownerId === toId);
+    const tHas = gTiles.every((t) => nextProps[t.id]?.ownerId === toId);
+    const zoneName = gTiles[0]?.zone ?? g;
+    if (!fHad && fHas) fromCompletes.push(zoneName);
+    if (!tHad && tHas) toCompletes.push(zoneName);
+    if (tHad && !tHas) breaksRival.push(zoneName);
+  }
+  return { fromBefore, fromAfter, toBefore, toAfter, fromCompletes, toCompletes, breaksRival };
+}
+
 export function renderTradeModalHtml(state: GameState, myPlayerId: string, selectedPartnerId?: string, counterId?: string): string {
   const me = state.players.find((p) => p.id === myPlayerId);
   if (!me) return '<div class="parchment-notice">No disponible.</div>';
@@ -80,9 +137,21 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
         <div class="kv-row"><span>Te ofrece</span><strong>$${t.offerMoney}${offerNames ? ` + ${esc(offerNames)}` : ''}${t.offerJailCards ? ` + ${t.offerJailCards} pase` : ''}</strong></div>
         <div class="kv-row"><span>Te pide</span><strong>$${t.requestMoney}${reqNames ? ` + ${esc(reqNames)}` : ''}${t.requestJailCards ? ` + ${t.requestJailCards} pase` : ''}</strong></div>
         <div class="kv-row"><span>Tu saldo al aceptar</span><strong>$${me.money + t.offerMoney - t.requestMoney}</strong></div>
+        ${(() => {
+          const imp = simulateTradeImpact(state, t.fromId, t.toId, t.offerMoney, t.requestMoney, t.offerTiles, t.requestTiles);
+          const tags = [
+            ...imp.toCompletes.map((z) => `<span class="pill-tag pill-mono">✓ Completas ${esc(z)}</span>`),
+            ...imp.fromCompletes.map((z) => `<span class="pill-tag pill-warn">⚠ Rival completa ${esc(z)}</span>`),
+          ].join(' ');
+          return `<div class="trade-impact-box tabular">
+            <div><small>Tu patrimonio</small> <strong>$${imp.toBefore} → $${imp.toAfter}</strong></div>
+            <div><small>Rival</small> <strong>$${imp.fromBefore} → $${imp.fromAfter}</strong></div>
+            ${tags ? `<div class="tib-tags">${tags}</div>` : ''}
+          </div>`;
+        })()}
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-accept-trade-modal">${pxIcon('check', 16)} Aceptar</button>
-          <button type="button" class="btn btn-gold" id="btn-counter">Negociar</button>
+          <button type="button" class="btn btn-gold" id="btn-counter">Contraoferta</button>
           <button type="button" class="btn btn-danger" id="btn-reject-trade-modal">${pxIcon('cross', 16)} Rechazar</button>
         </div>
       </div>

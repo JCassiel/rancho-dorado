@@ -356,3 +356,37 @@ export function decideBotAction(
 
   return null;
 }
+
+/** v3.41 · Frases cortas de bots al hacer jugadas grandes (sin apilar mensajes). */
+export function getBotBigPlayLine(
+  personality: BotPersonality,
+  kind: 'buy' | 'build' | 'rent_in' | 'auction',
+): string {
+  const lines: Record<BotPersonality, Record<'buy' | 'build' | 'rent_in' | 'auction', string>> = {
+    inversionista: {
+      buy: '¡Buena inversión!',
+      build: 'A subir la renta',
+      rent_in: 'Gracias por la renta',
+      auction: '¡Mía en subasta!',
+    },
+    negociador: {
+      buy: 'Buen terreno para tratar',
+      build: 'Esto ya vale oro',
+      rent_in: 'Todo suma al negocio',
+      auction: '¡Gran trato cerrado!',
+    },
+    ahorrador: {
+      buy: 'Compra segura',
+      build: 'Con calma y firme',
+      rent_in: 'Un respiro extra',
+      auction: 'Dentro del presupuesto',
+    },
+    constructor: {
+      buy: '¡Me la juego!',
+      build: '¡A lo grande!',
+      rent_in: '¡Qué buen cobro!',
+      auction: '¡Suerte y al martillo!',
+    },
+  };
+  return lines[personality]?.[kind] ?? '¡Buena jugada!';
+}

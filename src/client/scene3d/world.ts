@@ -141,6 +141,7 @@ export class RanchoWorld3D {
   private destinationTileId: number | null = null;
   private selectedTileId: number | null = null;
   private myPlayerId: string | null = null;
+  private localCosmetics: { skinId?: string; flagId?: string } = {};
   private hasSyncedOnce = false;
   private lastTurnPlayerId: string | null = null;
 
@@ -422,7 +423,7 @@ export class RanchoWorld3D {
 
       const building = this.propertyVisuals.get(tile.id);
       if (building) {
-        const newlyOwned = building.updateState(level, mortgaged, ownerColor, ownerName, ownerSymbol, this.colorblind, Boolean(prop?.specialty));
+        const newlyOwned = building.updateState(level, mortgaged, ownerColor, ownerName, ownerSymbol, this.colorblind, Boolean(prop?.specialty), owner?.id === this.myPlayerId ? this.localCosmetics.flagId : undefined);
         if (newlyOwned && ownerColor && !this.reducedMotion && this.hasSyncedOnce) {
           this.effects.spawnOwnerConfetti(getTileWorldPos(tile.id), ownerColor, 18);
         }
@@ -841,6 +842,13 @@ export class RanchoWorld3D {
         badge.position.set(pos.x, getPawnAnchorPos(item.tileId).y + 1.15, pos.z);
         this.radarGroup.add(badge);
       }
+    }
+  }
+
+  public setLocalCosmetics(skinId?: string, flagId?: string): void {
+    this.localCosmetics = { skinId, flagId };
+    if (this.myPlayerId) {
+      this.playerRigs.get(this.myPlayerId)?.applySkin(skinId);
     }
   }
 

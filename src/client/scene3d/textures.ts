@@ -1,3 +1,4 @@
+import { getFlagDef } from '../../shared/cosmetics';
 import * as THREE from 'three';
 import { GROUP_META, GROUP_MARK } from '../../shared/board';
 import type { Tile } from '../../shared/types';
@@ -1092,11 +1093,30 @@ export function createFlagTexture(
   initial: string,
   symbol: string,
   colorblind = false,
+  flagId?: string,
 ): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(256, 160);
 
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 256, 160);
+
+  if (flagId && flagId !== 'classic') {
+    const fdef = getFlagDef(flagId);
+    ctx.fillStyle = fdef.secondary;
+    ctx.fillRect(0, 0, 256, 26);
+    ctx.fillRect(0, 134, 256, 26);
+    ctx.fillStyle = fdef.accent;
+    if (fdef.pattern === 'stripe') {
+      for (let x = 16; x < 256; x += 48) ctx.fillRect(x, 0, 16, 160);
+    } else if (fdef.pattern === 'stars' || fdef.pattern === 'cempasuchil' || fdef.pattern === 'crown') {
+      for (const [cx, cy] of [[34, 34], [222, 34], [34, 126], [222, 126]]) {
+        ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.fillRect(10, 10, 236, 12);
+      ctx.fillRect(10, 138, 236, 12);
+    }
+  }
 
   if (colorblind) {
     ctx.strokeStyle = 'rgba(255,255,255,0.42)';

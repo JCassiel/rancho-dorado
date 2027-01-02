@@ -533,7 +533,8 @@ function awardDealCard(state: GameState, player: Player, rng?: RngFn): void {
 }
 
 function awardPlazaPass(state: GameState, player: Player, landedExactly = false, rng?: RngFn): void {
-  const doubleBonus = landedExactly && state.config.houseRules?.doubleOnStart ? PASS_START_REWARD : 0;
+  const modDouble = getActiveRoundModifier(state)?.id === 'start_double';
+  const doubleBonus = (landedExactly && state.config.houseRules?.doubleOnStart) || modDouble ? PASS_START_REWARD : 0;
   const startPerk = playerHasPerk(state, player, 'start_bonus') ? 20 : 0;
   const harvestBonus = state.config.weeklyEventId === 'cosecha' ? 40 : 0;
   const amount = PASS_START_REWARD + doubleBonus + startPerk + harvestBonus;
@@ -547,8 +548,10 @@ function awardPlazaPass(state: GameState, player: Player, landedExactly = false,
     addLog(state, `⛵ ${player.name} cobró $${ferryBonus} de brisa portuaria por sus ferrys.`, 'good');
   }
   const startName = tilesFor(state.config.map)[0]?.name ?? 'Plaza del Gallo';
-  const reason = doubleBonus
-    ? 'Caída exacta en Salida (×2)'
+  const reason = modDouble
+    ? `Paso por ${startName} · Salida ×2`
+    : doubleBonus
+      ? 'Caída exacta en Salida (×2)'
     : harvestBonus
       ? `Paso por ${startName} · Cosecha (+$40)`
       : startPerk
@@ -1474,7 +1477,14 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
   state.lastLuckyDie = null;
   state.rolledDoubles = isDoubles;
   current.stats.turnsTaken += 1;
-  if (isDoubles) current.stats.doublesRolled += 1;
+  if (isDoubles) {
+    current.stats.doublesRolled += 1;
+    if (getActiveRoundModifier(state)?.id === 'doubles_bonus') {
+      current.money += 50;
+      recordMoneyEvent(state, current.id, 50, 'Modificador: Dobles +$50', 'festival');
+      addLog(state, `${current.name} cobró +$50 por modificador de dobles.`, 'good');
+    }
+  }
   state.updatedAt = nowMs();
 
   let luckyFace: LuckyDieFace | null = null;

@@ -13502,3 +13502,20 @@ html[data-map='costa'] {
   pointer-events: none;
 }
 [data-theme='dark'] .round-mod-pill { background: #3b2a14; color: #fff2c9; border-color: #d6a44b; }
+
+/* v3.41.0 · Trueque inteligente + Ceremonia final con podio 3D */
+.trade-impact-box { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: rgba(255, 248, 220, 0.72); border: 2px solid #b88435; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 0.88rem; }
+.tib-tags { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+[data-theme='dark'] .trade-impact-box { background: rgba(56, 40, 20, 0.72); border-color: #d4a14a; }
+.ceremony-podium { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin: 12px 0; perspective: 520px; }
+.cp-col { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 30%; max-width: 110px; }
+.cp-name { font-size: 0.86rem; line-height: 1.1; }
+.cp-worth { font-size: 0.76rem; opacity: 0.85; }
+.cp-step { width: 100%; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #2b1406; border: 2.5px solid #4a2912; border-radius: 10px 10px 4px 4px; box-shadow: 0 5px 0 #3a1f0c; transform: rotateX(8deg); }
+.cp-place-1 .cp-step { height: 64px; background: linear-gradient(180deg, #ffe066, #d99b1e); }
+.cp-place-2 .cp-step { height: 46px; background: linear-gradient(180deg, #eef2f5, #b0bec5); }
+.cp-place-3 .cp-step { height: 34px; background: linear-gradient(180deg, #f3c19d, #b87344); }
+.ceremony-trophies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+.ct-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 8px 6px; border-radius: 10px; background: rgba(255, 250, 232, 0.75); border: 2px solid #9d6f32; font-size: 0.78rem; }
+.ct-card strong { font-size: 0.88rem; }
+[data-theme='dark'] .ct-card { background: rgba(45, 34, 24, 0.8); border-color: #c89643; color: #fff3d6; }

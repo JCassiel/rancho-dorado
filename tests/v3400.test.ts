@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { getActiveRoundModifier, pickRoundModifier, ROUND_MODIFIERS } from '../src/shared/engine';
 import { APP_VERSION } from '../src/shared/version';
 
-describe('v3.40.0 — modificadores de ronda, radar numérico y subasta', () => {
-  it('versión 3.40.0', () => {
-    expect(APP_VERSION).toBe('3.40.0');
+describe('v3.41.0 — modificadores de ronda, radar numérico y subasta', () => {
+  it('versión 3.41.0', () => {
+    expect(APP_VERSION).toBe('3.41.0');
   });
   it('pickRoundModifier no se activa en todas las rondas y dura exactamente 1 ronda', () => {
     expect(ROUND_MODIFIERS.length).toBeGreaterThanOrEqual(5);
