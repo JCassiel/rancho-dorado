@@ -1,4 +1,5 @@
-import { decideBotAction } from '../shared/bots';
+import { decideBotAction, getBotPersonality } from '../shared/bots';
+import { pickBotEmoteReaction } from '../shared/emotes';
 import { dispatchAction, findPendingBotId } from '../shared/actions';
 import { addBotPlayer, addOrReconnectPlayer, createInitialState, handleTurnTimeout,
   normalizeState, rematchGame, resolveAuction, startGame } from '../shared/engine';
@@ -31,6 +32,8 @@ export class LocalController {
   private onState: (state: GameState) => void;
   private onError: (msg: string) => void;
   private botTimer: number | null = null;
+  private botReactTimer: number | null = null;
+  private lastBotReactAt = 0;
   private deadlineTimer: number | null = null;
   private rngState: number;
   private rng = () => {
@@ -184,6 +187,10 @@ export class LocalController {
       clearTimeout(this.botTimer);
       this.botTimer = null;
     }
+    if (this.botReactTimer !== null) {
+      clearTimeout(this.botReactTimer);
+      this.botReactTimer = null;
+    }
     if (this.deadlineTimer !== null) {
       clearTimeout(this.deadlineTimer);
       this.deadlineTimer = null;
@@ -247,6 +254,39 @@ export class LocalController {
     this.state = res.state;
     this.emit();
     this.scheduleTimers();
+
+    // v3.47.0 · Contextual bot emote reply when a human sends a quick emote/phrase (4s cooldown)
+    if (!this.shared && (msg.type === 'REACTION' || msg.type === 'CHAT')) {
+      const actor = this.state.players.find((p) => p.id === actorId);
+      const now = Date.now();
+      if (actor && !actor.isBot && now - this.lastBotReactAt >= 4000) {
+        const bots = this.state.players.filter((p) => p.isBot && !p.bankrupt);
+        if (bots.length) {
+          const bot = bots[Math.floor(this.rng() * bots.length) % bots.length];
+          const text = msg.type === 'REACTION' ? msg.emoji : msg.text;
+          const reply = pickBotEmoteReaction(text, getBotPersonality(bot), this.rng);
+          if (reply) {
+            this.lastBotReactAt = now;
+            if (this.botReactTimer !== null) clearTimeout(this.botReactTimer);
+            this.botReactTimer = window.setTimeout(() => {
+              this.botReactTimer = null;
+              if (this.pausedAt || this.state.phase === 'finished') return;
+              const usePhrase = this.rng() > 0.45;
+              const r = dispatchAction(
+                this.state,
+                bot.id,
+                usePhrase ? { type: 'CHAT', text: reply.phrase } : { type: 'REACTION', emoji: reply.emoji },
+                this.rng,
+              );
+              if (r && !r.error) {
+                this.state = r.state;
+                this.emit();
+              }
+            }, this.fastMode ? 450 : 1050);
+          }
+        }
+      }
+    }
   }
 
   rematch(): void {

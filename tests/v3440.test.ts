@@ -4,9 +4,9 @@ import { MODE_DESCRIPTIONS } from '../src/shared/content';
 import { createDefaultConfig } from '../src/shared/engine';
 import { createInitialMenuFlow, renderMenuFlowHtml } from '../src/client/ui/menuFlow';
 
-describe('v3.46.1 — menú maestro-detalle de los 13 modos', () => {
-  it('mantiene APP_VERSION en 3.46.1', () => {
-    expect(APP_VERSION).toBe('3.46.1');
+describe('v3.47.0 — menú maestro-detalle de los 13 modos', () => {
+  it('mantiene APP_VERSION en 3.47.0', () => {
+    expect(APP_VERSION).toBe('3.47.0');
   });
 
   it('los 13 modos tienen ficha completa y coinciden con createDefaultConfig', () => {

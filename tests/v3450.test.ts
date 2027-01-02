@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 import { renderModeSceneSvg } from '../src/client/ui/menuFlow';
 
-describe('v3.46.1 — dioramas propios, sombra/mejillas 3D, oscuro coherente y confeti', () => {
-  it('mantiene APP_VERSION en 3.46.1', () => {
-    expect(APP_VERSION).toBe('3.46.1');
+describe('v3.47.0 — dioramas propios, sombra/mejillas 3D, oscuro coherente y confeti', () => {
+  it('mantiene APP_VERSION en 3.47.0', () => {
+    expect(APP_VERSION).toBe('3.47.0');
   });
 
   it('monopoly_race y auction_blitz tienen dioramas SVG propios distintos', () => {

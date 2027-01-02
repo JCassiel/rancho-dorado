@@ -94,3 +94,62 @@ export function computeDangerRadar(
   }
   return out;
 }
+
+/** v3.47.0 · Anti-spam para emotes/chat rápido (2.5 s entre envíos) */
+export const EMOTE_COOLDOWN_MS = 2500;
+export function canSendEmote(lastSentAt: number, now: number, cooldownMs = EMOTE_COOLDOWN_MS): boolean {
+  return now - lastSentAt >= cooldownMs;
+}
+
+export interface BotEmoteReaction {
+  emoji: string;
+  phrase: string;
+  mood: Exclude<CharacterMood, 'idle' | 'walk'>;
+}
+
+export function pickBotEmoteReaction(
+  triggerText: string,
+  personality: 'ahorrador' | 'inversionista' | 'constructor' | 'negociador' = 'negociador',
+  rng: () => number = Math.random,
+): BotEmoteReaction | null {
+  const t = triggerText.trim().toLowerCase();
+  if (!t) return null;
+  const pick = <T,>(arr: T[]): T => arr[Math.floor(rng() * arr.length) % arr.length];
+
+  if (t.includes('🤝') || t.includes('negoci') || t.includes('trato')) {
+    if (personality === 'negociador') return { emoji: '🤝', phrase: '¡Trato! Manda oferta', mood: 'wave' };
+    if (personality === 'ahorrador') return { emoji: '😅', phrase: 'Solo si conviene', mood: 'nervous' };
+    return pick([
+      { emoji: '🤝', phrase: 'Veamos números', mood: 'wave' },
+      { emoji: '💰', phrase: '¿Qué ofreces?', mood: 'wave' },
+    ]);
+  }
+  if (t.includes('😭') || t.includes('ay, no') || t.includes('casi')) {
+    return pick([
+      { emoji: '😄', phrase: '¡Ánimo vecino!', mood: 'wave' },
+      { emoji: '🍀', phrase: '¡Suerte la próxima!', mood: 'wave' },
+    ]);
+  }
+  if (t.includes('💰') || t.includes('pagar') || t.includes('cobrando')) {
+    if (personality === 'ahorrador') return { emoji: '😅', phrase: 'Cuidando la cartera', mood: 'nervous' };
+    return pick([
+      { emoji: '💰', phrase: '¡Que siga el negocio!', mood: 'celebrate' },
+      { emoji: '🔥', phrase: '¡A construir se ha dicho!', mood: 'celebrate' },
+    ]);
+  }
+  if (t.includes('🔥') || t.includes('revancha') || t.includes('líder') || t.includes('ganando')) {
+    return pick([
+      { emoji: '🔥', phrase: '¡Esto se pone bueno!', mood: 'celebrate' },
+      { emoji: '👏', phrase: '¡Buena racha!', mood: 'celebrate' },
+    ]);
+  }
+  if (t.includes('👏') || t.includes('👍') || t.includes('😄') || t.includes('🎉') || t.includes('🍀')) {
+    return pick([
+      { emoji: '👍', phrase: '¡Igualmente!', mood: 'wave' },
+      { emoji: '👏', phrase: '¡Buena jugada!', mood: 'celebrate' },
+      { emoji: '🍀', phrase: '¡Suerte!', mood: 'wave' },
+    ]);
+  }
+  return null;
+}
+

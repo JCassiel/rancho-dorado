@@ -87,6 +87,8 @@ export interface PlayerProfile {
   unlockedAchievements: string[];
   discoveredSecrets: string[];
   tutorialSeen: boolean;
+  coachDone?: boolean;
+  coachStep?: number;
   stats: ProfileStats;
   dailyMissions: DailyMissionsState;
   weeklyMissions?: WeeklyMissionsState;
@@ -147,6 +149,8 @@ export function createDefaultProfile(): PlayerProfile {
     unlockedAchievements: [],
     discoveredSecrets: [],
     tutorialSeen: false,
+    coachDone: false,
+    coachStep: 0,
     stats: {
       propertiesBought: 0,
       rentCollected: 0,
@@ -284,12 +288,23 @@ function mergeProfile(parsed: Partial<PlayerProfile>): PlayerProfile {
     chatMuted: Boolean(parsed.chatMuted),
     publicName: typeof parsed.publicName === 'string' ? parsed.publicName.slice(0, 24) : '',
     optInLeaderboard: Boolean(parsed.optInLeaderboard),
+    tutorialSeen: Boolean(parsed.tutorialSeen),
+    coachDone: Boolean(parsed.coachDone),
+    coachStep: typeof parsed.coachStep === 'number' && Number.isFinite(parsed.coachStep)
+      ? Math.max(0, Math.min(4, Math.floor(parsed.coachStep)))
+      : 0,
     updatedAt: typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt) ? Math.max(0, Math.floor(parsed.updatedAt)) : 0,
     settings: {
       ...fallback.settings,
       ...(parsed.settings ?? {}),
       textScale,
       fastAnimations: Boolean(parsed.settings?.fastAnimations),
+      reducedMotion:
+        typeof parsed.settings?.reducedMotion === 'boolean'
+          ? parsed.settings.reducedMotion
+          : typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+            ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            : fallback.settings.reducedMotion,
     },
   };
   return resetWeeklyMissionsIfNeeded(resetDailyMissionsIfNeeded(merged, todayDateString()), getWeekKey());

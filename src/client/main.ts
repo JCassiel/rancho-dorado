@@ -8,7 +8,10 @@ import type { AvatarId, BotDifficulty, ClientMessage, DealCardId, GameMode, Game
 import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth, calculateRent } from '../shared/engine';
-import { isExpensiveRent, GAME_EMOTES, QUICK_EMOTES, QUICK_PHRASES, resolveReaction } from '../shared/emotes';
+import { canSendEmote, isExpensiveRent, GAME_EMOTES, QUICK_EMOTES, QUICK_PHRASES, resolveReaction } from '../shared/emotes';
+import { buildSmartCounterOffer, evaluateTradeFairness, type SmartCounterOffer } from '../shared/tradeValuation';
+import { advanceCoachStep, COACH_STEPS, renderCoachOverlayHtml, shouldAutoStartCoach } from './ui/coachTutorial';
+import { extractMatchHighlights, renderHighlightReelHtml, renderShareCardPng } from './ui/shareCard';
 import { LocalController, readLocalSave, type LocalSave } from './localController';
 import { GameSocket, clearSession, createRoom, loadSession, saveSession } from './network';
 import {
@@ -228,7 +231,13 @@ let achFilter: 'all' | 'unlocked' | 'locked' = 'all';
 let propsFilter: PropsListFilter = 'mine';
 let inspectedTileId: number | null = null;
 let counterId: string | undefined;
+let smartCounterDraft: SmartCounterOffer | null = null;
 let tradePartnerId: string | undefined;
+let coachActive = false;
+let coachLayerEl: HTMLElement | null = null;
+let lastEmoteSentAt = 0;
+let highlightIdx = 0;
+let highlightTimer: number | null = null;
 let tutorialStep = 0;
 let tutorialJailDemo = 'doubles';
 let tutorialUpgradeLvl = 0;
@@ -1087,6 +1096,7 @@ function mountGameShell(): void {
       <div id="viewport-3d"></div>
       <div id="fx-overlay"></div>
       <div id="hud-layer"></div>
+      <div id="coach-layer"></div>
       <div id="modal-layer"></div>
       <div id="dice-layer"></div>
     </div>
@@ -1095,9 +1105,13 @@ function mountGameShell(): void {
   fxLayerEl = root.querySelector<HTMLElement>('#fx-overlay');
   diceLayerEl = root.querySelector<HTMLElement>('#dice-layer');
   hudLayerEl = root.querySelector<HTMLElement>('#hud-layer');
+  coachLayerEl = root.querySelector<HTMLElement>('#coach-layer');
   modalLayerEl = root.querySelector<HTMLElement>('#modal-layer');
   ensureToastLayer();
   gameShellMounted = true;
+  if (shouldAutoStartCoach(profile, Boolean(localCtrl))) {
+    coachActive = true;
+  }
 
   const inspect = (tileId:number) => {
     audio.unlock();
@@ -1676,7 +1690,7 @@ function renderModalHtml(): string {
   } else if (activeModal === 'trade' && state && myPlayerId) {
     titleIcon = 'trade';
     title = 'Trueque entre Vecinos';
-    body = renderTradeModalHtml(state, myPlayerId, tradePartnerId, counterId);
+    body = renderTradeModalHtml(state, myPlayerId, tradePartnerId, counterId, smartCounterDraft);
   } else if (activeModal === 'tile' && state && inspectedTileId !== null) {
     titleIcon = 'house';
     title = tilesFor(state.config.map)[inspectedTileId].name;
@@ -1883,6 +1897,7 @@ function closeModal(): void {
     botCardTimer = null;
   }
   counterId = undefined;
+  smartCounterDraft = null;
   activeModal = null;
   world3d?.setSelectedTile(null);
   if (wasCard && pendingCardAction) {
@@ -3299,8 +3314,28 @@ function bindModalEvents(container: HTMLElement): void {
   });
   container.querySelector('#btn-exit-from-set')?.addEventListener('click', handleLeaveRoom);
 
+  const replayCoach = () => {
+    audio.playClick();
+    profile.coachStep = 0;
+    profile.coachDone = false;
+    saveProfile(profile);
+    coachActive = true;
+    activeModal = null;
+    renderHudAndModal();
+  };
+  container.querySelector('#btn-replay-coach')?.addEventListener('click', replayCoach);
+  container.querySelector('#btn-replay-coach-rules')?.addEventListener('click', replayCoach);
+
   container.querySelector('#btn-counter')?.addEventListener('click', () => {
     counterId = state?.pendingTrade?.id;
+    smartCounterDraft = null;
+    renderHudAndModal();
+  });
+  container.querySelector('#btn-smart-counter')?.addEventListener('click', () => {
+    if (!state?.pendingTrade) return;
+    audio.playClick();
+    counterId = state.pendingTrade.id;
+    smartCounterDraft = buildSmartCounterOffer(state, state.pendingTrade);
     renderHudAndModal();
   });
   container.querySelectorAll<HTMLButtonElement>('[data-apply-suggestion]').forEach((btn) => {
@@ -3319,6 +3354,7 @@ function bindModalEvents(container: HTMLElement): void {
   });
   container.querySelector('#trade-partner')?.addEventListener('change', (e) => {
     tradePartnerId = (e.target as HTMLSelectElement).value;
+    smartCounterDraft = null;
     renderHudAndModal();
   });
   const tradeForm = container.querySelector<HTMLFormElement>('#trade-form');
@@ -3334,22 +3370,61 @@ function bindModalEvents(container: HTMLElement): void {
         preview.innerHTML = `Tu saldo tras el trato: <strong>$${after}</strong>${after < 150 ? ' · ⚠ Efectivo bajo' : ''}`;
       }
       const impactEl = tradeForm.querySelector<HTMLElement>('#trade-impact-live');
+      const valEl = tradeForm.querySelector<HTMLElement>('#trade-valuation-live');
       const partnerId = tradeForm.dataset.partner || '';
-      if (impactEl && state && myPlayerId && partnerId) {
+      if (state && myPlayerId && partnerId) {
         const offerTiles = Array.from(tradeForm.querySelectorAll<HTMLInputElement>('input[name="offerTiles"]:checked')).map((el) => Number(el.value));
         const reqTiles = Array.from(tradeForm.querySelectorAll<HTMLInputElement>('input[name="reqTiles"]:checked')).map((el) => Number(el.value));
-        const imp = simulateTradeImpact(state, myPlayerId, partnerId, offerCash, reqCash, offerTiles, reqTiles);
-        const tags = [
-          ...imp.fromCompletes.map((z) => `<span class="pill-tag pill-mono">✓ Completas ${esc(z)}</span>`),
-          ...imp.toCompletes.map((z) => `<span class="pill-tag pill-warn">⚠ Rival completa ${esc(z)}</span>`),
-          ...imp.breaksRival.map((z) => `<span class="pill-tag">Rompes ${esc(z)}</span>`),
-        ].join(' ');
-        impactEl.innerHTML = `<div><small>Tu patrimonio</small> <strong>$${imp.fromBefore} → $${imp.fromAfter}</strong></div><div><small>Rival</small> <strong>$${imp.toBefore} → $${imp.toAfter}</strong></div>${tags ? `<div class="tib-tags">${tags}</div>` : ''}`;
+        const offerPasses = Number(tradeForm.querySelector<HTMLInputElement>('#offer-passes')?.value || 0);
+        const reqPasses = Number(tradeForm.querySelector<HTMLInputElement>('#request-passes')?.value || 0);
+        if (valEl) {
+          const val = evaluateTradeFairness(state, myPlayerId, myPlayerId, partnerId, offerCash, reqCash, offerTiles, reqTiles, offerPasses, reqPasses);
+          valEl.className = `trade-verdict-box tv-${val.verdict}`;
+          valEl.innerHTML = `<div class="tv-head"><span class="tv-badge">${val.symbol} ${val.label}</span><small class="tabular">Dif.: ${val.delta >= 0 ? '+' : '−'}$${Math.abs(val.delta)}</small></div><p class="tv-note">${esc(val.explanation)}</p><div class="tv-breakdown tabular"><span>Prop.: $${val.receive.propertyValue} vs $${val.give.propertyValue}</span><span>Renta pot.: $${val.receive.potentialRent} vs $${val.give.potentialRent}</span><span>Efec.: $${val.receive.cashValue} vs $${val.give.cashValue}</span></div>`;
+        }
+        if (impactEl) {
+          const imp = simulateTradeImpact(state, myPlayerId, partnerId, offerCash, reqCash, offerTiles, reqTiles);
+          const tags = [
+            ...imp.fromCompletes.map((z) => `<span class="pill-tag pill-mono">✓ Completas ${esc(z)}</span>`),
+            ...imp.toCompletes.map((z) => `<span class="pill-tag pill-warn">⚠ Rival completa ${esc(z)}</span>`),
+            ...imp.breaksRival.map((z) => `<span class="pill-tag">Rompes ${esc(z)}</span>`),
+          ].join(' ');
+          impactEl.innerHTML = `<div><small>Tu patrimonio</small> <strong>$${imp.fromBefore} → $${imp.fromAfter}</strong></div><div><small>Rival</small> <strong>$${imp.toBefore} → $${imp.toAfter}</strong></div>${tags ? `<div class="tib-tags">${tags}</div>` : ''}`;
+        }
       }
     };
     updateTradeBalance();
+    tradeForm.querySelector('#btn-balance-trade')?.addEventListener('click', () => {
+      if (!state || !myPlayerId) return;
+      const partnerId = tradeForm.dataset.partner || '';
+      const offerInput = tradeForm.querySelector<HTMLInputElement>('#trade-offer-money');
+      const reqInput = tradeForm.querySelector<HTMLInputElement>('#trade-req-money');
+      const offerTiles = Array.from(tradeForm.querySelectorAll<HTMLInputElement>('input[name="offerTiles"]:checked')).map((el) => Number(el.value));
+      const reqTiles = Array.from(tradeForm.querySelectorAll<HTMLInputElement>('input[name="reqTiles"]:checked')).map((el) => Number(el.value));
+      const offerPasses = Number(tradeForm.querySelector<HTMLInputElement>('#offer-passes')?.value || 0);
+      const reqPasses = Number(tradeForm.querySelector<HTMLInputElement>('#request-passes')?.value || 0);
+      const draft = buildSmartCounterOffer(state, {
+        id: 'draft',
+        fromId: partnerId,
+        toId: myPlayerId,
+        offerMoney: Math.max(0, Number(reqInput?.value || 0)),
+        requestMoney: Math.max(0, Number(offerInput?.value || 0)),
+        offerTiles: reqTiles,
+        requestTiles: offerTiles,
+        offerJailCards: reqPasses,
+        requestJailCards: offerPasses,
+        createdAt: Date.now(),
+      });
+      if (offerInput) offerInput.value = String(draft.offerMoney);
+      if (reqInput) reqInput.value = String(draft.requestMoney);
+      audio.playClick();
+      updateTradeBalance();
+      showToast(draft.adjustmentNote, 'info', 'sparkle');
+    });
     tradeForm.querySelector('#trade-offer-money')?.addEventListener('input', updateTradeBalance);
     tradeForm.querySelector('#trade-req-money')?.addEventListener('input', updateTradeBalance);
+    tradeForm.querySelector('#offer-passes')?.addEventListener('input', updateTradeBalance);
+    tradeForm.querySelector('#request-passes')?.addEventListener('input', updateTradeBalance);
     tradeForm.querySelectorAll('input[type="checkbox"]').forEach((cb) => cb.addEventListener('change', updateTradeBalance));
   }
   container.querySelector<HTMLFormElement>('#trade-form')?.addEventListener('submit', (e) => {
@@ -3374,6 +3449,7 @@ function bindModalEvents(container: HTMLElement): void {
     const tradeId = form.dataset.counter;
     sendAction(tradeId ? { type: 'COUNTER_TRADE', tradeId, offer } : { type: 'PROPOSE_TRADE', offer });
     counterId = undefined;
+    smartCounterDraft = null;
     activeModal = null;
     renderHudAndModal();
   });
@@ -3477,8 +3553,16 @@ function bindModalEvents(container: HTMLElement): void {
   });
   container.querySelectorAll<HTMLButtonElement>('[data-emote]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const now = Date.now();
+      if (!canSendEmote(lastEmoteSentAt, now)) {
+        showToast('Espera un momento antes de enviar otro emote.', 'info', 'clock');
+        return;
+      }
       const em = btn.dataset.emote ?? '';
-      if (em) sendAction({ type: 'REACTION', emoji: em });
+      if (em) {
+        lastEmoteSentAt = now;
+        sendAction({ type: 'REACTION', emoji: em });
+      }
     });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-quick-chat]').forEach((btn) => {
@@ -3501,6 +3585,85 @@ function bindModalEvents(container: HTMLElement): void {
   container.querySelector('#btn-take-loan')?.addEventListener('click', () => sendAction({ type: 'TAKE_LOAN' }));
   container.querySelector('#btn-repay-loan')?.addEventListener('click', () => sendAction({ type: 'REPAY_LOAN' }));
   container.querySelector('#btn-buy-insurance')?.addEventListener('click', () => sendAction({ type: 'BUY_INSURANCE' }));
+  const bindReel = (host: HTMLElement | null) => {
+    if (!host || !state) return;
+    const highlights = extractMatchHighlights(state);
+    if (highlights.length <= 1) return;
+    const rerenderReel = () => {
+      const cur = host.querySelector('.hl-reel');
+      if (!cur) return;
+      const wrap = document.createElement('div');
+      wrap.innerHTML = renderHighlightReelHtml(highlights, highlightIdx);
+      const next = wrap.firstElementChild;
+      if (next) cur.replaceWith(next);
+      bindReel(host);
+    };
+    host.querySelector('.hl-prev')?.addEventListener('click', () => {
+      highlightIdx = (highlightIdx - 1 + highlights.length) % highlights.length;
+      rerenderReel();
+    });
+    host.querySelector('.hl-next')?.addEventListener('click', () => {
+      highlightIdx = (highlightIdx + 1) % highlights.length;
+      rerenderReel();
+    });
+    host.querySelectorAll<HTMLButtonElement>('[data-hl-idx]').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        highlightIdx = Number(dot.dataset.hlIdx || 0);
+        rerenderReel();
+      });
+    });
+  };
+  bindReel(container);
+  if (state?.phase === 'finished' && !profile.settings.reducedMotion) {
+    if (highlightTimer) clearInterval(highlightTimer);
+    const hlList = extractMatchHighlights(state);
+    if (hlList.length > 1) {
+      highlightTimer = window.setInterval(() => {
+        if (!state || state.phase !== 'finished' || !modalLayerEl) {
+          if (highlightTimer) clearInterval(highlightTimer);
+          highlightTimer = null;
+          return;
+        }
+        highlightIdx = (highlightIdx + 1) % hlList.length;
+        const cur = modalLayerEl.querySelector('.hl-reel');
+        if (!cur) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = renderHighlightReelHtml(hlList, highlightIdx);
+        const next = wrap.firstElementChild;
+        if (next) cur.replaceWith(next);
+        bindReel(modalLayerEl);
+      }, 4200);
+    }
+  }
+  container.querySelector('#btn-share-card')?.addEventListener('click', async () => {
+    if (!state) return;
+    audio.playClick();
+    const blob = await renderShareCardPng(state);
+    if (!blob) {
+      showToast('No se pudo generar la postal.', 'info', 'warning');
+      return;
+    }
+    const file = new File([blob], 'monopolio-bravio-victoria.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Monopolio Bravío — Victoria',
+          text: '¡Mira los highlights de mi partida en Monopolio Bravío!',
+          files: [file],
+        });
+        return;
+      } catch {
+        // Fallback to download below
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'monopolio-bravio-victoria.png';
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast('Postal PNG descargada', 'good', 'star');
+  });
   container.querySelector('#btn-copy-moments')?.addEventListener('click', () => {
     if (!state) return;
     const m = state.moments;
@@ -4780,6 +4943,54 @@ function renderHudAndModal(): void {
     : hudLayerEl.querySelector<HTMLElement>('.payment-slot');
   payments.attach(!moving && !handoff && receiptHost ? receiptHost : undefined);
 
+  if (coachLayerEl) {
+    if (coachActive && state && state.phase !== 'finished' && !hasModal) {
+      const stepIdx = Math.max(0, Math.min(COACH_STEPS.length - 1, profile.coachStep ?? 0));
+      const step = COACH_STEPS[stepIdx];
+      let targetRect: DOMRect | null = null;
+      for (const sel of step.targetSelector.split(',').map((s) => s.trim())) {
+        const el = document.querySelector<HTMLElement>(sel);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 8 && r.height > 8) {
+            targetRect = r;
+            break;
+          }
+        }
+      }
+      coachLayerEl.innerHTML = renderCoachOverlayHtml(stepIdx, targetRect, window.innerWidth, window.innerHeight);
+      coachLayerEl.classList.add('is-active');
+      coachLayerEl.querySelector('#btn-coach-prev')?.addEventListener('click', () => {
+        audio.playClick();
+        profile.coachStep = Math.max(0, stepIdx - 1);
+        saveProfile(profile);
+        renderHudAndModal();
+      });
+      coachLayerEl.querySelector('#btn-coach-skip')?.addEventListener('click', () => {
+        audio.playClick();
+        coachActive = false;
+        profile.coachDone = true;
+        saveProfile(profile);
+        renderHudAndModal();
+      });
+      coachLayerEl.querySelector('#btn-coach-next')?.addEventListener('click', () => {
+        audio.playClick();
+        const res = advanceCoachStep(stepIdx);
+        profile.coachStep = res.next;
+        if (res.done) {
+          coachActive = false;
+          profile.coachDone = true;
+          showToast('¡Tutorial completado! Puedes repetirlo en Ajustes.', 'good', 'trophy');
+        }
+        saveProfile(profile);
+        renderHudAndModal();
+      });
+    } else {
+      coachLayerEl.innerHTML = '';
+      coachLayerEl.classList.remove('is-active');
+    }
+  }
+
   // Top HUD actions
   hudLayerEl.querySelector('#btn-hud-players')?.addEventListener('click', () => {
     audio.playClick();
@@ -4837,17 +5048,33 @@ function renderHudAndModal(): void {
   });
   hudLayerEl.querySelectorAll<HTMLButtonElement>('[data-hud-emote]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const now = Date.now();
+      if (!canSendEmote(lastEmoteSentAt, now)) {
+        showToast('Espera un momento antes de enviar otro emote.', 'info', 'clock');
+        return;
+      }
       const em = btn.dataset.hudEmote ?? '';
       emotePopoverOpen = false;
-      if (em) sendAction({ type: 'REACTION', emoji: em });
+      if (em) {
+        lastEmoteSentAt = now;
+        sendAction({ type: 'REACTION', emoji: em });
+      }
       renderHudAndModal();
     });
   });
   hudLayerEl.querySelectorAll<HTMLButtonElement>('[data-hud-phrase]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const now = Date.now();
+      if (!canSendEmote(lastEmoteSentAt, now)) {
+        showToast('Espera un momento antes de enviar otra frase.', 'info', 'clock');
+        return;
+      }
       const text = btn.dataset.hudPhrase ?? '';
       emotePopoverOpen = false;
-      if (text) sendAction({ type: 'CHAT', text });
+      if (text) {
+        lastEmoteSentAt = now;
+        sendAction({ type: 'CHAT', text });
+      }
       renderHudAndModal();
     });
   });
@@ -4908,6 +5135,10 @@ function renderHudAndModal(): void {
   // Dock actions
   hudLayerEl.querySelector('#btn-roll')?.addEventListener('click', () => {
     if(profile.settings.vibrate) navigator.vibrate?.(30);
+    if (coachActive && (profile.coachStep ?? 0) === 0) {
+      profile.coachStep = 1;
+      saveProfile(profile);
+    }
     sendAction({ type: 'ROLL_DICE' });
   });
   hudLayerEl.querySelector('#btn-buy')?.addEventListener('click', () => sendAction({ type: 'BUY_PROPERTY' }));

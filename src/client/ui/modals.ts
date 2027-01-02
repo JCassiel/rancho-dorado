@@ -7,6 +7,7 @@ import { RANCH_DISCOVERIES } from '../../shared/content';
 import type { AvatarId, GameState } from '../../shared/types';
 import type { AudioSettings } from '../audio';
 import type { PlayerProfile } from '../progression';
+import { evaluateTradeFairness, type SmartCounterOffer } from '../../shared/tradeValuation';
 import { getAchievementIconName, getTileIconName, pxIcon, pxPortrait } from './pixelArt';
 
 function esc(str: string): string {
@@ -117,7 +118,13 @@ export function simulateTradeImpact(
   return { fromBefore, fromAfter, toBefore, toAfter, fromCompletes, toCompletes, breaksRival };
 }
 
-export function renderTradeModalHtml(state: GameState, myPlayerId: string, selectedPartnerId?: string, counterId?: string): string {
+export function renderTradeModalHtml(
+  state: GameState,
+  myPlayerId: string,
+  selectedPartnerId?: string,
+  counterId?: string,
+  smartDraft?: SmartCounterOffer | null,
+): string {
   const me = state.players.find((p) => p.id === myPlayerId);
   if (!me) return '<div class="parchment-notice">No disponible.</div>';
 
@@ -128,11 +135,25 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
     const from = state.players.find((p) => p.id === t.fromId);
     const offerNames = t.offerTiles.map((id) => tilesFor(state.config.map)[id].name + (state.properties[id].mortgaged ? ' (hipotecada)' : '')).join(', ');
     const reqNames = t.requestTiles.map((id) => tilesFor(state.config.map)[id].name + (state.properties[id].mortgaged ? ' (hipotecada)' : '')).join(', ');
+    const val = evaluateTradeFairness(state, myPlayerId, t.fromId, t.toId, t.offerMoney, t.requestMoney, t.offerTiles, t.requestTiles, t.offerJailCards, t.requestJailCards);
     return `
       <div class="action-parchment accent-gold">
         <div class="trade-proposer">
           ${from ? pxPortrait(from.avatar, 42) : pxIcon('trade', 32)}
           <strong>${esc(from?.name ?? 'Vecino')} te propone un trueque</strong>
+        </div>
+        <div class="trade-verdict-box tv-${val.verdict}" role="status" aria-live="polite">
+          <div class="tv-head">
+            <span class="tv-badge">${val.symbol} ${val.label}</span>
+            <small class="tabular">Dif. estimada: ${val.delta >= 0 ? '+' : '−'}$${Math.abs(val.delta)}</small>
+          </div>
+          <p class="tv-note">${esc(val.explanation)}</p>
+          <div class="tv-breakdown tabular">
+            <span>Prop.: $${val.receive.propertyValue} vs $${val.give.propertyValue}</span>
+            <span>Renta pot.: $${val.receive.potentialRent} vs $${val.give.potentialRent}</span>
+            <span>Efec.: $${val.receive.cashValue} vs $${val.give.cashValue}</span>
+            ${(val.receive.monopolyBonus || val.give.monopolyBonus) ? `<span>Monop.: +$${val.receive.monopolyBonus} / −$${val.give.monopolyBonus}</span>` : ''}
+          </div>
         </div>
         <div class="kv-row"><span>Te ofrece</span><strong>$${t.offerMoney}${offerNames ? ` + ${esc(offerNames)}` : ''}${t.offerJailCards ? ` + ${t.offerJailCards} pase` : ''}</strong></div>
         <div class="kv-row"><span>Te pide</span><strong>$${t.requestMoney}${reqNames ? ` + ${esc(reqNames)}` : ''}${t.requestJailCards ? ` + ${t.requestJailCards} pase` : ''}</strong></div>
@@ -151,7 +172,8 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
         })()}
         <div class="ap-buttons">
           <button type="button" class="btn btn-primary" id="btn-accept-trade-modal">${pxIcon('check', 16)} Aceptar</button>
-          <button type="button" class="btn btn-gold" id="btn-counter">Contraoferta</button>
+          <button type="button" class="btn btn-gold" id="btn-smart-counter">Contraoferta 1 toque</button>
+          <button type="button" class="btn btn-parchment" id="btn-counter">Contraoferta</button>
           <button type="button" class="btn btn-danger" id="btn-reject-trade-modal">${pxIcon('cross', 16)} Rechazar</button>
         </div>
       </div>
@@ -160,11 +182,17 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
 
   if (state.pendingTrade && state.pendingTrade.fromId === myPlayerId) {
     const to = state.players.find((p) => p.id === state.pendingTrade!.toId);
+    const t = state.pendingTrade;
+    const val = evaluateTradeFairness(state, myPlayerId, t.fromId, t.toId, t.offerMoney, t.requestMoney, t.offerTiles, t.requestTiles, t.offerJailCards, t.requestJailCards);
     return `
       <div class="action-parchment">
         <div class="parchment-notice">
           ${to ? pxPortrait(to.avatar, 28) : pxIcon('clock', 18)}
           <span>Esperando respuesta de <strong>${esc(to?.name ?? 'vecino')}</strong>...</span>
+        </div>
+        <div class="trade-verdict-box tv-${val.verdict}">
+          <div class="tv-head"><span class="tv-badge">${val.symbol} ${val.label}</span></div>
+          <p class="tv-note">${esc(val.explanation)}</p>
         </div>
         <button type="button" class="btn btn-parchment" id="btn-cancel-trade-modal">Cancelar oferta</button>
       </div>
@@ -188,11 +216,16 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
     .filter(([id]) => canTradeTile(state, partner.id, Number(id)))
     .map(([id]) => Number(id));
   const suggestions = !counter ? findMonopolyTradeSuggestions(state, myPlayerId) : [];
-  const initialOffer = counter?.requestMoney ?? 0;
-  const initialReq = counter?.offerMoney ?? 0;
+  const initialOffer = smartDraft?.offerMoney ?? counter?.requestMoney ?? 0;
+  const initialReq = smartDraft?.requestMoney ?? counter?.offerMoney ?? 0;
+  const initialOfferTiles = smartDraft?.offerTiles ?? counter?.requestTiles ?? [];
+  const initialReqTiles = smartDraft?.requestTiles ?? counter?.offerTiles ?? [];
+  const initialOfferPasses = smartDraft?.offerJailCards ?? counter?.requestJailCards ?? 0;
+  const initialReqPasses = smartDraft?.requestJailCards ?? counter?.offerJailCards ?? 0;
   const initialBalance = me.money - initialOffer + initialReq;
 
   return `
+    ${smartDraft ? `<div class="parchment-notice trade-smart-note">${pxIcon('sparkle', 16)} <span>${esc(smartDraft.adjustmentNote)} Revisa y edita antes de enviar.</span></div>` : ''}
     ${suggestions.length > 0 ? `<div class="trade-suggestions">
       ${suggestions.slice(0, 2).map((s) => `
         <div class="trade-suggestion-card" style="border-left:5px solid ${s.groupColor}">
@@ -228,15 +261,15 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
       </div>
 
       ${me.jailCards || partner.jailCards ? `<div class="two-col-fields">
-        <label class="field-label">Ofreces pases<input id="offer-passes" class="parchment-input" type="number" min="0" max="${me.jailCards}" value="${counter?.requestJailCards ?? 0}"></label>
-        <label class="field-label">Pides pases<input id="request-passes" class="parchment-input" type="number" min="0" max="${partner.jailCards}" value="${counter?.offerJailCards ?? 0}"></label>
+        <label class="field-label">Ofreces pases<input id="offer-passes" class="parchment-input" type="number" min="0" max="${me.jailCards}" value="${initialOfferPasses}"></label>
+        <label class="field-label">Pides pases<input id="request-passes" class="parchment-input" type="number" min="0" max="${partner.jailCards}" value="${initialReqPasses}"></label>
       </div>` : ''}
       ${
         myTiles.length > 0
           ? `<div class="field-group">
               <div class="field-label">Entregas · sin mejoras</div>
               <div class="trade-chips">
-                ${myTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="offerTiles" value="${tid}" ${counter?.requestTiles.includes(tid) ? 'checked' : ''} /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
+                ${myTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="offerTiles" value="${tid}" ${initialOfferTiles.includes(tid) ? 'checked' : ''} /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
@@ -247,16 +280,20 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
           ? `<div class="field-group">
               <div class="field-label">Recibes de ${esc(partner.name)}</div>
               <div class="trade-chips">
-                ${partnerTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="reqTiles" value="${tid}" ${counter?.offerTiles.includes(tid) ? 'checked' : ''} /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
+                ${partnerTiles.map((tid) => `<label class="trade-chip" style="border-left:9px solid ${GROUP_META[tilesFor(state.config.map)[tid].group!]?.color ?? '#865138'}"><input type="checkbox" name="reqTiles" value="${tid}" ${initialReqTiles.includes(tid) ? 'checked' : ''} /> ${GROUP_MARK[tilesFor(state.config.map)[tid].group!] ?? ''} ${pxIcon(getTileIconName(tid, tilesFor(state.config.map)[tid].type,state.config.map), 16)} <span>${esc(tilesFor(state.config.map)[tid].name)}${state.properties[tid].mortgaged ? ' · Hipoteca' : ''}</span></label>`).join('')}
               </div>
             </div>`
           : ''
       }
 
+      <div id="trade-valuation-live" class="trade-verdict-box tv-fair" aria-live="polite"></div>
+      <div class="two-col-actions">
+        <button type="button" class="btn btn-gold btn-compact" id="btn-balance-trade">Equilibrar en 1 toque</button>
+        <button class="btn btn-primary btn-hero" type="submit">
+          ${pxIcon('trade', 20)} <span>${counter ? 'Enviar contraoferta' : 'Enviar oferta de trueque'}</span>
+        </button>
+      </div>
       <div id="trade-impact-live" class="trade-impact-box tabular" aria-live="polite"></div>
-      <button class="btn btn-primary btn-hero" type="submit">
-        ${pxIcon('trade', 20)} <span>${counter ? 'Enviar contraoferta' : 'Enviar oferta de trueque'}</span>
-      </button>
     </form>
   `;
 }
@@ -629,7 +666,7 @@ export function renderSettingsModalHtml(
         <strong class="setting-section">Accesibilidad</strong>
         <label class="setting-toggle"><input type="checkbox" id="chk-reduced" ${s.reducedMotion ? 'checked' : ''} /> <span>Reducir movimiento</span></label>
         <label class="setting-toggle"><input type="checkbox" id="chk-contrast" ${s.highContrast ? 'checked' : ''} /> <span>Alto contraste</span></label>
-        <label class="setting-toggle"><input type="checkbox" id="chk-colorblind" ${s.colorblind ? 'checked' : ''} /> <span>Símbolos de daltonismo</span></label>
+        <label class="setting-toggle"><input type="checkbox" id="chk-colorblind" ${s.colorblind ? 'checked' : ''} /> <span>Modo daltónico (patrones y símbolos)</span></label>
         <label class="field-label" for="sel-text-scale">Tamaño de texto</label>
         <select id="sel-text-scale" class="parchment-select">
           <option value="normal" ${(s.textScale ?? 'normal') === 'normal' ? 'selected' : ''}>Normal</option>
@@ -650,6 +687,7 @@ export function renderSettingsModalHtml(
         <button type="button" class="btn btn-parchment" id="btn-open-tut-from-set">${pxIcon('lamp', 18)} Guía</button>
         <button type="button" class="btn btn-parchment" id="btn-open-rules-from-set">${pxIcon('book', 18)} Reglas</button>
       </div>
+      ${inGame ? `<button type="button" class="btn btn-gold btn-compact" id="btn-replay-coach" style="width:100%;justify-content:center;">${pxIcon('sparkle', 16)} Repetir tutorial interactivo</button>` : ''}
 
       ${
         inGame

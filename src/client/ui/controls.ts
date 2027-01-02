@@ -1,5 +1,6 @@
 import { computeDangerRadar } from '../../shared/emotes';
 import { postcard } from './postcard';
+import { extractMatchHighlights, renderHighlightReelHtml } from './shareCard';
 import { getQuickOfferPrice } from '../../shared/mapEvents';
 import {
   AVATARS,
@@ -1148,6 +1149,7 @@ export function renderRulesHtml(map?:string): string {
       <div class="rule-item">${pxIcon('coin',20)}<p><strong>Rentas, hipotecas y bote:</strong> Paga al dueño al visitar su propiedad (un grupo completo duplica la renta base). Hipotecar da 50% en efectivo ($0 renta) y levantarla cuesta +10%. Si activas el <em>Bote de Feria</em>, impuestos y fianzas se acumulan en la casilla 20.</p></div>
       <div class="rule-item">${pxIcon('eye',20)}<p><strong>Espectadores y reglas de casa:</strong> Al crear sala puedes personalizar las reglas de casa y otros amigos pueden entrar con el código en modo <em>Observar</em>.</p></div>
       <div class="rule-item">${pxIcon('trade', 20)}<p><strong>Trueques:</strong> Antes de tirar o al terminar tu jugada, ofrece dinero, Cartas de Libertad o escrituras de zonas sin mejoras. Pulsa Negociar para contraofertar.</p></div>
+      <div style="margin-top:8px;"><button type="button" class="btn btn-gold btn-compact" id="btn-replay-coach-rules" style="width:100%;justify-content:center;">${pxIcon('sparkle', 16)} Repetir tutorial interactivo</button></div>
     </div>
   `;
 }
@@ -1315,13 +1317,17 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
         <div>${pxIcon('house', 16)} <span>Propiedades</span><strong>${topProps ? `${esc(topProps.name)} · ${countPlayerProperties(state, topProps.id)}` : '—'}</strong></div>
         <div>${pxIcon('barn', 16)} <span>Obras</span><strong>${topBuild && topBuildCount > 0 ? `${esc(topBuild.name)} · ${topBuildCount}` : 'Sin obras'}</strong></div>
       </div>
+      ${renderHighlightReelHtml(extractMatchHighlights(state), 0)}
       ${(() => {
         const m = state.moments;
         if (!m?.biggestPurchase && !m?.biggestRent && !m?.biggestComeback) return '';
         return `<section class="moments-card" aria-label="Momentos de la partida">
           <div class="moments-head">
             <strong>${pxIcon('sparkle', 16)} Momentos de la partida</strong>
-            <button type="button" class="btn btn-parchment btn-compact" id="btn-copy-moments">${pxIcon('copy', 13)} Copiar tarjeta</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold btn-compact" id="btn-share-card">${pxIcon('star', 13)} Compartir postal</button>
+              <button type="button" class="btn btn-parchment btn-compact" id="btn-copy-moments">${pxIcon('copy', 13)} Copiar tarjeta</button>
+            </div>
           </div>
           <div class="moments-grid">
             <div class="moment-item">

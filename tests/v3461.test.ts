@@ -5,9 +5,9 @@ import { APP_VERSION } from '../src/shared/version';
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
 
-describe('v3.46.1 · Props en mano, auditoría 34 avatares y toast Paso 2', () => {
-  it('expone APP_VERSION 3.46.1', () => {
-    expect(APP_VERSION).toBe('3.46.1');
+describe('v3.47.0 · Props en mano, auditoría 34 avatares y toast Paso 2', () => {
+  it('expone APP_VERSION 3.47.0', () => {
+    expect(APP_VERSION).toBe('3.47.0');
   });
 
   it('agrega hasParts a Diorama para evitar bake vacío', () => {
