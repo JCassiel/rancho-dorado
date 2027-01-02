@@ -984,40 +984,35 @@ function renderRulesStep(opts: MenuFlowOptions): string {
 
   return `
     <section class="mf-step mf-step-rules" aria-label="Reglas y modo de juego">
-      <div class="mf-rules-layout">
+      <div class="mf-rules-layout mf-modes-master-detail">
         <div class="mf-rules-modes-col">
           <div class="mf-rules-head-bar">
             <div class="mf-rules-title-wrap">
-              <h2>Elige las reglas</h2>
-              <span class="mf-rules-count-pill">${allRuleModes.length} modos de reglas · + Multijugador online (${totalOnlineIncl} en total)</span>
+              <h2>Elige un modo de juego</h2>
+              <span class="mf-rules-count-pill">${allRuleModes.length} modos · + Multijugador online (${totalOnlineIncl} en total)</span>
             </div>
           </div>
-          <div class="mf-rule-cards-grid" role="group" aria-label="Modos de juego disponibles">
+          <div class="mf-rule-cards-grid mf-mode-listbox" role="listbox" aria-label="Modos de juego disponibles">
             ${allRuleModes.map((m, i) => {
               const lockedForLocal = flow.playBranch === 'local' && m.id === 'solo_bots';
               const isSelected = !lockedForLocal && m.id === activeMode.id;
               return `
                 <button
                   type="button"
-                  class="mf-rule-card ${isSelected ? 'is-selected' : ''} ${lockedForLocal ? 'is-disabled' : ''}"
+                  role="option"
+                  class="mf-rule-card mf-mode-option ${isSelected ? 'is-selected' : ''} ${lockedForLocal ? 'is-disabled' : ''}"
                   data-mf-rule-mode="${m.id}"
+                  aria-selected="${isSelected}"
                   aria-pressed="${isSelected}"
                   ${lockedForLocal ? 'disabled aria-disabled="true" title="Disponible en Jugar solo"' : ''}
                   style="--mode-color:${m.color}; --stagger-i:${i};"
                 >
-                  <div class="mf-mcd-top">
-                    <span class="mf-mcd-ico">${pxIcon(getModeIconName(m.id), 20)}</span>
-                    <div class="mf-mcd-head-txt">
-                      <strong class="mf-mcd-name">${esc(m.name)}</strong>
-                      <span class="mf-mcd-badges">
-                        <small class="mf-mcd-tag">${esc(m.paceLabel)}</small>
-                        <small class="mf-mcd-dur">${esc(m.duration)}</small>
-                        ${lockedForLocal ? '<small class="mf-mcd-lock">Solo 1 jug.</small>' : ''}
-                      </span>
-                    </div>
-                  </div>
-                  <p class="mf-mcd-short">${esc(m.short)}</p>
-                  <span class="mf-mcd-aud">${esc(getModeAudience(m.id))}</span>
+                  <span class="mf-mo-ico">${pxIcon(getModeIconName(m.id), 22)}</span>
+                  <span class="mf-mo-copy">
+                    <strong class="mf-mcd-name">${esc(m.name)}</strong>
+                    <small class="mf-mo-meta">${esc(m.paceLabel)} · ${esc(m.duration)}${lockedForLocal ? ' · Solo 1 jug.' : ''}</small>
+                  </span>
+                  ${m.badge ? `<span class="mf-mo-badge">${esc(m.badge)}</span>` : isSelected ? '<span class="mf-mo-check" aria-hidden="true">✓</span>' : ''}
                 </button>
               `;
             }).join('')}
@@ -1025,20 +1020,34 @@ function renderRulesStep(opts: MenuFlowOptions): string {
         </div>
 
         <div class="mf-rules-cfg-col">
-          <div class="mf-rule-diorama" style="--mode-color:${activeMode.color};">
-            <div class="mf-diorama-art">${renderModeSceneSvg(activeMode.id)}</div>
-            <div class="mf-diorama-copy">
-              <div class="mf-diorama-head">
-                <strong>${esc(activeMode.name)}</strong>
-                <span class="mf-dio-badge">${esc(activeMode.paceLabel)} · ${esc(activeMode.duration)}</span>
-              </div>
-              <p class="mf-dio-short">${esc(activeMode.short)}</p>
-              <div class="mf-dio-pills">
-                <span><b>Gana:</b> ${esc(activeMode.winCondition)}</span>
-                <span><b>Ideal:</b> ${esc(getModeAudience(activeMode.id))}</span>
+          <article class="mf-rule-diorama mf-mode-detail-card" aria-live="polite" style="--mode-color:${activeMode.color};">
+            <div class="mf-detail-top">
+              <div class="mf-diorama-art">${renderModeSceneSvg(activeMode.id)}</div>
+              <div class="mf-diorama-copy">
+                <div class="mf-diorama-head">
+                  <h3>${esc(activeMode.name)}</h3>
+                  <span class="mf-dio-badge">${esc(activeMode.paceLabel)} · ${esc(activeMode.difficultyLabel)}</span>
+                </div>
+                <p class="mf-dio-obj"><strong>Objetivo:</strong> ${esc(activeMode.objective)}</p>
+                <p class="mf-dio-win"><strong>Cómo se gana:</strong> ${esc(activeMode.winCondition)}</p>
+                <p class="mf-dio-win"><small><strong>Ideal:</strong> ${esc(getModeAudience(activeMode.id))}</small></p>
               </div>
             </div>
-          </div>
+
+            <div class="mf-mode-specs" role="list" aria-label="Datos del modo">
+              <div class="mf-spec-item" role="listitem"><small>Dinero inicial</small><strong>${esc(activeMode.startingMoneyLabel)}</strong></div>
+              <div class="mf-spec-item" role="listitem"><small>Rondas / duración</small><strong>${esc(activeMode.roundsLabel)}</strong></div>
+              <div class="mf-spec-item" role="listitem"><small>Jugadores recomendados</small><strong>${esc(activeMode.recommendedPlayers)}</strong></div>
+              <div class="mf-spec-item" role="listitem"><small>Dificultad</small><strong>${esc(activeMode.difficultyLabel)}</strong></div>
+            </div>
+
+            <div class="mf-mode-rules-box">
+              <strong>Reglas especiales</strong>
+              <ul class="mf-mode-rules-list">
+                ${activeMode.specialRules.map((r) => `<li>${esc(r)}</li>`).join('')}
+              </ul>
+            </div>
+          </article>
 
           <div class="mf-cfg-block">
             <span class="mf-inline-lbl">Rondas</span>
@@ -1113,7 +1122,7 @@ function renderRulesStep(opts: MenuFlowOptions): string {
 
       <div class="mf-action-bar">
         <button type="button" class="btn btn-primary mf-cta-btn" id="btn-mf-rules-next">
-          <span>Ver resumen →</span>
+          <span>Seleccionar «${esc(activeMode.name)}» →</span>
         </button>
       </div>
     </section>

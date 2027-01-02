@@ -182,12 +182,16 @@ export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
             ? 24
             : mode === 'daily'
               ? 18
-              : null;
+              : mode === 'monopoly_race'
+                ? 25
+                : mode === 'auction_blitz'
+                  ? 18
+                  : null;
 
   return {
     mode,
     map: partial?.map === 'mexico' || partial?.map === 'costa' || partial?.map === 'sierra' || partial?.map === 'desierto' ? partial.map : 'valle',
-    startingMoney: partial?.startingMoney ?? (mode === 'duel' ? 800 : mode === 'boom' ? 2000 : mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
+    startingMoney: partial?.startingMoney ?? (mode === 'duel' ? 800 : mode === 'boom' ? 2000 : mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' || mode === 'monopoly_race' ? 1600 : mode === 'auction_blitz' ? 1800 : STARTING_MONEY),
     maxRounds: partial?.maxRounds !== undefined ? partial.maxRounds : defaultMaxRounds,
     maxPlayers: partial?.maxPlayers !== undefined ? Math.max(2, Math.min(MAX_PLAYERS, partial.maxPlayers)) : undefined,
     turnTimerSec: partial?.turnTimerSec !== undefined ? partial.turnTimerSec : null,

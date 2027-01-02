@@ -3941,6 +3941,7 @@ function renderLobbyView(): void {
         } else {
           lobbyTab = 'local';
           selectedMode = m;
+        requestAnimationFrame(() => root.querySelector('.mf-mode-option.is-selected')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
           pickedMode = m;
           profile.lastMode = m;
           saveProfile(profile);

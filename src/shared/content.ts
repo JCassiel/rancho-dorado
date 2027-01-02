@@ -422,6 +422,12 @@ export interface ModeDescription {
   badge?: string;
   preset: Partial<GameConfig>;
   isOnlineOnly?: boolean;
+  objective: string;
+  startingMoneyLabel: string;
+  roundsLabel: string;
+  specialRules: string[];
+  recommendedPlayers: string;
+  difficultyLabel: string;
 }
 
 export const MODE_DESCRIPTIONS: ModeDescription[] = [
@@ -440,6 +446,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     group: 'start',
     badge: 'Recomendado',
     preset: { mode: 'solo_bots', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
+    objective: "Construye tu patrimonio venciendo a vecinos IA con personalidad propia.",
+    startingMoneyLabel: "$1,500",
+    roundsLabel: "Sin límite de rondas (~20 min)",
+    specialRules: ["Bots con 4 personalidades distintas (Ahorrador, Inversionista, Constructor, Negociador)", "Subastas activas si decides no comprar una propiedad", "Clima y eventos del valle activos"],
+    recommendedPlayers: "1 jugador + 1–5 IA",
+    difficultyLabel: "Fácil · Ideal para empezar",
   },
   {
     id: 'classic',
@@ -455,6 +467,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#D48A1E',
     group: 'start',
     preset: { mode: 'classic', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
+    objective: "Experiencia tradicional de compra, construcción, trueque y rentas.",
+    startingMoneyLabel: "$1,500",
+    roundsLabel: "Sin límite de rondas (~30 min)",
+    specialRules: ["Todas las reglas completas del tablero", "Subastas activas cuando una propiedad queda sin comprar", "Eventos de clima y modificadores de ronda activos"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Media · Estrategia clásica",
   },
   {
     id: 'quick',
@@ -470,6 +488,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#E06D2B',
     group: 'fast',
     preset: { mode: 'quick', startingMoney: 1200, maxRounds: 20, weatherEvents: true, auctionEnabled: true },
+    objective: "Partida ágil con ventaja inicial y rentas aceleradas.",
+    startingMoneyLabel: "$1,200",
+    roundsLabel: "20 rondas (~15 min)",
+    specialRules: ["Cada jugador empieza con 2 propiedades gratis asignadas", "Todas las rentas valen +15%", "Subastas activas"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Media · Ritmo ágil",
   },
   {
     id: 'duel',
@@ -485,6 +509,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#C9443A',
     group: 'fast',
     preset: { mode: 'duel', startingMoney: 800, maxRounds: 5, weatherEvents: false, auctionEnabled: false },
+    objective: "Duelo corto y explosivo donde cada renta pesa el doble.",
+    startingMoneyLabel: "$800",
+    roundsLabel: "5 rondas (~5 min)",
+    specialRules: ["Rentas ×2 desde la ronda 1", "Sin subastas al pasar de una propiedad", "Sin eventos de clima"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Alta · Muy intenso",
   },
   {
     id: 'boom',
@@ -500,6 +530,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#B87A14',
     group: 'fast',
     preset: { mode: 'boom', startingMoney: 2000, maxRounds: 12, weatherEvents: true, auctionEnabled: true },
+    objective: "Economía en alza donde las rentas crecen sin parar cada ronda.",
+    startingMoneyLabel: "$2,000",
+    roundsLabel: "12 rondas (~10 min)",
+    specialRules: ["Las rentas suben +10% por cada ronda (R2 +10%, R12 +110%)", "Subastas activas", "Mayor efectivo inicial para construir pronto"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Media · Economía creciente",
   },
   {
     id: 'sprint',
@@ -515,6 +551,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#B3477B',
     group: 'fast',
     preset: { mode: 'sprint', startingMoney: 1000, maxRounds: 8, weatherEvents: true, auctionEnabled: false },
+    objective: "Inicio rápido que se vuelve doble de intenso a mitad de partida.",
+    startingMoneyLabel: "$1,000",
+    roundsLabel: "8 rondas (~8 min)",
+    specialRules: ["Sin subastas", "Rentas ×2 a partir de la ronda 5", "Clima y eventos activos"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Alta · Remate explosivo",
   },
   {
     id: 'coop',
@@ -530,6 +572,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#2E7C99',
     group: 'friends',
     preset: { mode: 'coop', startingMoney: 1500, maxRounds: 25, weatherEvents: true, auctionEnabled: false, coopTarget: 2500 },
+    objective: "Todos colaboran para restaurar el Centro Comunitario antes del límite.",
+    startingMoneyLabel: "$1,500",
+    roundsLabel: "25 rondas (~18 min)",
+    specialRules: ["Sin subastas", "Rentas e impuestos aportan al Fondo Comunitario", "Victoria grupal al juntar $2,500 en el fondo o levantar 8 hoteles"],
+    recommendedPlayers: "2–6 jugadores juntos",
+    difficultyLabel: "Fácil · Colaborativo",
   },
   {
     id: 'teams',
@@ -545,6 +593,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#3B65B0',
     group: 'friends',
     preset: { mode: 'teams', startingMoney: 1500, maxRounds: 25, weatherEvents: true, auctionEnabled: true },
+    objective: "Dos equipos (Sol vs Río) compiten por el mayor patrimonio combinado.",
+    startingMoneyLabel: "$1,500",
+    roundsLabel: "25 rondas (~20 min)",
+    specialRules: ["Rentas de $0 al caer en propiedades de tu propio equipo", "Subastas activas", "Gana el equipo con más patrimonio total en R25"],
+    recommendedPlayers: "4 o 6 jugadores (2 equipos)",
+    difficultyLabel: "Media · Táctico en equipo",
   },
   {
     id: 'fiesta',
@@ -560,6 +614,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#7B4FA3',
     group: 'special',
     preset: { mode: 'fiesta', startingMoney: 1600, maxRounds: 24, weatherEvents: true, auctionEnabled: true },
+    objective: "Partida llena de ferias, clima cambiante y bonos en Descanso.",
+    startingMoneyLabel: "$1,600",
+    roundsLabel: "24 rondas (~20 min)",
+    specialRules: ["Evento de feria/clima garantizado cada 3 rondas", "+$100 extra al caer en la casilla Descanso (casilla 20)", "Subastas activas"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Media · Sorpresas constantes",
   },
   {
     id: 'daily',
@@ -575,6 +635,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     color: '#2A7B6F',
     group: 'special',
     preset: { mode: 'daily', startingMoney: 1500, maxRounds: 18, weatherEvents: true, auctionEnabled: true },
+    objective: "Reto diario con la misma semilla y orden de cartas para todos.",
+    startingMoneyLabel: "$1,500",
+    roundsLabel: "18 rondas (~15 min)",
+    specialRules: ["Semilla única del día (misma baraja y tiradas iniciales)", "Subastas activas", "Compara y supera tu récord de patrimonio en R18"],
+    recommendedPlayers: "1 jugador + IA (semilla diaria)",
+    difficultyLabel: "Media · Reto competitivo",
   },
   {
     id: 'monopoly_race',
@@ -591,6 +657,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     group: 'special',
     badge: 'Nuevo',
     preset: { mode: 'monopoly_race', startingMoney: 1600, maxRounds: 25, weatherEvents: true, auctionEnabled: true },
+    objective: "Carrera directa por completar 2 regiones antes que los demás.",
+    startingMoneyLabel: "$1,600",
+    roundsLabel: "25 rondas (~12 min)",
+    specialRules: ["Gana AL INSTANTE quien complete 2 regiones completas (compra, subasta o trueque)", "Subastas activas", "Si nadie completa 2 en R25, gana el mayor patrimonio"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Media · Carrera táctica",
   },
   {
     id: 'auction_blitz',
@@ -607,6 +679,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     group: 'special',
     badge: 'Nuevo',
     preset: { mode: 'auction_blitz', startingMoney: 1800, maxRounds: 18, weatherEvents: true, auctionEnabled: true },
+    objective: "Nada se compra directo: cada terreno libre se pelea al martillo.",
+    startingMoneyLabel: "$1,800",
+    roundsLabel: "18 rondas (~14 min)",
+    specialRules: ["Sin compra directa: toda propiedad libre inicia subasta al caer (mín. $10)", "Pujas rápidas +$10 / +$50 con cuenta regresiva", "Mayor efectivo inicial para sostener las pujas"],
+    recommendedPlayers: "2–6 jugadores",
+    difficultyLabel: "Alta · Pujas constantes",
   },
   {
     id: 'online',
@@ -624,6 +702,12 @@ export const MODE_DESCRIPTIONS: ModeDescription[] = [
     badge: 'Para jugar con amigos',
     preset: { mode: 'online', startingMoney: 1500, maxRounds: null, weatherEvents: true, auctionEnabled: true },
     isOnlineOnly: true,
+    objective: "Crea o únete a una sala privada o pública con amigos por internet.",
+    startingMoneyLabel: "$1,500",
+    roundsLabel: "Configurable (sin límite por defecto)",
+    specialRules: ["Sala privada con código/enlace o pública en la Plaza", "Modo espectador y reconexión segura", "Permite elegir cualquiera de los modos de reglas al crear la sala"],
+    recommendedPlayers: "2–6 jugadores online",
+    difficultyLabel: "Variable · Según sala",
   },
 ];
 
