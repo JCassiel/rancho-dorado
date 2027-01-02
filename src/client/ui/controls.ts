@@ -121,7 +121,7 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
             ? `<div class="dock-status-pill">${pxIcon('clock', 16)} <span>Pasaste · esperando cierre...</span></div>`
             : `<div class="ap-buttons">
                 <button type="button" class="btn btn-primary" data-bid="${minBid}" ${me.money < minBid ? 'disabled' : ''}>+$10 ($${minBid})</button>
-                <button type="button" class="btn btn-gold" data-bid="${minBid + 15}" ${me.money < minBid + 15 ? 'disabled' : ''}>+$25 ($${minBid + 15})</button>
+                <button type="button" class="btn btn-gold" data-bid="${minBid + 40}" ${me.money < minBid + 40 ? 'disabled' : ''}>+$50 ($${minBid + 40})</button>
                 <button type="button" class="btn btn-parchment" id="btn-pass-auction">Pasar</button>
               </div>`
         }

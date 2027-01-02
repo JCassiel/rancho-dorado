@@ -766,11 +766,41 @@ export class RanchoWorld3D {
   }
 
 
+
+  private createRentBadgeSprite(rent: number): THREE.Sprite {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 56;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#c62828';
+  ctx.strokeStyle = '#fff8e1';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(6, 6, 116, 44, 14);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fffdf5';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`$${rent}`, 64, 29);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(1.5, 0.65, 1);
+  return sp;
+}
+
   private updateDangerRadar(state: GameState, localPlayerId: string | null): void {
     while (this.radarGroup.children.length) {
-      const c = this.radarGroup.children.pop() as THREE.Mesh;
-      c.geometry.dispose();
-      (c.material as THREE.Material).dispose();
+      const c = this.radarGroup.children.pop() as THREE.Object3D;
+      if (c instanceof THREE.Mesh) {
+        c.geometry.dispose();
+        (c.material as THREE.Material).dispose();
+      } else if (c instanceof THREE.Sprite) {
+        c.material.map?.dispose();
+        c.material.dispose();
+      }
     }
     this.radarMeshes = [];
     if (!localPlayerId || state.phase !== 'rolling') return;
@@ -806,6 +836,11 @@ export class RanchoWorld3D {
       ring.position.set(pos.x, getPawnAnchorPos(item.tileId).y + 0.04, pos.z);
       this.radarGroup.add(ring);
       this.radarMeshes.push({ mesh: ring, danger: item.danger });
+      if (item.danger) {
+        const badge = this.createRentBadgeSprite(item.rent);
+        badge.position.set(pos.x, getPawnAnchorPos(item.tileId).y + 1.15, pos.z);
+        this.radarGroup.add(badge);
+      }
     }
   }
 

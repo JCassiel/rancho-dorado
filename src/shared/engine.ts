@@ -1,3 +1,26 @@
+
+/** v3.40 · Modificadores rápidos globales de 1 ronda (no dependen del mapa). */
+export const ROUND_MODIFIERS: readonly { id: import('./types').RoundModifierId; title: string; short: string }[] = [
+  { id: 'rent_plus_20', title: '¡Todas las rentas valen 20% más por 1 ronda!', short: 'Rentas +20%' },
+  { id: 'rent_minus_20', title: '¡Alivio vecinal! Todas las rentas valen 20% menos por 1 ronda.', short: 'Rentas −20%' },
+  { id: 'build_minus_20', title: '¡Oferta de obra! Construir cuesta 20% menos por 1 ronda.', short: 'Construir −20%' },
+  { id: 'start_double', title: '¡Salida generosa! Pasar por Salida paga doble por 1 ronda.', short: 'Salida ×2' },
+  { id: 'doubles_bonus', title: '¡Suerte doble! Sacar dobles paga +$50 por 1 ronda.', short: 'Dobles +$50' },
+];
+
+export function pickRoundModifier(roundNumber: number): import('./types').RoundModifier | null {
+  if (roundNumber < 3 || roundNumber % 3 !== 0) return null;
+  const idx = Math.floor(roundNumber / 3 - 1) % ROUND_MODIFIERS.length;
+  const def = ROUND_MODIFIERS[idx];
+  return { ...def, round: roundNumber };
+}
+
+export function getActiveRoundModifier(state: GameState): import('./types').RoundModifier | null {
+  const mod = state.roundModifier;
+  if (!mod || mod.round !== state.roundNumber) return null;
+  return mod;
+}
+
 import {
   AUCTION_DURATION_MS,
   BANK_HOTELS,
@@ -2331,6 +2354,9 @@ function advanceTurn(state: GameState): void {
     if (candidate && !candidate.bankrupt) {
       if (wrapped) {
         state.roundNumber += 1;
+  const nextMod = pickRoundModifier(state.roundNumber);
+  state.roundModifier = nextMod;
+  if (nextMod) addLog(state, `Ronda ${state.roundNumber}: ${nextMod.title}`, 'info');
         if (state.config.maxRounds && state.roundNumber > state.config.maxRounds) {
           state.roundNumber=state.config.maxRounds;
           finalizeByNetWorth(state);

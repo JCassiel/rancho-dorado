@@ -327,6 +327,13 @@ export interface MoneyEvent {
   tileId?: number;
 }
 
+export type RoundModifierId = 'rent_plus_20' | 'rent_minus_20' | 'build_minus_20' | 'start_double' | 'doubles_bonus';
+export interface RoundModifier {
+  id: RoundModifierId;
+  title: string;
+  short: string;
+  round: number;
+}
 export interface ActiveEvent {
   id: string;
   title: string;
@@ -419,6 +426,7 @@ export interface GameState {
   weather: WeatherType;
   marketMultiplier: number;
   activeEvent: ActiveEvent | null;
+  roundModifier?: RoundModifier | null;
   discoveries: Record<string, string[]>;
   turnDeadlineAt: number | null;
   freeParkingPot?: number;

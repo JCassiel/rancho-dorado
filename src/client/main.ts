@@ -235,6 +235,21 @@ let tutorialUpgradeLvl = 0;
 let lastAnimatedMoveSeq = 0;
 let lastProcessedMoneySeq = 0;
 let lastDangerEmoteKey = '';
+let lastShownRoundModKey = '';
+function showRoundModifierPill(s: GameState): void {
+  const mod = s.roundModifier;
+  if (!mod || mod.round !== s.roundNumber || !fxLayerEl) return;
+  const key = `${mod.id}:${mod.round}`;
+  if (key === lastShownRoundModKey) return;
+  lastShownRoundModKey = key;
+  fxLayerEl.querySelector('.round-mod-pill')?.remove();
+  const el = document.createElement('div');
+  el.className = 'round-mod-pill';
+  el.setAttribute('role', 'status');
+  el.textContent = mod.title;
+  fxLayerEl.appendChild(el);
+  window.setTimeout(() => el.remove(), 4200);
+}
 /** Máximo un emote de peligro por turno y jugador (v3.38). */
 function claimDangerEmote(s: GameState, playerId: string): boolean {
   const key = `${playerId}:${s.roundNumber}:${s.currentTurnIndex}`;
@@ -717,6 +732,7 @@ function handleIncomingState(nextState: GameState): void {
         const completed = lastSummaryRound;
         lastSummaryRound = state.roundNumber;
         void completed; // v3.37: sin gaceta ni tarjeta de evento flotantes; el detalle vive en el Diario.
+        showRoundModifierPill(state);
         roundRentPaid = {};
         roundBiggestMoment = null;
       }

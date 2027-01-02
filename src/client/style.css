@@ -13481,3 +13481,24 @@ html[data-map='costa'] {
 @media (prefers-reduced-motion: reduce) {
   .emote-float, .mf-mode-card { animation: none !important; transition: none !important; }
 }
+
+/* v3.40.0 · Píldora breve única de modificador de ronda */
+.round-mod-pill {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: min(92vw, 380px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid #5c351b;
+  background: #fff6d6;
+  color: #2f1808;
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-align: center;
+  box-shadow: 0 4px 0 rgba(67, 36, 17, 0.55), 0 8px 18px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+[data-theme='dark'] .round-mod-pill { background: #3b2a14; color: #fff2c9; border-color: #d6a44b; }
