@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildActionLabel } from '../src/client/ui/controls';
 
-describe('v3.46.0 — construir sin mensajes apilados', () => {
+describe('v3.46.1 — construir sin mensajes apilados', () => {
   it('usa lenguaje de construir', () => {
     expect(buildActionLabel(0)).toBe('Construir casa');
     expect(buildActionLabel(3)).toBe('Construir casa');

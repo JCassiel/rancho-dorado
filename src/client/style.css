@@ -13526,6 +13526,10 @@ body:has(.mf-viewport) #toast-layer {
   top: auto;
   bottom: calc(92px + var(--safe-bottom, 0px));
 }
+body:has(.mf-step-character) #toast-layer {
+  top: calc(10px + var(--safe-top, 0px));
+  bottom: auto;
+}
 [data-theme='dark'] .mf-stage-vignette {
   background: linear-gradient(180deg, rgba(16, 12, 24, 0.72) 0%, rgba(18, 14, 28, 0.56) 50%, rgba(14, 10, 22, 0.74) 100%);
 }

@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/shared/version';
 
-describe('v3.46.0 — carrusel táctil, rig 3D de personajes y detalle compacto', () => {
-  it('mantiene APP_VERSION en 3.46.0', () => {
-    expect(APP_VERSION).toBe('3.46.0');
+describe('v3.46.1 — carrusel táctil, rig 3D de personajes y detalle compacto', () => {
+  it('mantiene APP_VERSION en 3.46.1', () => {
+    expect(APP_VERSION).toBe('3.46.1');
   });
 
   it('corrige regresión de torsoGear y pivote de hombros en CharacterRig', () => {

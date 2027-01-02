@@ -405,7 +405,7 @@ function showToast(msg: string, tone: 'info' | 'achievement' | 'good' = 'info', 
   el.addEventListener('click', () => el.remove(), { once: true });
   const deliver = () => {
     if (!container.isConnected) return;
-    if (icon!=='warning' && (payments.busy || moving)) {
+    if (icon!=='warning' && (payments.busy || moving || Boolean(document.querySelector('.mf-step-character')))) {
       window.setTimeout(deliver, 420);
       return;
     }

@@ -13,9 +13,9 @@ import {
   startGame,
 } from '../src/shared/engine';
 
-describe('v3.46.0 — nuevos modos, nuevos mapas, toasts únicos y podio', () => {
-  it('mantiene APP_VERSION en 3.46.0', () => {
-    expect(APP_VERSION).toBe('3.46.0');
+describe('v3.46.1 — nuevos modos, nuevos mapas, toasts únicos y podio', () => {
+  it('mantiene APP_VERSION en 3.46.1', () => {
+    expect(APP_VERSION).toBe('3.46.1');
   });
 
   it('expone Carrera de Regiones y Subasta Bravía en MODE_DESCRIPTIONS', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isExpensiveRent } from '../src/shared/emotes';
 import { APP_VERSION } from '../src/shared/version';
 
-describe('v3.46.0 — emotes de peligro', () => {
+describe('v3.46.1 — emotes de peligro', () => {
   it('umbral de renta cara', () => {
     expect(isExpensiveRent(150, 5000)).toBe(true);
     expect(isExpensiveRent(149, 5000)).toBe(false);
@@ -10,5 +10,5 @@ describe('v3.46.0 — emotes de peligro', () => {
     expect(isExpensiveRent(40, 100)).toBe(false); // bajo el piso de $50
     expect(isExpensiveRent(50, 100)).toBe(true);
   });
-  it('versión', () => expect(APP_VERSION).toBe('3.46.0'));
+  it('versión', () => expect(APP_VERSION).toBe('3.46.1'));
 });

@@ -203,7 +203,9 @@ export class CharacterRig {
     // Stylized farmer/villager hats & accessories
     // Rigid details share one draw call per articulated section.
     const hat = new Diorama(),
-      gear = new Diorama();
+      gear = new Diorama(),
+      leftHand = new Diorama(),
+      rightHand = new Diorama();
     const white = '#fff4dc',
       ink = '#322039',
       gold = '#ffbf2f',
@@ -260,7 +262,7 @@ export class CharacterRig {
         break;
       case 'brisa':
         hat.box('#06a6ae',0,1,0,.48,.12,.44);
-        hat.box(gold,0,1.12,0,.62,.045,.085,.15);
+        hat.box(gold,0,1.07,0,.62,.045,.085,.15);
         gear.box('#fba92f',0,.54,-.22,.32,.37,.16);
         break;
       case 'pico_picoso':
@@ -273,7 +275,7 @@ export class CharacterRig {
         hat.ball('#f7fdff',-.14,.98,.015,.12);
         hat.ball('#f7fdff',.14,.98,.015,.12);
         hat.ball('#9ed8ef',.08,1.14,.025,.045);
-        gear.ball('#8bd8f1',.16,.43,.2,.045);
+        rightHand.ball('#8bd8f1', 0, -0.22, 0.07, 0.048);
         break;
       case 'chile':
         hat.add(new THREE.ConeGeometry(.31,.52,14),'#ee3521',0,1.12,0,.18);
@@ -290,9 +292,9 @@ export class CharacterRig {
       case 'luna':
         hat.add(new THREE.ConeGeometry(.3,.48,12),'#4546a9',0,1.12,0,.24);
         hat.ball(gold,-.06,1.37,0,.063);
-        gear.box(ink,.31,.46,0,.033,.82,.033);
-        gear.box(gold,.31,.84,0,.2,.23,.2);
-        gear.add(new THREE.ConeGeometry(.18,.13,6),ink,.31,1,0);
+        rightHand.box(ink, 0.04, -0.02, 0.05, 0.032, 0.72, 0.032);
+        rightHand.box(gold, 0.04, 0.32, 0.05, 0.16, 0.18, 0.16);
+        rightHand.add(new THREE.ConeGeometry(0.14, 0.11, 6), ink, 0.04, 0.45, 0.05);
         break;
       case 'doctor':
         glasses();
@@ -309,37 +311,31 @@ export class CharacterRig {
         break;
       case 'pregon':
         this.addAccessory(1, outfitMat, darkMat, goldMat);
-        gear.add(
-          new THREE.CylinderGeometry(0.133, 0.043, 0.23, 10).rotateX(Math.PI / 2),
-          gold,
-          -0.22,
-          0.459,
-          0.21,
-        );
-        gear.ball(ink, -0.22, 0.46, 0.32, 0.084);
+        leftHand.add(new THREE.CylinderGeometry(0.11, 0.04, 0.21, 10).rotateX(Math.PI / 2), gold, 0, -0.22, 0.11);
+        leftHand.ball(ink, 0, -0.22, 0.21, 0.07);
         break;
       case 'skater':
         this.addAccessory(5, outfitMat, darkMat, goldMat);
         hat.box('#9856dc', 0, 0.86, 0.185, 0.35, 0.036, 0.042);
         gear.add(new THREE.TorusGeometry(0.091, 0.016, 5, 10), gold, 0, 0.51, 0.191);
-        gear.box('#7daa28', -0.267, 0.38, 0.19, 0.121, 0.56, 0.042, -0.22);
-        for (const y of [0.17, 0.59]) gear.ball(ink, -0.267 + (y - 0.38) * 0.22, y, 0.22, 0.045);
+        leftHand.box('#7daa28', -0.03, -0.22, 0.07, 0.10, 0.44, 0.038, -0.1);
+        for (const y of [-0.36, -0.08]) leftHand.ball(ink, -0.03, y, 0.10, 0.038);
         break;
       case 'tendera':
         this.addAccessory(4, outfitMat, darkMat, goldMat);
         for (const k of [-1, 1]) hat.ball(ink, 0.163 * k, 0.709, -0.08, 0.091);
         gear.box(white, 0, 0.408, 0.171, 0.3, 0.23, 0.042);
         gear.box(colorHex, 0, 0.39, 0.199, 0.19, 0.09, 0.02);
-        gear.ball('#ff4c2f', -0.22, 0.43, 0.16, 0.09);
-        gear.ball(jade, -0.22, 0.514, 0.16, 0.041);
+        leftHand.ball('#ff4c2f', 0, -0.22, 0.07, 0.078);
+        leftHand.ball(jade, 0, -0.14, 0.07, 0.034);
         break;
       case 'tacos':
         hat.box(white, 0, 0.981, 0, 0.36, 0.125, 0.32);
         for (let i = -1; i <= 1; i++) hat.ball(white, i * 0.116, 1.055, 0, 0.103);
         for (const k of [-1, 1]) hat.box(ink, k * 0.037, 0.747, 0.196, 0.09, 0.026, 0.028, k * -0.23);
         gear.box(white, 0, 0.43, 0.17, 0.294, 0.292, 0.05);
-        gear.add(new THREE.CylinderGeometry(0.171, 0.147, 0.033, 12), white, 0.185, 0.389, 0.23);
-        for (let i = 0; i < 3; i++) gear.ball(gold, 0.093 + i * 0.09, 0.44, 0.246, 0.057);
+        rightHand.add(new THREE.CylinderGeometry(0.14, 0.12, 0.03, 12), white, 0.02, -0.21, 0.10);
+        for (let i = -1; i <= 1; i++) rightHand.ball(gold, 0.02 + i * 0.06, -0.17, 0.10, 0.044);
         break;
       case 'bici':
         this.addAccessory(3, outfitMat, darkMat, goldMat);
@@ -356,9 +352,9 @@ export class CharacterRig {
         glasses();
         hat.ball(white, 0, 1.014, -0.073, 0.105);
         for (let i = -2; i <= 2; i++) hat.ball('#d8d3df', i * 0.081, 0.971 - 0.025 * i * i, 0.057, 0.079);
-        gear.add(new THREE.TorusGeometry(0.082, 0.017, 5, 10), gold, 0.242, 0.386, 0.126);
-        gear.box('#efa72c', 0.245, 0.29, 0.126, 0.245, 0.197, 0.126);
-        for (let i = -1; i <= 1; i++) gear.box(white, 0.245 + i * 0.068, 0.29, 0.194, 0.026, 0.197, 0.019);
+        rightHand.add(new THREE.TorusGeometry(0.068, 0.015, 5, 10), gold, 0, -0.23, 0.04);
+        rightHand.box('#efa72c', 0, -0.32, 0.04, 0.20, 0.16, 0.11);
+        for (let i = -1; i <= 1; i++) rightHand.box(white, i * 0.056, -0.32, 0.10, 0.022, 0.16, 0.016);
         break;
       case 'musico':
         this.addAccessory(0, outfitMat, darkMat, goldMat);
@@ -374,48 +370,48 @@ export class CharacterRig {
           hat.ball('#F9D8E6', k * 0.1, 1.09, -0.02, 0.075);
           hat.box('#F9D8E6', k * 0.1, 1.2, -0.02, 0.065, 0.22, 0.04, k * 0.14);
         }
-        gear.box('#7D4826', 0.25, 0.48, 0.18, 0.03, 0.46, 0.03, -0.2);
-        gear.ball('#E94B7A', 0.29, 0.72, 0.18, 0.05);
+        rightHand.box('#7D4826', 0, -0.08, 0.05, 0.028, 0.40, 0.028, -0.12);
+        rightHand.ball('#E94B7A', 0.025, 0.13, 0.05, 0.046);
         break;
       case 'pig':
         this.addAccessory(5, outfitMat, darkMat, goldMat);
-        gear.box('#5C341B', 0.26, 0.4, 0.18, 0.04, 0.44, 0.04, -0.15);
-        gear.box('#4B5563', 0.29, 0.62, 0.18, 0.2, 0.11, 0.11, -0.15);
+        rightHand.box('#5C341B', 0, -0.10, 0.05, 0.036, 0.38, 0.036, -0.1);
+        rightHand.box('#4B5563', 0.02, 0.09, 0.05, 0.18, 0.095, 0.095, -0.1);
         break;
       case 'sheep':
         this.addAccessory(0, outfitMat, darkMat, goldMat);
-        gear.box('#9E6338', 0.26, 0.44, 0.18, 0.04, 0.48, 0.04, -0.22);
-        gear.box('#D6C099', 0.31, 0.64, 0.18, 0.24, 0.06, 0.06, 1.35);
+        rightHand.box('#9E6338', 0, -0.09, 0.05, 0.036, 0.42, 0.036, -0.12);
+        rightHand.box('#D6C099', 0.03, 0.10, 0.05, 0.20, 0.055, 0.055, 1.35);
         break;
       case 'frog':
         hat.add(new THREE.CylinderGeometry(0.3, 0.32, 0.05, 12), '#3A8F49', 0, 0.94, 0);
         hat.add(new THREE.CylinderGeometry(0.17, 0.19, 0.15, 10), '#2E703A', 0, 1.02, 0);
-        gear.box('#6E452A', 0.27, 0.52, 0.2, 0.03, 0.68, 0.03, 0.38);
+        rightHand.box('#6E452A', 0.04, 0.02, 0.06, 0.028, 0.58, 0.028, 0.28);
         break;
       case 'bee':
         hat.box(white, 0, 0.98, 0, 0.34, 0.12, 0.32);
         for (let i = -1; i <= 1; i++) hat.ball('#F6C851', i * 0.11, 1.06, 0, 0.09);
-        gear.add(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 8), '#E8A328', -0.24, 0.42, 0.18);
+        leftHand.add(new THREE.CylinderGeometry(0.095, 0.095, 0.15, 8), '#E8A328', 0, -0.22, 0.08);
         break;
       case 'owl':
         glasses();
         this.addAccessory(2, outfitMat, darkMat, goldMat);
-        gear.box('#7A4B2A', 0.24, 0.44, 0.19, 0.18, 0.24, 0.05, 0.18);
+        rightHand.box('#7A4B2A', 0.02, -0.22, 0.08, 0.15, 0.20, 0.045, 0.14);
         break;
       case 'cat':
         this.addAccessory(4, outfitMat, darkMat, goldMat);
         for (const k of [-1, 1]) hat.cone('#C77A3C', k * 0.14, 1.03, -0.02, 0.07, 0.15, 4);
-        gear.add(new THREE.CylinderGeometry(0.08, 0.09, 0.15, 8), '#94D2BD', -0.22, 0.42, 0.18);
+        leftHand.add(new THREE.CylinderGeometry(0.068, 0.075, 0.13, 8), '#94D2BD', 0, -0.22, 0.07);
         break;
       case 'dog':
         this.addAccessory(3, outfitMat, darkMat, goldMat);
-        gear.box('#8D6E63', 0.26, 0.42, 0.18, 0.04, 0.44, 0.04, -0.2);
-        gear.box('#607D8B', 0.31, 0.6, 0.18, 0.2, 0.08, 0.08, -0.2);
+        rightHand.box('#8D6E63', 0, -0.10, 0.05, 0.036, 0.38, 0.036, -0.12);
+        rightHand.box('#607D8B', 0.025, 0.07, 0.05, 0.18, 0.07, 0.07, -0.12);
         break;
       case 'duck':
         hat.add(new THREE.CylinderGeometry(0.28, 0.3, 0.045, 12), '#2B83A6', 0, 0.94, 0);
         hat.ball('#56CADD', 0.16, 1.01, 0.08, 0.065);
-        gear.box('#528A78', -0.24, 0.42, 0.18, 0.14, 0.2, 0.12);
+        leftHand.box('#528A78', 0, -0.22, 0.08, 0.12, 0.16, 0.10);
         break;
       case 'comisario':
         hat.add(new THREE.CylinderGeometry(0.34, 0.36, 0.045, 14), '#27384D', 0, 0.94, 0);
@@ -438,14 +434,14 @@ export class CharacterRig {
         hat.add(new THREE.ConeGeometry(0.28, 0.42, 12), '#3F4B8C', 0, 1.12, 0, 0.12);
         hat.add(new THREE.CylinderGeometry(0.32, 0.34, 0.04, 14), '#3F4B8C', 0, 0.95, 0);
         hat.ball(gold, 0.06, 1.32, 0.02, 0.06);
-        gear.add(new THREE.CylinderGeometry(0.05, 0.03, 0.38, 8).rotateX(Math.PI / 2), '#FFD447', 0.25, 0.46, 0.2);
+        rightHand.add(new THREE.CylinderGeometry(0.044, 0.028, 0.32, 8).rotateX(Math.PI / 2), '#FFD447', 0, -0.22, 0.12);
         break;
       case 'mateo_brasa':
         hat.box('#8C4023', 0, 0.92, 0.01, 0.38, 0.09, 0.36);
         hat.box('#F6C851', 0, 0.94, 0.19, 0.22, 0.04, 0.03);
         hat.box('#342117', -0.04, 0.72, 0.19, 0.08, 0.03, 0.03, 0.15);
         hat.box('#342117', 0.04, 0.72, 0.19, 0.08, 0.03, 0.03, -0.15);
-        gear.add(new THREE.CylinderGeometry(0.11, 0.07, 0.22, 10), '#C7663D', -0.25, 0.42, 0.16);
+        leftHand.add(new THREE.CylinderGeometry(0.09, 0.06, 0.18, 10), '#C7663D', 0, -0.22, 0.07);
         break;
       case 'ximena_luz':
         for (const k of [-1, 1]) {
@@ -462,22 +458,25 @@ export class CharacterRig {
         glasses();
         hat.add(new THREE.CylinderGeometry(0.21, 0.22, 0.12, 12), '#1E6E73', 0, 0.96, 0);
         hat.box('#FACC15', 0, 0.92, 0.2, 0.26, 0.04, 0.14);
-        gear.box('#94A3B8', 0.25, 0.46, 0.16, 0.05, 0.34, 0.04, -0.3);
-        gear.add(new THREE.TorusGeometry(0.11, 0.025, 6, 12), '#334155', -0.24, 0.42, 0.16);
+        rightHand.box('#94A3B8', 0.01, -0.13, 0.05, 0.045, 0.30, 0.036, -0.22);
+        leftHand.add(new THREE.TorusGeometry(0.095, 0.022, 6, 12), '#334155', -0.02, -0.22, 0.06);
         break;
       case 'camila_son':
         hat.ball('#1F1412', 0, 0.92, -0.05, 0.27);
         hat.box('#D94A32', 0, 0.95, 0.06, 0.36, 0.06, 0.3);
-        gear.add(new THREE.CylinderGeometry(0.035, 0.11, 0.34, 10).rotateX(Math.PI / 2), '#FFD447', 0.24, 0.47, 0.22);
+        rightHand.add(new THREE.CylinderGeometry(0.032, 0.095, 0.30, 10).rotateX(Math.PI / 2), '#FFD447', 0, -0.22, 0.12);
         break;
       case 'hector_cafe':
         hat.add(new THREE.CylinderGeometry(0.24, 0.2, 0.09, 12), '#4F3222', -0.02, 0.97, 0);
-        hat.box('#432F23', 0, 0.71, 0.18, 0.16, 0.09, 0.06);
-        gear.add(new THREE.CylinderGeometry(0.08, 0.07, 0.14, 10), '#FFF4E6', -0.23, 0.43, 0.18);
+        hat.box('#432F23', -0.04, 0.72, 0.19, 0.08, 0.03, 0.03, 0.15);
+        hat.box('#432F23', 0.04, 0.72, 0.19, 0.08, 0.03, 0.03, -0.15);
+        leftHand.add(new THREE.CylinderGeometry(0.07, 0.062, 0.12, 10), '#FFF4E6', 0, -0.22, 0.07);
         break;
       default:
         this.addAccessory(hash % 6, outfitMat, darkMat, goldMat);
     }
+    if (leftHand.hasParts) this.leftArm.add(leftHand.bake());
+    if (rightHand.hasParts) this.rightArm.add(rightHand.bake());
     this.bodyPivot.add(hat.bake());
     const torsoGear = gear.bake();
     this.bodyPivot.add(torsoGear);

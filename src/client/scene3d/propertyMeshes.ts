@@ -26,6 +26,9 @@ export class Diorama {
   cone(c: string, x: number, y: number, z: number, r: number, h: number, seg = 8, ry = 0) {
     this.add(new T.ConeGeometry(r, h, seg), c, x, y, z, 0, ry);
   }
+  get hasParts(): boolean {
+    return this.parts.length > 0;
+  }
   bake() {
     const mesh = new T.Mesh(
       mergeGeometries(this.parts),
