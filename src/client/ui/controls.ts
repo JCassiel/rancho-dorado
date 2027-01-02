@@ -1260,6 +1260,7 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
       <p>Ronda ${state.roundNumber} · ${state.turnNumber} turnos</p>
       ${isCoop ? `<div class="winner-coop tabular">Fondo vecinal: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
 
+      <div class="cp-confetti" aria-hidden="true"><i style="--ci:0;"></i><i style="--ci:1;"></i><i style="--ci:2;"></i><i style="--ci:3;"></i><i style="--ci:4;"></i><i style="--ci:5;"></i><i style="--ci:6;"></i><i style="--ci:7;"></i><i style="--ci:8;"></i><i style="--ci:9;"></i></div>
       <div class="ceremony-podium" aria-label="Podio final">
         ${[1, 0, 2].filter((idx) => ranked[idx]).map((idx) => {
           const p = ranked[idx];

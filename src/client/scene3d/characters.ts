@@ -26,6 +26,8 @@ export class CharacterRig {
   waiting = false;
   private eyes: THREE.Mesh[];
   private mouth: THREE.Mesh;
+  private shadowDisc: THREE.Mesh;
+  private cheeks: THREE.Mesh[] = [];
   private halo: THREE.Mesh;
   private turnPointer: THREE.Mesh;
   private jailBars: THREE.Group;
@@ -67,7 +69,11 @@ export class CharacterRig {
     );
     trim.rotation.x = Math.PI / 2;
     trim.position.y = 0.098;
-    this.group.add(woodBase, ring, trim);
+    const shadowMat = new THREE.MeshBasicMaterial({ color: '#1b1008', transparent: true, opacity: 0.28, depthWrite: false });
+    this.shadowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.47, 20), shadowMat);
+    this.shadowDisc.rotation.x = -Math.PI / 2;
+    this.shadowDisc.position.y = 0.008;
+    this.group.add(this.shadowDisc, woodBase, ring, trim);
 
     this.halo = new THREE.Mesh(
       new THREE.TorusGeometry(0.415, 0.03, 6, 28),
@@ -472,6 +478,14 @@ export class CharacterRig {
     this.bodyPivot.add(gear.bake());
     this.eyes = [eyeL, eyeR];
     this.mouth = smile;
+    const cheekMat = new THREE.MeshBasicMaterial({ color: '#f27d72', transparent: true, opacity: 0.55 });
+    const cheekGeo = new THREE.CircleGeometry(0.032, 10);
+    const cheekL = new THREE.Mesh(cheekGeo, cheekMat);
+    cheekL.position.set(-0.088, 0.76, 0.175);
+    const cheekR = new THREE.Mesh(cheekGeo, cheekMat);
+    cheekR.position.set(0.088, 0.76, 0.175);
+    this.bodyPivot.add(cheekL, cheekR);
+    this.cheeks = [cheekL, cheekR];
     const torsoGear = this.bodyPivot.children.at(-1)!;
     const face = new THREE.Group();
     face.position.y = 0.79;
@@ -610,6 +624,9 @@ export class CharacterRig {
       this.turnPointer.rotation.y = reducedMotion ? 0 : elapsed * 2.1;
     }
     this.mouth.rotation.z = sad ? 0 : Math.PI;
+    for (const c of this.cheeks) {
+      (c.material as THREE.MeshBasicMaterial).opacity = sad ? 0.12 : this.mood === 'celebrate' ? 0.85 : 0.52;
+    }
     for (const eye of this.eyes)
       eye.scale.y = this.mood === 'nervous' ? 1.25 : sad ? 0.45 : !reducedMotion && (elapsed + this.seed) % 3.7 < 0.102 ? 0.1 : 1;
     this.bodyPivot.rotation.set(0, 0, 0);
@@ -617,6 +634,10 @@ export class CharacterRig {
     this.leftLeg.rotation.x = this.rightLeg.rotation.x = 0;
     this.leftArm.rotation.set(0, 0, 0.3);
     this.rightArm.rotation.set(0, 0, -0.3);
+    const lift = Math.max(0, this.bodyPivot.position.y);
+    const sScale = Math.max(0.55, 1 - lift * 0.65);
+    this.shadowDisc.scale.setScalar(sScale);
+    (this.shadowDisc.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.28 - lift * 0.35);
     if (reducedMotion) {
       this.bodyPivot.position.y = 0;
       this.bodyPivot.rotation.set(0, 0, 0);

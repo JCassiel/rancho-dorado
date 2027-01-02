@@ -13776,3 +13776,98 @@ body:has(.mf-viewport) #toast-layer {
 }
 [data-reduced-motion='true'] .mf-mode-detail-card,
 [data-reduced-motion='true'] .mf-mode-option { animation: none !important; transition: none !important; }
+
+
+/* v3.45.0 · Auditoría visual: modo oscuro coherente, microinteracciones 60fps, cartas, subasta y confeti en podio */
+[data-theme='dark'] #trail,
+[data-theme='dark'] .cam-pill:not(.is-on) {
+  background: linear-gradient(180deg, #352720 0%, #241914 100%);
+  color: #f7ebd5;
+  border-color: #9d7442;
+  box-shadow: 0 3px 0 #140d0a;
+}
+[data-theme='dark'] #trail[aria-pressed='true'] {
+  background: linear-gradient(180deg, #2d8a5e 0%, #1c5c3d 100%);
+  color: #fffef5;
+  border-color: #8ee3b4;
+}
+.btn:active:not(:disabled),
+.hud-mini-btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+.hud-money-pill.flash-up {
+  animation: hud-money-pop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hud-money-pill.flash-down {
+  animation: hud-money-pop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes hud-money-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+.ap-timer {
+  animation: auction-tick 1.1s ease-in-out infinite;
+}
+@keyframes auction-tick {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.78; transform: scale(1.05); }
+}
+.action-parchment {
+  animation: parchment-rise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes parchment-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.card-flip-stage .card-front {
+  background-image: linear-gradient(125deg, rgba(255, 255, 255, 0.28) 0%, transparent 45%, rgba(255, 240, 180, 0.18) 100%);
+}
+.cp-place-1 .cp-step {
+  box-shadow: 0 5px 0 #7a5200, 0 0 18px rgba(255, 213, 79, 0.45);
+}
+.cp-confetti {
+  position: relative;
+  height: 0;
+  width: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 2;
+}
+.cp-confetti i {
+  position: absolute;
+  top: 0;
+  left: calc(8% + var(--ci, 0) * 9%);
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  background: #f6c851;
+  opacity: 0;
+  animation: cp-confetti-fall 2.6s ease-out infinite;
+  animation-delay: calc(var(--ci, 0) * 180ms);
+}
+.cp-confetti i:nth-child(3n) { background: #e45b4a; }
+.cp-confetti i:nth-child(3n+1) { background: #3f9c6b; }
+@keyframes cp-confetti-fall {
+  0% { opacity: 0; transform: translateY(-6px) rotate(0deg); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(130px) rotate(240deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-money-pill.flash-up, .hud-money-pill.flash-down, .ap-timer, .action-parchment, .cp-confetti i {
+    animation: none !important;
+  }
+  .cp-confetti { display: none; }
+}
+[data-reduced-motion='true'] .hud-money-pill.flash-up,
+[data-reduced-motion='true'] .hud-money-pill.flash-down,
+[data-reduced-motion='true'] .ap-timer,
+[data-reduced-motion='true'] .action-parchment,
+[data-reduced-motion='true'] .cp-confetti i {
+  animation: none !important;
+}
+[data-reduced-motion='true'] .cp-confetti { display: none; }

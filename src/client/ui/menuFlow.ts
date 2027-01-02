@@ -789,6 +789,32 @@ export function getModeAudience(modeId: GameMode): string {
 
 export function renderModeSceneSvg(modeId: GameMode): string {
   switch (modeId) {
+    case 'monopoly_race':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#fff4d1"/>
+        <rect x="12" y="34" width="44" height="30" rx="6" fill="#2e8b57" stroke="#1c5937" stroke-width="2"/>
+        <rect x="18" y="42" width="12" height="14" rx="2" fill="#fffdf5"/>
+        <rect x="36" y="42" width="12" height="14" rx="2" fill="#fffdf5"/>
+        <rect x="64" y="34" width="44" height="30" rx="6" fill="#d48806" stroke="#8a5600" stroke-width="2"/>
+        <rect x="70" y="42" width="10" height="14" rx="2" fill="#fffdf5"/>
+        <rect x="82" y="42" width="10" height="14" rx="2" fill="#fffdf5"/>
+        <rect x="94" y="42" width="10" height="14" rx="2" fill="#fffdf5"/>
+        <g class="mf-dio-float"><polygon points="44,28 48,12 56,22 60,10 64,22 72,12 76,28" fill="#f6c851" stroke="#7a4c08" stroke-width="2" stroke-linejoin="round"/></g>
+        <text x="95" y="24" font-size="13" font-weight="900" fill="#8a5600" font-family="Fredoka,sans-serif">×2</text>
+      </svg>`;
+    case 'auction_blitz':
+      return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
+        <rect width="120" height="76" rx="12" fill="#ffe7d6"/>
+        <ellipse cx="60" cy="60" rx="26" ry="7" fill="#6b3b20"/>
+        <g class="mf-dio-bounce">
+          <rect x="42" y="16" width="28" height="16" rx="4" transform="rotate(-24 56 24)" fill="#9c5525" stroke="#4a260e" stroke-width="2.5"/>
+          <rect x="60" y="22" width="8" height="34" rx="3" transform="rotate(-24 64 39)" fill="#c98849" stroke="#4a260e" stroke-width="2"/>
+        </g>
+        <rect x="10" y="14" width="30" height="16" rx="8" fill="#1f7f5f"/>
+        <text x="25" y="26" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fffdf5" font-family="Fredoka,sans-serif">+$10</text>
+        <rect x="82" y="28" width="30" height="16" rx="8" fill="#c2410c"/>
+        <text x="97" y="40" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fffdf5" font-family="Fredoka,sans-serif">+$50</text>
+      </svg>`;
     case 'solo_bots':
       return `<svg viewBox="0 0 120 76" class="mf-diorama-svg" aria-hidden="true">
         <rect width="120" height="76" rx="12" fill="#e5f4df"/>
