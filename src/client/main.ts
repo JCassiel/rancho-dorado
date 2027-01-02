@@ -544,6 +544,7 @@ function processMoneyEvents(nextState: GameState): void {
     if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta < 0) {
       world3d?.celebratePlayer(ev.playerId);
       if (ev.kind === 'buy') showFloatingEmote(ev.playerId, '🏠');
+      if (ev.kind === 'build') showFloatingEmote(ev.playerId, '🔨');
       if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.85);
     } else if (ev.kind === 'rent' && ev.delta < 0) {
       const paid = Math.abs(ev.delta);
@@ -788,7 +789,7 @@ function handleIncomingState(nextState: GameState): void {
           return;
         }
         moving = true;
-        if (move.secondLeg?.reason === 'jail') audio.playJail();
+        if (move.secondLeg?.reason === 'jail') { audio.playJail(); showFloatingEmote(move.playerId, '⛓️'); }
         world3d?.playMoveAnimation(move.playerId, secondPath, false, undefined, false, finishMoveSequence);
       };
 

@@ -5,9 +5,9 @@ import { APP_VERSION } from '../src/shared/version';
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 
-describe('v3.38.0 — Scroll suave y sin solapes en Reglas y pasos móviles', () => {
-  it('mantiene APP_VERSION en 3.38.0', () => {
-    expect(APP_VERSION).toBe('3.38.0');
+describe('v3.39.0 — Scroll suave y sin solapes en Reglas y pasos móviles', () => {
+  it('mantiene APP_VERSION en 3.39.0', () => {
+    expect(APP_VERSION).toBe('3.39.0');
   });
 
   it('convierte .mf-rules-layout en columna con scroll vertical sin solapar en móvil', () => {

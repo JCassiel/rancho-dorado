@@ -1,6 +1,8 @@
 import { BOARD_LAYOUT, footprint } from './layout';
 import * as THREE from 'three';
 import { AVATARS, BOARD_SIZE, tilesFor } from '../../shared/board';
+import { calculateRent } from '../../shared/engine';
+import { computeDangerRadar } from '../../shared/emotes';
 import type { GameState, MoneyEvent, Season, WeatherType } from '../../shared/types';
 import { OrbitCameraController, type CameraMode } from './camera';
 import { CharacterRig, type CharacterMood } from './characters';
@@ -124,6 +126,9 @@ export class RanchoWorld3D {
   private tileHighlightRing: THREE.Mesh;
   private tileHighlightMat: THREE.MeshBasicMaterial;
   private tileMeshes: THREE.Mesh[] = [];
+  private radarGroup = new THREE.Group();
+  private lastRoundNumber = 1;
+  private radarMeshes: { mesh: THREE.Mesh; danger: boolean }[] = [];
   private tileTextures: THREE.CanvasTexture[] = [];
   private tileVisualKeys: string[] = [];
   private propertyVisuals = new Map<number, PropertyVisualizer>();
@@ -298,6 +303,7 @@ export class RanchoWorld3D {
     this.tileHighlightRing.position.y = BOARD_LAYOUT.top + 0.035;
     this.tileHighlightRing.visible = false;
     this.scene.add(this.tileHighlightRing);
+    this.scene.add(this.radarGroup);
 
     this.village = new VillageCenter(this.maxAnisotropy, this.opts.map);
     this.village.group.scale.setScalar((BOARD_LAYOUT.plaza / 22.1) * 0.84);
@@ -423,6 +429,8 @@ export class RanchoWorld3D {
       }
     }
 
+    this.lastRoundNumber = state.roundNumber;
+    this.updateDangerRadar(state, this.myPlayerId);
     // Update 3D highlight ring position & color for highest-priority tile
     const focusId =
       this.selectedTileId ??
@@ -491,7 +499,7 @@ export class RanchoWorld3D {
 
     if (weather === 'atardecer') {
       this.scene.background = new THREE.Color('#EED1B0');
-      this.sunLight.color.set('#FFD8B2');
+      this.sunLight.color.set(this.lastRoundNumber >= 15 ? '#FFB87A' : this.lastRoundNumber >= 8 ? '#FFC996' : '#FFD8B2');
       this.sunLight.intensity = 1.38;
       this.hemiLight.intensity = 1.38;
     } else if (weather === 'lluvia') {
@@ -501,7 +509,7 @@ export class RanchoWorld3D {
       this.hemiLight.intensity = 1.28;
     } else if (weather === 'niebla') {
       this.scene.background = new THREE.Color('#E7E2D8');
-      this.sunLight.color.set('#FFF9EE');
+      this.sunLight.color.set(this.lastRoundNumber >= 15 ? '#FFD4A3' : this.lastRoundNumber >= 8 ? '#FFE8C8' : '#FFF9EE');
       this.sunLight.intensity = 1.25;
       this.hemiLight.intensity = 1.42;
     } else {
@@ -755,6 +763,50 @@ export class RanchoWorld3D {
       rig.heading = Math.atan2(delta.x, delta.z);
     }
     this.cameraCtrl.trail(rig.group.position, rig.heading, this.reducedMotion, !this.activeMove && (this.elapsed < this.landingUntil || state.phase === "awaiting_buy"));
+  }
+
+
+  private updateDangerRadar(state: GameState, localPlayerId: string | null): void {
+    while (this.radarGroup.children.length) {
+      const c = this.radarGroup.children.pop() as THREE.Mesh;
+      c.geometry.dispose();
+      (c.material as THREE.Material).dispose();
+    }
+    this.radarMeshes = [];
+    if (!localPlayerId || state.phase !== 'rolling') return;
+    const activeId = state.turnOrder[state.currentTurnIndex];
+    if (activeId !== localPlayerId) return;
+    const me = state.players.find((p) => p.id === localPlayerId);
+    if (!me || me.bankrupt || me.inJail) return;
+    const tiles = tilesFor(this.opts.map);
+    const radar = computeDangerRadar(
+      me.position,
+      tiles.length,
+      (tid) => {
+        const pr = state.properties[tid];
+        if (!pr?.ownerId || pr.ownerId === me.id || pr.mortgaged) return 0;
+        return calculateRent(state, tid, 7, me.id);
+      },
+      me.money,
+    );
+    for (const item of radar) {
+      const { w, d } = footprint(item.tileId);
+      const pos = getTileWorldPos(item.tileId);
+      const geo = new THREE.RingGeometry(Math.min(w, d) * 0.34, Math.min(w, d) * 0.45, 4);
+      geo.rotateX(-Math.PI / 2);
+      geo.rotateY(Math.PI / 4);
+      const mat = new THREE.MeshBasicMaterial({
+        color: item.danger ? '#ff3b30' : '#4cc38a',
+        transparent: true,
+        opacity: item.danger ? 0.65 : 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(geo, mat);
+      ring.position.set(pos.x, getPawnAnchorPos(item.tileId).y + 0.04, pos.z);
+      this.radarGroup.add(ring);
+      this.radarMeshes.push({ mesh: ring, danger: item.danger });
+    }
   }
 
   public setCameraMode(mode: CameraMode): void {

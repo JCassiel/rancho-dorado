@@ -13388,3 +13388,96 @@ html[data-map='costa'] {
 .build-now-row .bn-info small { opacity: .8; }
 .build-now-row .btn { flex: none; }
 @media (prefers-color-scheme: dark) { .build-now-row { background: rgba(0, 0, 0, .3); } }
+
+
+/* v3.39.0 · Paso 1: tarjetas con textura sutil, alto contraste y 2 cuadros online */
+.mf-mode-card {
+  border: 3px solid #4a2912;
+  box-shadow: 0 6px 0 #3a1f0c, 0 12px 24px rgba(32, 16, 6, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+.mf-mc-solo {
+  background:
+    repeating-linear-gradient(135deg, rgba(66, 122, 42, 0.05) 0 8px, transparent 8px 16px),
+    linear-gradient(155deg, #f6fceb, #cfe7b5);
+}
+.mf-mc-local {
+  background:
+    repeating-linear-gradient(135deg, rgba(168, 108, 22, 0.05) 0 8px, transparent 8px 16px),
+    linear-gradient(155deg, #fff8e4, #f4d392);
+}
+.mf-mc-online {
+  background:
+    repeating-linear-gradient(135deg, rgba(22, 112, 134, 0.05) 0 8px, transparent 8px 16px),
+    linear-gradient(155deg, #ebf9fb, #b3e1ea);
+  padding: 14px 16px;
+  gap: 10px;
+}
+.mf-mc-online-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+}
+.mf-mc-online-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+.mf-online-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2.5px solid #164e5c;
+  background: #ffffff;
+  color: #0f3a45;
+  box-shadow: 0 3px 0 #164e5c;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.mf-online-tile strong { font-size: 0.98rem; line-height: 1.15; }
+.mf-online-tile span { font-size: 0.78rem; opacity: 0.85; }
+.mf-online-create { background: linear-gradient(160deg, #1f7f5f, #165e46); border-color: #0f4030; color: #fffdf5; box-shadow: 0 3px 0 #0f4030; }
+.mf-online-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 #164e5c; }
+.mf-mc-title { color: #2b1406; }
+.mf-mc-desc { color: #432410; opacity: 0.95; }
+[data-theme='dark'] .mf-mc-solo {
+  background:
+    repeating-linear-gradient(135deg, rgba(160, 230, 140, 0.05) 0 8px, transparent 8px 16px),
+    linear-gradient(155deg, #253d2b, #17271c);
+}
+[data-theme='dark'] .mf-mc-local {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 210, 120, 0.05) 0 8px, transparent 8px 16px),
+    linear-gradient(155deg, #40301b, #291e11);
+}
+[data-theme='dark'] .mf-mc-online {
+  background:
+    repeating-linear-gradient(135deg, rgba(120, 220, 240, 0.05) 0 8px, transparent 8px 16px),
+    linear-gradient(155deg, #1a3a46, #11262e);
+}
+[data-theme='dark'] .mf-mc-title { color: #fff6e3; }
+[data-theme='dark'] .mf-mc-desc { color: #e8d9c0; }
+[data-theme='dark'] .mf-online-join { background: #1e3b47; border-color: #6ab5c9; color: #eef9fc; box-shadow: 0 3px 0 #0d2027; }
+[data-theme='dark'] .mf-online-create { background: linear-gradient(160deg, #2c9e76, #1d6f52); border-color: #7ee2be; color: #ffffff; box-shadow: 0 3px 0 #0d3a2a; }
+
+/* v3.39.0 · Dock contextual más claro y animaciones con peso */
+.dock-action-slot .btn-roll-hero,
+.dock-action-slot .btn-hero {
+  min-height: 56px;
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  border-width: 3px;
+  box-shadow: 0 5px 0 rgba(20, 40, 26, 0.72), 0 10px 20px rgba(0, 0, 0, 0.24);
+}
+@media (prefers-reduced-motion: reduce) {
+  .emote-float, .mf-mode-card { animation: none !important; transition: none !important; }
+}

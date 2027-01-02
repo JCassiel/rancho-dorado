@@ -73,3 +73,24 @@ export const EXPENSIVE_RENT_FLOOR = 50;
 export function isExpensiveRent(rent: number, money: number): boolean {
   return rent >= EXPENSIVE_RENT_ABS || rent >= Math.max(EXPENSIVE_RENT_FLOOR, Math.max(0, money) * EXPENSIVE_RENT_MONEY_RATIO);
 }
+
+/** v3.39 · Radar de peligro: casillas alcanzables con 2-12 dados antes de tirar. */
+export interface RadarTile {
+  tileId: number;
+  danger: boolean;
+  rent: number;
+}
+export function computeDangerRadar(
+  fromPos: number,
+  tileCount: number,
+  getRivalRent: (tileId: number) => number,
+  playerMoney: number,
+): RadarTile[] {
+  const out: RadarTile[] = [];
+  for (let steps = 2; steps <= 12; steps++) {
+    const tileId = (fromPos + steps) % tileCount;
+    const rent = getRivalRent(tileId);
+    out.push({ tileId, danger: rent > 0 && isExpensiveRent(rent, playerMoney), rent });
+  }
+  return out;
+}

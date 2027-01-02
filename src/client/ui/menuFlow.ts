@@ -444,16 +444,21 @@ function renderModeStep(opts: MenuFlowOptions): string {
         </button>
 
         <div class="mf-mode-card mf-mc-online ${playBranch === 'online' ? 'is-selected' : ''}" style="--stagger-i:2;">
-          <button type="button" class="mf-mc-online-main" data-mf-branch="online">
+          <div class="mf-mc-online-head">
             <span class="mf-mc-badge">Por internet</span>
             <span class="mf-mc-ico">${pxIcon('globe', 42)}</span>
             <strong class="mf-mc-title">Partida online</strong>
-            <span class="mf-mc-desc">Crea una sala privada/pública o entra con código.</span>
-            <span class="mf-mc-cta">Crear sala →</span>
-          </button>
-          <div class="mf-mc-subactions">
-            <button type="button" class="mf-sub-pill" id="btn-mf-online-join">Unirse con código</button>
-            <button type="button" class="mf-sub-pill" id="btn-open-plaza">Ver Plaza</button>
+            <span class="mf-mc-desc">Crea una sala o entra con el código de un amigo.</span>
+          </div>
+          <div class="mf-mc-online-grid">
+            <button type="button" class="mf-online-tile mf-online-create" data-mf-branch="online">
+              <strong>Crear sala</strong>
+              <span>Privada o pública →</span>
+            </button>
+            <button type="button" class="mf-online-tile mf-online-join" id="btn-mf-online-join">
+              <strong>Unirse con código</strong>
+              <span>Entrar a sala →</span>
+            </button>
           </div>
         </div>
       </div>
