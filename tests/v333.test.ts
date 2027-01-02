@@ -14,7 +14,7 @@ describe('v3.33.0 lively turns, quick offer, gazette, goal bar, map events', () 
     expect(getMapSurpriseEvent('costa', 2)?.title).toContain('Puerto Brisa');
     expect(getMapSurpriseEvent('mexico', 2)?.title).toContain('Barrio del Comal');
     expect(getMapSurpriseEvent('valle', 2)?.title).toContain('Valle del Agave');
-    expect(new Set(Object.values(MAP_SURPRISE_EVENTS).map((e) => e.id)).size).toBe(3);
+    expect(new Set(Object.values(MAP_SURPRISE_EVENTS).map((e) => e.id)).size).toBe(5);
   });
 
   it('calculates sensible rounded quick-offer prices', () => {

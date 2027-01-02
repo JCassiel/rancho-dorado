@@ -1,3 +1,4 @@
+import { computeDangerRadar } from '../../shared/emotes';
 import { postcard } from './postcard';
 import { getQuickOfferPrice } from '../../shared/mapEvents';
 import {
@@ -243,7 +244,17 @@ export function renderActionDock(state: GameState, myPlayerId: string, isSpectat
     return `
       ${visitNote}
       ${renderDealHandBar()}
-      <div class="dock-turn-cue">Tu turno · Tira los dados</div>
+      ${(() => {
+      const tiles = tilesFor(state.config.map);
+      const dCount = !me.inJail
+        ? computeDangerRadar(me.position, tiles.length, (tid) => {
+            const pr = state.properties[tid];
+            if (!pr?.ownerId || pr.ownerId === me.id || pr.mortgaged) return 0;
+            return calculateRent(state, tid, 7, me.id);
+          }, me.money).filter((r) => r.danger).length
+        : 0;
+      return `<div class="dock-turn-cue">Tu turno · Tira los dados${dCount > 0 ? ` · ⚠ ${dCount} cara${dCount > 1 ? 's' : ''}` : ''}</div>`;
+    })()}
       <button type="button" class="btn btn-roll-hero" id="btn-roll">
         <span class="roll-icon-wrap">${pxIcon('dice', 26)}</span>
         <span class="roll-text">Tirar Dados</span>

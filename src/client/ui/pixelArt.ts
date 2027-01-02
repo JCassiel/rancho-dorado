@@ -831,6 +831,10 @@ export function getModeIconName(mode: GameMode): PixelIconName {
       return 'flag';
     case 'fiesta':
       return 'festival';
+    case 'monopoly_race':
+      return 'crown';
+    case 'auction_blitz':
+      return 'hammer';
     case 'daily':
       return 'calendar';
     case 'online':

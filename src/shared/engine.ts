@@ -186,7 +186,7 @@ export function createDefaultConfig(partial?: Partial<GameConfig>): GameConfig {
 
   return {
     mode,
-    map: partial?.map === 'mexico' ? 'mexico' : partial?.map === 'costa' ? 'costa' : 'valle',
+    map: partial?.map === 'mexico' || partial?.map === 'costa' || partial?.map === 'sierra' || partial?.map === 'desierto' ? partial.map : 'valle',
     startingMoney: partial?.startingMoney ?? (mode === 'duel' ? 800 : mode === 'boom' ? 2000 : mode === 'sprint' ? 1000 : mode === 'quick' ? 1200 : mode === 'fiesta' ? 1600 : STARTING_MONEY),
     maxRounds: partial?.maxRounds !== undefined ? partial.maxRounds : defaultMaxRounds,
     maxPlayers: partial?.maxPlayers !== undefined ? Math.max(2, Math.min(MAX_PLAYERS, partial.maxPlayers)) : undefined,
@@ -489,6 +489,29 @@ export function getBuildingSupply(state: GameState): {
   };
 }
 
+
+export function countCompleteGroups(state: GameState, playerId: string): number {
+  const groups = new Set(tilesFor(state.config.map).map((t) => t.group).filter(Boolean) as NonNullable<Tile['group']>[]);
+  let count = 0;
+  for (const g of groups) {
+    if (ownsFullGroup(state, playerId, g)) count += 1;
+  }
+  return count;
+}
+
+export function checkModeSpecialVictory(state: GameState): void {
+  if (state.phase === 'finished') return;
+  if (state.config.mode === 'monopoly_race') {
+    const winner = getActivePlayers(state).find((p) => countCompleteGroups(state, p.id) >= 2);
+    if (winner) {
+      state.phase = 'finished';
+      state.winnerId = winner.id;
+      state.updatedAt = nowMs();
+      addLog(state, `🏆 ¡${winner.name} completó 2 regiones y ganó la Carrera de Regiones!`, 'good');
+    }
+  }
+}
+
 export function ownsFullGroup(state: GameState, playerId: string, group: NonNullable<Tile['group']>): boolean {
   const meta = GROUP_META[group];
   return meta.tiles.every((tid) => state.properties[tid]?.ownerId === playerId);
@@ -506,7 +529,7 @@ export const HARVEST_PER_LEVEL = 10;
 export const FERRY_PASS_BONUS = 25;
 
 export function harvestIncome(state: GameState, owner: string): number {
-  if (state.config.map === 'mexico' || state.config.map === 'costa') return 0;
+  if (state.config.map !== 'valle' && state.config.map) return 0;
   return Object.values(state.properties).reduce((sum,p) =>
     sum + (p.ownerId === owner && !p.mortgaged ? p.level * HARVEST_PER_LEVEL : 0), 0);
 }
@@ -542,6 +565,14 @@ function awardPlazaPass(state: GameState, player: Player, landedExactly = false,
   player.stats.timesPassedStart += 1;
   collectHarvest(state, player);
   const ferryBonus = portFerryIncome(state, player.id);
+  if (state.config.map === 'sierra') {
+    const summitBonus = countCompleteGroups(state, player.id) * 35;
+    if (summitBonus > 0) {
+      player.money += summitBonus;
+      recordMoneyEvent(state, player.id, summitBonus, 'Bono de Cumbre', 'start', { tileId: 0 });
+      addLog(state, `🌲 ${player.name} cobró $${summitBonus} de Bono de Cumbre.`, 'good');
+    }
+  }
   if (ferryBonus > 0) {
     player.money += ferryBonus;
     recordMoneyEvent(state, player.id, ferryBonus, 'Brisa de Ferry', 'start', { tileId: 0 });
@@ -1352,6 +1383,11 @@ function resolveLanding(state: GameState, player: Player, diceTotal: number, all
       recordMoneyEvent(state, player.id, pot, 'Bote de la Feria', 'festival', { tileId: tile.id });
       addLog(state, `¡${player.name} cobró el bote acumulado de $${pot} en ${tile.name}!`, 'good');
     }
+    if (state.config.map === 'desierto' && tile.id === REST_TILE_ID) {
+      player.money += 40;
+      recordMoneyEvent(state, player.id, 40, 'Tesoro del Oasis', 'festival', { tileId: tile.id });
+      addLog(state, `🏜️ ${player.name} halló $40 en el Oasis Libre.`, 'good');
+    }
     if (state.config.mode === 'fiesta' && tile.id === REST_TILE_ID) {
       player.money += 100;
       recordMoneyEvent(state, player.id, 100, 'Bono de Festival', 'festival', { tileId: tile.id });
@@ -1395,6 +1431,22 @@ function resolveLanding(state: GameState, player: Player, diceTotal: number, all
   if (BUYABLE_TYPES.has(tile.type)) {
     const prop = state.properties[tile.id];
     if (!prop.ownerId) {
+      if (state.config.mode === 'auction_blitz' && getActivePlayers(state).filter((p) => p.money >= 10).length >= 2) {
+        const now = nowMs();
+        state.auction = {
+          tileId: tile.id,
+          highestBid: 0,
+          highestBidderId: null,
+          passedIds: [],
+          endsAt: now + AUCTION_DURATION_MS,
+        };
+        state.pendingTileId = null;
+        state.phase = 'auction';
+        state.turnDeadlineAt = null;
+        state.updatedAt = now;
+        addLog(state, `🔨 ¡Subasta Bravía por ${tile.name}! Puja mínima: $10.`, 'card');
+        return;
+      }
       state.pendingTileId = tile.id;
       state.phase = 'awaiting_buy';
       setTurnDeadline(state);
@@ -1479,6 +1531,11 @@ export function rollDice(inputState: GameState, playerId: string, rng: RngFn = M
   current.stats.turnsTaken += 1;
   if (isDoubles) {
     current.stats.doublesRolled += 1;
+    if (state.config.map === 'desierto' && !wasInJail) {
+      current.money += 40;
+      recordMoneyEvent(state, current.id, 40, 'Tesoro del Oasis (dobles)', 'festival');
+      addLog(state, `🏜️ ${current.name} cobró $40 de Tesoro del Oasis por sacar dobles.`, 'good');
+    }
     if (getActiveRoundModifier(state)?.id === 'doubles_bonus') {
       current.money += 50;
       recordMoneyEvent(state, current.id, 50, 'Modificador: Dobles +$50', 'festival');
@@ -1686,6 +1743,7 @@ export function buyProperty(inputState: GameState, playerId: string): EngineResu
   neighborhoodBonus(state,current);
   updateSecretMissions(state);
   addLog(state, `🏡 ${current.emoji} ${current.name} compró ${tile.name} por $${price}.`, 'good');
+  checkModeSpecialVictory(state);
   return { state };
 }
 
@@ -1821,6 +1879,7 @@ export function resolveAuction(inputState: GameState): EngineResult {
   state.auction = null;
   state.phase = 'turn_end';
   setTurnDeadline(state);
+  checkModeSpecialVictory(state);
   state.updatedAt = nowMs();
   return { state };
 }
@@ -2083,6 +2142,7 @@ export function acceptTrade(inputState: GameState, playerId: string, tradeId: st
   state.pendingTrade = null;
   state.updatedAt = nowMs();
   addLog(state, `🤝 ¡Trueque completado entre ${from.name} y ${to.name}!`, 'good');
+  checkModeSpecialVictory(state);
   return { state };
 }
 

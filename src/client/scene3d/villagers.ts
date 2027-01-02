@@ -34,7 +34,7 @@ export class VillageCenter {
   private isCosta = false;
   private isCity = false;
 
-  constructor(maxAnisotropy = 8, mapOrCity: boolean | 'valle' | 'mexico' | 'costa' = false) {
+  constructor(maxAnisotropy = 8, mapOrCity: boolean | 'valle' | 'mexico' | 'costa' | 'sierra' | 'desierto' = false) {
     this.maxAnisotropy = maxAnisotropy;
     const city = mapOrCity === true || mapOrCity === 'mexico';
     const costa = mapOrCity === 'costa';
@@ -43,7 +43,7 @@ export class VillageCenter {
 
     // Soft flat felt inner surface spanning between the 4 property card rows
     this.groundMat = new THREE.MeshStandardMaterial({
-      color: costa ? '#eed8a8' : city ? '#d8cab8' : '#a5ce67',
+      color: costa ? '#eed8a8' : mapOrCity === 'sierra' ? '#7b9f82' : mapOrCity === 'desierto' ? '#e7c27c' : city ? '#d8cab8' : '#a5ce67',
       roughness: 0.96,
     });
     const ground = new THREE.Mesh(new THREE.BoxGeometry(22.1, 0.34, 22.1), this.groundMat);
@@ -54,8 +54,8 @@ export class VillageCenter {
     // A worn path, tiny daisies and hedges along the four inner edges.
     const border=new Diorama()
     for(const k of [-1,1]){
-      border.box(costa?'#1d7f96':city?'#4f5468':'#e6bb79',0,.045,k*9.65,21.68,.04,2.31)
-      border.box(costa?'#1d7f96':city?'#4f5468':'#e6bb79',k*9.65,.055,0,2.31,.04,17)
+      border.box(costa?'#1d7f96':mapOrCity==='sierra'?'#3b594e':mapOrCity==='desierto'?'#c07f34':city?'#4f5468':'#e6bb79',0,.045,k*9.65,21.68,.04,2.31)
+      border.box(costa?'#1d7f96':mapOrCity==='sierra'?'#3b594e':mapOrCity==='desierto'?'#c07f34':city?'#4f5468':'#e6bb79',k*9.65,.055,0,2.31,.04,17)
       for(let i=-8;i<=8;i++){
         const t=i*1.23
         border.box(costa?'#f6e2b8':city?'#ffdd88':'#f6d399',t,.09,k*9.65,.75,.02,.43,0,Math.sin(i)*.21)

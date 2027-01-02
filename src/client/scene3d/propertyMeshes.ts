@@ -1003,6 +1003,8 @@ export class PropertyVisualizer {
       mesh.visible = !mortgaged && level >= idx + 2;
     });
     this.ownerMat.color.set(mortgaged ? '#8A8A9A' : (ownerColor || '#d94b3a'));
+    this.ownerMat.emissive.set(mortgaged || level < 1 ? '#000000' : (ownerColor || '#d94b3a'));
+    this.ownerMat.emissiveIntensity = mortgaged || level < 1 ? 0 : 0.16;
     this.miniHouseList.forEach((h, i) => { h.visible = level >= 1 && level <= 4 && i < level; });
     this.miniHotel.visible = level >= 5;
     this.house.scale.y = mortgaged ? 0.72 : 1 + Math.min(level, 5) * 0.07;

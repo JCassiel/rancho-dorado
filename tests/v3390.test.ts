@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { computeDangerRadar } from '../src/shared/emotes';
 import { APP_VERSION } from '../src/shared/version';
 
-describe('v3.42.0 — menú online, radar de peligro y animaciones', () => {
-  it('versión 3.42.0', () => {
-    expect(APP_VERSION).toBe('3.42.0');
+describe('v3.43.0 — menú online, radar de peligro y animaciones', () => {
+  it('versión 3.43.0', () => {
+    expect(APP_VERSION).toBe('3.43.0');
   });
   it('tarjeta Partida online solo tiene Crear sala y Unirse con código', () => {
     const src = readFileSync(new URL('../src/client/ui/menuFlow.ts', import.meta.url), 'utf8');

@@ -4,7 +4,7 @@ import { AVATARS, GROUP_META, tilesFor, roster } from '../shared/board';
 import { evaluateAchievements, getDailyMissions, getWeekKey, getWeeklyMissions } from '../shared/achievements';
 import { LUCKY_DIE_META, MODE_DESCRIPTIONS, RANCH_DISCOVERIES, SEASON_META, WEEKLY_SEASON_EVENTS, getWeeklySeasonEvent } from '../shared/content';
 import { getDailySeedString } from '../shared/rng';
-import type { AvatarId, BotDifficulty, ClientMessage, DealCardId, GameMode, GameState, HouseRules, MoneyEvent } from '../shared/types';
+import type { AvatarId, BotDifficulty, ClientMessage, DealCardId, GameMode, GameState, HouseRules, MapId, MoneyEvent } from '../shared/types';
 import { menu, sceneFor } from './score';
 import { audio } from './audio';
 import { calculateNetWorth, calculateRent } from '../shared/engine';
@@ -173,7 +173,7 @@ let name = saved?.name ?? profile.playerName ?? '';
 let avatar: AvatarId = (saved?.avatar as AvatarId) || (profile.preferredAvatar as AvatarId) || 'fox';
 if (!AVATARS.some((a) => a.id === avatar)) avatar = 'fox';
 let lobbyTab: 'local' | 'online' = urlCode ? 'online' : 'local';
-let selectedMap: 'mexico' | 'valle' | 'costa' = roster('mexico').some(a => a.id === avatar) ? 'mexico' : 'valle';
+let selectedMap: MapId = roster('mexico').some(a => a.id === avatar) ? 'mexico' : 'valle';
 let menuFlow: MenuFlowState = {
   ...createInitialMenuFlow(selectedMap),
   ...(urlCode ? { step: 'character' as MenuStep, playBranch: 'online' as const, onlineIntent: 'join' as const } : {}),
@@ -409,7 +409,7 @@ function showToast(msg: string, tone: 'info' | 'achievement' | 'good' = 'info', 
       window.setTimeout(deliver, 420);
       return;
     }
-    while (container.children.length >= 2) container.firstElementChild?.remove();
+    while (container.children.length >= 1) container.firstElementChild?.remove();
     container.appendChild(el);
     window.setTimeout(() => el.remove(), tone === 'achievement' ? 3200 : 2400);
   };
@@ -3559,7 +3559,7 @@ function bindModalEvents(container: HTMLElement): void {
 }
 
 const MF_STEPS: MenuStep[] = ['title', 'mode', 'character', 'map', 'rules', 'summary'];
-const MF_MAPS: Array<'valle' | 'mexico' | 'costa'> = ['valle', 'mexico', 'costa'];
+const MF_MAPS: MapId[] = ['valle', 'mexico', 'costa', 'sierra', 'desierto'];
 
 function mfFlashStamp(text: string): void {
   if (mfStampTimer) window.clearTimeout(mfStampTimer);
@@ -3617,7 +3617,7 @@ function mfHandleBack(): void {
   }
 }
 
-function applyMapPreviewInPlace(next: 'valle' | 'mexico' | 'costa', playSfx = false): void {
+function applyMapPreviewInPlace(next: MapId, playSfx = false): void {
   const changed = menuFlow.focusedMap !== next || selectedMap !== next;
   selectedMap = next;
   menuFlow = { ...menuFlow, focusedMap: next, dir: 'none' };
@@ -4341,7 +4341,7 @@ function renderLobbyView(): void {
   // Bind desktop hover & keyboard focus live 3D preview on map switcher cards
   let mapHoverTimer = 0;
   root.querySelectorAll<HTMLButtonElement>('[data-mf-map]').forEach((btn) => {
-    const m = btn.dataset.mfMap as 'valle' | 'mexico' | 'costa' | undefined;
+    const m = btn.dataset.mfMap as MapId | undefined;
     if (!m) return;
     btn.addEventListener('pointerenter', (e) => {
       if (e.pointerType !== 'mouse') return;

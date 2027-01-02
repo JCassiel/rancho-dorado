@@ -34,6 +34,22 @@ export const MAP_SURPRISE_EVENTS: Record<MapId, MapSurpriseEvent> = {
     subtitle: 'Campos dorados al sol · ¡Buen ánimo en el rancho!',
     accent: '#8a6b24',
   },
+  sierra: {
+    id: 'sierra_neblina',
+    map: 'sierra',
+    emoji: '🌲',
+    title: 'Neblina en Sierra del Pinar',
+    subtitle: 'Aire fresco de montaña · ¡Bono de Cumbre en Salida!',
+    accent: '#2f6f5e',
+  },
+  desierto: {
+    id: 'desierto_oasis',
+    map: 'desierto',
+    emoji: '🏜️',
+    title: 'Espejismo en Dunas de Ópalo',
+    subtitle: 'Brisa dorada del oasis · ¡Suerte en dobles y Oasis Libre!',
+    accent: '#c87d28',
+  },
 };
 
 export function getMapSurpriseEvent(map: MapId, roundNumber: number): MapSurpriseEvent | null {

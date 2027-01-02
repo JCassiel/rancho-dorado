@@ -14,7 +14,7 @@ describe('Monopolio Bravío v3.9.1', () => {
     for (const m of MODE_DESCRIPTIONS) {
       expect(validIds.has(m.group)).toBe(true);
     }
-    expect(MODE_DESCRIPTIONS.length).toBe(11);
+    expect(MODE_DESCRIPTIONS.length).toBe(13);
   });
 
   it('renderiza el menú rápido de modos sin carrusel y con explicación y CTA', () => {

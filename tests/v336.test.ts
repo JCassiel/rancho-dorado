@@ -14,7 +14,7 @@ describe('v3.36.0 — Escenario animado, 10 reglas visuales, mapas distintos y g
   });
 
   it('define funName y gimmick real en los 3 mapas sin romper IDs', () => {
-    expect(MAP_CATALOG.map((m) => m.id)).toEqual(['valle', 'mexico', 'costa']);
+    expect(MAP_CATALOG.map((m) => m.id)).toEqual(['valle', 'mexico', 'costa', 'sierra', 'desierto']);
     for (const m of MAP_CATALOG) {
       expect(m.funName.length).toBeGreaterThan(4);
       expect(m.gimmick.length).toBeGreaterThan(15);
@@ -73,10 +73,10 @@ describe('v3.36.0 — Escenario animado, 10 reglas visuales, mapas distintos y g
   });
 
   it('expone los 11 modos reales (10 de reglas + Multijugador online)', () => {
-    expect(MODE_DESCRIPTIONS).toHaveLength(11);
+    expect(MODE_DESCRIPTIONS).toHaveLength(13);
     const ruleModes = MODE_DESCRIPTIONS.filter((m) => !m.isOnlineOnly);
     const onlineModes = MODE_DESCRIPTIONS.filter((m) => m.isOnlineOnly);
-    expect(ruleModes).toHaveLength(10);
+    expect(ruleModes).toHaveLength(12);
     expect(onlineModes).toHaveLength(1);
     expect(onlineModes[0].id).toBe('online');
   });

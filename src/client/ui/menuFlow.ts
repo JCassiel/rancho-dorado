@@ -1,3 +1,4 @@
+import { getLevelFromXp } from '../../shared/achievements';
 import { AVATARS, MAP_CATALOG, MAX_PLAYER_NAME_LENGTH, MAX_PLAYERS, getAvatarGender, roster } from '../../shared/board';
 import { MODE_DESCRIPTIONS, PRO_FEATURE_TOGGLES } from '../../shared/content';
 import type { AvatarId, BotDifficulty, GameMode, HouseRules, MapId } from '../../shared/types';
@@ -276,9 +277,47 @@ function renderCostaScenicSvg(): string {
   `;
 }
 
+
+function renderSierraScenicSvg(): string {
+  return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" class="mf-scene-svg">
+    <defs><linearGradient id="mf-sierra-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b6e99"/><stop offset="60%" stop-color="#9cc6d8"/><stop offset="100%" stop-color="#eaf4f7"/></linearGradient></defs>
+    <rect width="800" height="450" fill="url(#mf-sierra-sky)"/>
+    <polygon points="0,310 150,150 320,310" fill="#5b7d85"/>
+    <polygon points="220,320 420,120 630,320" fill="#466973"/>
+    <polygon points="480,320 680,165 860,320" fill="#5c827b"/>
+    <polygon points="384,156 420,120 456,156 436,162 420,150 404,162" fill="#f5fafc"/>
+    <path d="M0 310 Q200 285 400 312 T800 300 L800 450 L0 450 Z" fill="#4f7c5e"/>
+    <path d="M0 355 Q240 335 480 360 T800 350 L800 450 L0 450 Z" fill="#3a6149"/>
+    <g fill="#234733">
+      <polygon points="85,345 105,275 125,345"/><polygon points="120,355 144,265 168,355"/>
+      <polygon points="620,348 644,268 668,348"/><polygon points="670,358 696,260 722,358"/>
+    </g>
+    <rect x="355" y="298" width="90" height="48" rx="6" fill="#9c6239"/>
+    <polygon points="342,300 400,262 458,300" fill="#5c351e"/>
+    <rect x="386" y="316" width="28" height="30" rx="4" fill="#ffe194"/>
+  </svg>`;
+}
+
+function renderDesiertoScenicSvg(): string {
+  return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" class="mf-scene-svg">
+    <defs><linearGradient id="mf-desierto-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c97132"/><stop offset="55%" stop-color="#f2ba74"/><stop offset="100%" stop-color="#fdebc4"/></linearGradient></defs>
+    <rect width="800" height="450" fill="url(#mf-desierto-sky)"/>
+    <circle cx="620" cy="128" r="46" fill="#fff0ba" opacity="0.92"/>
+    <path d="M0 285 Q180 230 390 278 T800 265 L800 450 L0 450 Z" fill="#dfa156"/>
+    <path d="M0 335 Q260 285 520 335 T800 315 L800 450 L0 450 Z" fill="#c7833d"/>
+    <ellipse cx="405" cy="368" rx="140" ry="26" fill="#2ea8b8"/>
+    <ellipse cx="405" cy="368" rx="108" ry="15" fill="#7be0eb" opacity="0.55"/>
+    <rect x="190" y="268" width="66" height="48" rx="6" fill="#e8c393"/>
+    <rect x="208" y="286" width="20" height="30" rx="8" fill="#6b3d20"/>
+    <rect x="530" y="274" width="58" height="42" rx="6" fill="#e5b882"/>
+  </svg>`;
+}
+
 export function renderMapVistaSvg(map: MapId): string {
   if (map === 'mexico') return renderMexicoScenicSvg();
   if (map === 'costa') return renderCostaScenicSvg();
+  if (map === 'sierra') return renderSierraScenicSvg();
+  if (map === 'desierto') return renderDesiertoScenicSvg();
   return renderValleScenicSvg();
 }
 
@@ -306,6 +345,8 @@ export function renderMenuStageBackdropHtml(map: MapId, step: MenuStep): string 
       <div class="mf-stage-layer mf-layer-valle ${map === 'valle' ? 'is-active' : ''}">${renderValleScenicSvg()}</div>
       <div class="mf-stage-layer mf-layer-mexico ${map === 'mexico' ? 'is-active' : ''}">${renderMexicoScenicSvg()}</div>
       <div class="mf-stage-layer mf-layer-costa ${map === 'costa' ? 'is-active' : ''}">${renderCostaScenicSvg()}</div>
+      <div class="mf-stage-layer mf-layer-sierra ${map === 'sierra' ? 'is-active' : ''}">${renderSierraScenicSvg()}</div>
+      <div class="mf-stage-layer mf-layer-desierto ${map === 'desierto' ? 'is-active' : ''}">${renderDesiertoScenicSvg()}</div>
       <div class="mf-stage-vignette"></div>
       ${paradeHtml}
     </div>
@@ -398,6 +439,7 @@ function renderTitleStep(opts: MenuFlowOptions): string {
           <div class="mf-logo-badge" aria-hidden="true">${pxIcon('sunflower', 46)}</div>
           <h1 class="mf-logo-title">Monopolio Bravío</h1>
           <p class="mf-logo-sub">Compra negocios. Haz tratos. Domina el valle.</p>
+          ${opts.profile ? `<div class="mf-title-stat-pill">Niv. ${getLevelFromXp(opts.profile.xp).level} · ${opts.profile.seeds} sem. · ${(opts.profile.wins ?? 0)} vict.</div>` : ''}
         </div>
 
         <div class="mf-title-actions">

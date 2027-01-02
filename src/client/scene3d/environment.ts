@@ -172,15 +172,23 @@ export class RanchEnvironment {
   private currentSeason: Season = 'primavera';
   private city: boolean;
   private costa: boolean;
+  private sierra: boolean;
+  private desierto: boolean;
   private urbanVehicles: Array<{ group: THREE.Group; offset: number; speed: number; radius: number }> = [];
 
-  constructor(private readonly scene: THREE.Scene, mapOrCity: boolean | 'valle' | 'mexico' | 'costa' = false) {
+  constructor(private readonly scene: THREE.Scene, mapOrCity: boolean | 'valle' | 'mexico' | 'costa' | 'sierra' | 'desierto' = false) {
     this.city = mapOrCity === true || mapOrCity === 'mexico';
     this.costa = mapOrCity === 'costa';
+    this.sierra = mapOrCity === 'sierra';
+    this.desierto = mapOrCity === 'desierto';
 
     // 1. Sky dome with soft vertical gradient
     const sky = this.costa
       ? { top: '#2998cf', mid: '#8ce3ef', horizon: '#fff3da', fog: '#a8ecf5', fogDensity: 0.0042 }
+      : this.sierra
+        ? { top: '#3d7099', mid: '#9bc4d8', horizon: '#e6f2f5', fog: '#cde2eb', fogDensity: 0.0052 }
+        : this.desierto
+          ? { top: '#d98a4a', mid: '#f5c784', horizon: '#fde9c2', fog: '#f5d7a3', fogDensity: 0.0045 }
       : this.city
         ? { top: '#4a89c7', mid: '#f2b880', horizon: '#fce1b6', fog: '#f5d2a6', fogDensity: 0.004 }
         : skyColorsFor('sol', 'primavera');
@@ -702,10 +710,10 @@ export class RanchEnvironment {
 
   private colorTerrain(season: Season): void {
     const pal = SEASON_PALETTE[season];
-    const cMeadowA = new THREE.Color(this.costa ? '#eed6a3' : pal.meadowA);
-    const cMeadowB = new THREE.Color(this.costa ? '#e3c383' : pal.meadowB);
-    const cHill = new THREE.Color(this.costa ? '#d7b572' : pal.hill);
-    const cRoad = new THREE.Color(this.costa ? '#f3e3be' : this.city ? '#A69C94' : pal.road);
+    const cMeadowA = new THREE.Color(this.costa ? '#eed6a3' : this.sierra ? '#5a7d65' : this.desierto ? '#e3b86d' : pal.meadowA);
+    const cMeadowB = new THREE.Color(this.costa ? '#e3c383' : this.sierra ? '#486853' : this.desierto ? '#d49d54' : pal.meadowB);
+    const cHill = new THREE.Color(this.costa ? '#d7b572' : this.sierra ? '#6d8278' : this.desierto ? '#c47b43' : pal.hill);
+    const cRoad = new THREE.Color(this.costa ? '#f3e3be' : this.sierra ? '#b8b2a6' : this.desierto ? '#eed49b' : this.city ? '#A69C94' : pal.road);
     const cBank = new THREE.Color('#D8BF8A');
     const tmp = new THREE.Color();
 

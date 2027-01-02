@@ -23,12 +23,16 @@ const MAP_BG_HEX: Record<MapId, string> = {
   valle: '#EEDDBB',
   mexico: '#F2C9A2',
   costa: '#B4E8F2',
+  sierra: '#CFE4F5',
+  desierto: '#FCE2B5',
 };
 
 const MAP_HEMI_GROUND: Record<MapId, string> = {
   valle: '#7FA860',
   mexico: '#C47E52',
   costa: '#2A9AA8',
+  sierra: '#4B6F63',
+  desierto: '#C48A45',
 };
 
 /**

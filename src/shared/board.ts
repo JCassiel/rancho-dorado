@@ -988,7 +988,7 @@ export const CITY_TILES: Tile[] = TILES.map((tile, id) => {
   };
 });
 export interface MapCatalogItem {
-  id: 'valle' | 'mexico' | 'costa';
+  id: 'valle' | 'mexico' | 'costa' | 'sierra' | 'desierto';
   name: string;
   shortName: string;
   synopsis: string;
@@ -1047,6 +1047,36 @@ export const MAP_CATALOG: MapCatalogItem[] = [
     accent: '#0e8aa3',
     bgFrom: '#0e8aa3',
     bgTo: '#58c9b9',
+    badge: 'Nuevo',
+  },
+  {
+    id: 'sierra',
+    name: 'Sierra del Pinar',
+    funName: 'Pueblo Neblina',
+    shortName: 'Sierra',
+    synopsis: 'Cabañas de cedro, teleféricos, arroyos fríos y bosque de pinos.',
+    gimmick: 'Bono de Cumbre: cobras +$35 extra por cada región completa al pasar por Mirador Salida.',
+    vibe: 'Bosque alpino',
+    pace: 'Estratégico',
+    players: '2–6 jug.',
+    accent: '#2f6f5e',
+    bgFrom: '#2f6f5e',
+    bgTo: '#94c0b1',
+    badge: 'Nuevo',
+  },
+  {
+    id: 'desierto',
+    name: 'Dunas de Ópalo',
+    funName: 'Oasis Dorado',
+    shortName: 'Oasis',
+    synopsis: 'Bazares de adobe, caravanas, dunas doradas y manantial turquesa.',
+    gimmick: 'Tesoro del Oasis: cobras +$40 al sacar dobles o descansar en Oasis Libre.',
+    vibe: 'Oasis dorado',
+    pace: 'Ágil',
+    players: '2–6 jug.',
+    accent: '#c87d28',
+    bgFrom: '#c87d28',
+    bgTo: '#f3d189',
     badge: 'Nuevo',
   },
 ];
@@ -1129,14 +1159,156 @@ export const COSTA_TILES: Tile[] = TILES.map((tile) => ({
             : tile.description,
 }));
 
+
+const SIERRA_NAMES: Record<number, string> = {
+  0: 'Mirador Salida',
+  1: 'Cabaña El Roble',
+  2: 'Correo Alpino',
+  3: 'Cabaña Musgo Verde',
+  4: 'Peaje de Montaña',
+  5: 'Teleférico Norte',
+  6: 'Pinar Alto',
+  7: 'Suerte de Cumbre',
+  8: 'Loma del Ciervo',
+  9: 'Risco de Niebla',
+  10: 'Refugio (Visita)',
+  11: 'Arroyo Helado',
+  12: 'Turbina Hidro',
+  13: 'Cascada Azul',
+  14: 'Puente de Cedro',
+  15: 'Tren del Bosque',
+  16: 'Posada La Chimenea',
+  17: 'Correo Alpino',
+  18: 'Panadería de Leña',
+  19: 'Chocolatería Alta',
+  20: 'Claro Libre',
+  21: 'Mirador del Águila',
+  22: 'Suerte de Cumbre',
+  23: 'Sendero del Oso',
+  24: 'Cima Nevada',
+  25: 'Teleférico Sur',
+  26: 'Villa de Piedra',
+  27: 'Taller de Esquí',
+  28: 'Molino de Viento',
+  29: 'Plaza de los Pinos',
+  30: 'Ve al Refugio',
+  31: 'Lago Espejo',
+  32: 'Cabaña del Lago',
+  33: 'Correo Alpino',
+  34: 'Muelle de Trucha',
+  35: 'Estación Cumbre',
+  36: 'Suerte de Cumbre',
+  37: 'Torre del Mirador',
+  38: 'Cuota Forestal',
+  39: 'Gran Lodge Dorado',
+};
+
+const SIERRA_ZONES: Record<string, string> = {
+  corral: 'Cedros', huertos: 'Pinares', ribera: 'Arroyos', invernaderos: 'Posadas',
+  miel: 'Cumbres', molinos: 'Villa Alta', panaderia: 'Lago Espejo', haciendas: 'Gran Lodge',
+};
+
+export const SIERRA_TILES: Tile[] = TILES.map((tile) => ({
+  ...tile,
+  name: SIERRA_NAMES[tile.id] ?? tile.name,
+  zone: tile.group ? (SIERRA_ZONES[tile.group] ?? tile.zone) : tile.zone,
+  price: tile.price != null ? Math.round((tile.price * (tile.id >= 20 ? 1.05 : 1)) / 10) * 10 : undefined,
+  description:
+    tile.type === 'chance'
+      ? 'Saca una carta de Suerte de Cumbre.'
+      : tile.type === 'community'
+        ? 'Abre el Correo Alpino.'
+        : tile.type === 'tax'
+          ? `Paga $${tile.taxAmount} de peaje alpino.`
+          : tile.type === 'rest'
+            ? 'Descansa en el Claro Libre.'
+            : tile.description,
+}));
+
+const DESIERTO_NAMES: Record<number, string> = {
+  0: 'Puerta del Oasis',
+  1: 'Carpa del Té',
+  2: 'Cofre de Arena',
+  3: 'Bazar de Telas',
+  4: 'Impuesto de Duna',
+  5: 'Caravana del Sol',
+  6: 'Duna Ámbar',
+  7: 'Brisa del Desierto',
+  8: 'Cañón Terracota',
+  9: 'Arco de Piedra',
+  10: 'Fortaleza (Visita)',
+  11: 'Puesto de Dátiles',
+  12: 'Pozo Artesiano',
+  13: 'Taller de Barro',
+  14: 'Mercado de Especias',
+  15: 'Caravana de la Luna',
+  16: 'Adobe del Alba',
+  17: 'Cofre de Arena',
+  18: 'Fuente de Ópalo',
+  19: 'Patio de Palmeras',
+  20: 'Oasis Libre',
+  21: 'Terrado Dorado',
+  22: 'Brisa del Desierto',
+  23: 'Mirador del Halcón',
+  24: 'Colina del Cobre',
+  25: 'Caravana de Plata',
+  26: 'Galería de Alfombras',
+  27: 'Horno de Pan Plano',
+  28: 'Molino Solar',
+  29: 'Plaza de los Arcos',
+  30: 'Ve a la Fortaleza',
+  31: 'Jardín de Cuarzo',
+  32: 'Palacio de Adobe',
+  33: 'Cofre de Arena',
+  34: 'Espejo de Agua',
+  35: 'Caravana Real',
+  36: 'Brisa del Desierto',
+  37: 'Torre de Ópalo',
+  38: 'Tributo del Bazar',
+  39: 'Ciudadela Dorada',
+};
+
+const DESIERTO_ZONES: Record<string, string> = {
+  corral: 'Bazar', huertos: 'Dunas', ribera: 'Mercado', invernaderos: 'Oasis',
+  miel: 'Terrados', molinos: 'Arcos', panaderia: 'Jardines', haciendas: 'Ciudadela',
+};
+
+export const DESIERTO_TILES: Tile[] = TILES.map((tile) => ({
+  ...tile,
+  name: DESIERTO_NAMES[tile.id] ?? tile.name,
+  zone: tile.group ? (DESIERTO_ZONES[tile.group] ?? tile.zone) : tile.zone,
+  description:
+    tile.type === 'chance'
+      ? 'Saca una carta de Brisa del Desierto.'
+      : tile.type === 'community'
+        ? 'Abre el Cofre de Arena.'
+        : tile.type === 'tax'
+          ? `Paga $${tile.taxAmount} de tributo.`
+          : tile.type === 'rest'
+            ? 'Descansa y cobra en el Oasis Libre.'
+            : tile.description,
+}));
+
 export const tilesFor = (map?: string) =>
-  map === 'mexico' ? CITY_TILES : map === 'costa' ? COSTA_TILES : TILES;
+  map === 'mexico'
+    ? CITY_TILES
+    : map === 'costa'
+      ? COSTA_TILES
+      : map === 'sierra'
+        ? SIERRA_TILES
+        : map === 'desierto'
+          ? DESIERTO_TILES
+          : TILES;
 export const stagesFor = (map?: string) =>
   map === 'mexico'
     ? ['Local', 'Mostrador', 'Vitrina', 'Terraza', 'Sucursal', 'Plaza comercial']
     : map === 'costa'
       ? ['Palapa', 'Muelle', 'Posada', 'Mirador', 'Hotel Costero', 'Gran Faro']
-      : UPGRADE_STAGE_NAMES;
+      : map === 'sierra'
+        ? ['Cabaña', 'Pórtico', 'Chimenea', 'Mirador', 'Refugio', 'Gran Lodge']
+        : map === 'desierto'
+          ? ['Carpa', 'Puesto', 'Adobe', 'Patio', 'Posada', 'Palacio de Ópalo']
+          : UPGRADE_STAGE_NAMES;
 
 const barrioEvents: Record<string,[string,string,Card['effect']]> = {
   ch1:['¡Se acabó la salsa!','La fila dio la vuelta a la cuadra. Cobra $135.',{kind:'cash',amount:135}],

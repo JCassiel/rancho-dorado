@@ -128,7 +128,9 @@ export type GameMode =
   | 'solo_bots'
   | 'online'
   | 'fiesta'
-  | 'daily';
+  | 'daily'
+  | 'monopoly_race'
+  | 'auction_blitz';
 
 export type BotDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -138,7 +140,7 @@ export type WeatherType = 'sol' | 'lluvia' | 'atardecer' | 'niebla';
 
 export type TeamId = 'sol' | 'rio';
 
-export type MapId = 'valle' | 'mexico' | 'costa';
+export type MapId = 'valle' | 'mexico' | 'costa' | 'sierra' | 'desierto';
 
 export interface HouseRules {
   freeParkingPot?: boolean;

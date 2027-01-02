@@ -4,9 +4,9 @@ import { APP_VERSION } from '../src/shared/version';
 import { simulateTradeImpact } from '../src/client/ui/modals';
 import { addOrReconnectPlayer, createInitialState } from '../src/shared/engine';
 
-describe('v3.42.0 — pulido visual, radar perimetral, cosméticos y trueque en vivo', () => {
-  it('versión 3.42.0', () => {
-    expect(APP_VERSION).toBe('3.42.0');
+describe('v3.43.0 — pulido visual, radar perimetral, cosméticos y trueque en vivo', () => {
+  it('versión 3.43.0', () => {
+    expect(APP_VERSION).toBe('3.43.0');
   });
   it('toasts reposicionados bajo menú y filtros 2x2 en móvil', () => {
     const css = readFileSync(new URL('../src/client/style.css', import.meta.url), 'utf8');

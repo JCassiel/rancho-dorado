@@ -12,7 +12,7 @@ describe('Nuevo mapa Puerto Brisa (costa) y selector visual v3.28.0', () => {
   });
 
   it('expone 3 mapas completos en MAP_CATALOG con sinopsis y metadatos', () => {
-    expect(MAP_CATALOG.map((m) => m.id)).toEqual(['valle', 'mexico', 'costa']);
+    expect(MAP_CATALOG.map((m) => m.id)).toEqual(['valle', 'mexico', 'costa', 'sierra', 'desierto']);
     for (const m of MAP_CATALOG) {
       expect(m.name.length).toBeGreaterThan(3);
       expect(m.synopsis.length).toBeGreaterThan(10);
