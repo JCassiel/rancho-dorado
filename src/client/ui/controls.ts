@@ -1249,7 +1249,32 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
       <p>Ronda ${state.roundNumber} · ${state.turnNumber} turnos</p>
       ${isCoop ? `<div class="winner-coop tabular">Fondo vecinal: $${state.coopFund} / $${state.coopTarget}</div>` : ''}
 
-      <div class="v313-winner-insights">
+      <div class="ceremony-podium" aria-label="Podio final">
+        ${[1, 0, 2].filter((idx) => ranked[idx]).map((idx) => {
+          const p = ranked[idx];
+          const place = idx + 1;
+          const worth = calculateNetWorth(state, p.id);
+          return `<div class="cp-col cp-place-${place}">
+            <span class="cp-medal">${place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉'}</span>
+            ${pxPortrait(p.avatar, place === 1 ? 44 : 34)}
+            <strong class="cp-name">${esc(p.name.split(' ')[0])}</strong>
+            <small class="cp-worth tabular">$${worth}</small>
+            <div class="cp-step">#${place}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      ${(() => {
+        const rentKing = [...ranked].sort((a, b) => b.stats.rentCollected - a.stats.rentCollected)[0];
+        const builder = [...ranked].sort((a, b) => b.stats.buildsDone - a.stats.buildsDone)[0];
+        const suffered = [...ranked].sort((a, b) => b.stats.rentPaid - a.stats.rentPaid)[0];
+        return `<div class="ceremony-trophies">
+          <div class="ct-card"><span>👑 Rey de rentas</span><strong>${esc(rentKing?.name.split(' ')[0] ?? '—')}</strong><small>+$${rentKing?.stats.rentCollected ?? 0}</small></div>
+          <div class="ct-card"><span>🏗️ Constructor</span><strong>${esc(builder?.name.split(' ')[0] ?? '—')}</strong><small>${builder?.stats.buildsDone ?? 0} obras</small></div>
+          <div class="ct-card"><span>😭 Más sufrió</span><strong>${esc(suffered?.name.split(' ')[0] ?? '—')}</strong><small>−$${suffered?.stats.rentPaid ?? 0}</small></div>
+        </div>`;
+      })()}
+
+        <div class="v313-winner-insights">
         <div class="v313-insight-card">
           <small>Tu mejor jugada</small>
           <strong>${esc(bestPlayText)}</strong>
@@ -1306,32 +1331,7 @@ export function renderWinnerHtml(state: GameState, opts: WinnerOptions = {}): st
         </section>`;
       })()}
       <div class="winner-table-wrap">
-      <div class="ceremony-podium" aria-label="Podio final">
-        ${[1, 0, 2].filter((idx) => ranked[idx]).map((idx) => {
-          const p = ranked[idx];
-          const place = idx + 1;
-          const worth = calculateNetWorth(state, p.id);
-          return `<div class="cp-col cp-place-${place}">
-            <span class="cp-medal">${place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉'}</span>
-            ${pxPortrait(p.avatar, place === 1 ? 44 : 34)}
-            <strong class="cp-name">${esc(p.name.split(' ')[0])}</strong>
-            <small class="cp-worth tabular">$${worth}</small>
-            <div class="cp-step">#${place}</div>
-          </div>`;
-        }).join('')}
-      </div>
-      ${(() => {
-        const rentKing = [...ranked].sort((a, b) => b.stats.rentCollected - a.stats.rentCollected)[0];
-        const builder = [...ranked].sort((a, b) => b.stats.buildsDone - a.stats.buildsDone)[0];
-        const suffered = [...ranked].sort((a, b) => b.stats.rentPaid - a.stats.rentPaid)[0];
-        return `<div class="ceremony-trophies">
-          <div class="ct-card"><span>👑 Rey de rentas</span><strong>${esc(rentKing?.name.split(' ')[0] ?? '—')}</strong><small>+$${rentKing?.stats.rentCollected ?? 0}</small></div>
-          <div class="ct-card"><span>🏗️ Constructor</span><strong>${esc(builder?.name.split(' ')[0] ?? '—')}</strong><small>${builder?.stats.buildsDone ?? 0} obras</small></div>
-          <div class="ct-card"><span>😭 Más sufrió</span><strong>${esc(suffered?.name.split(' ')[0] ?? '—')}</strong><small>−$${suffered?.stats.rentPaid ?? 0}</small></div>
-        </div>`;
-      })()}
-
-        <table class="winner-stats-table tabular">
+      <table class="winner-stats-table tabular">
           <thead>
             <tr>
               <th>#</th>

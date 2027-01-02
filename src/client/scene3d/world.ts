@@ -581,6 +581,7 @@ export class RanchoWorld3D {
       if (!rig) continue;
       rig.group.visible = !p.bankrupt;
       if (p.bankrupt) continue;
+      if (p.id === this.myPlayerId) rig.applySkin(this.localCosmetics.skinId);
 
       if (
         movingId === p.id ||
@@ -788,7 +789,7 @@ export class RanchoWorld3D {
   const tex = new THREE.CanvasTexture(c);
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sp = new THREE.Sprite(mat);
-  sp.scale.set(1.5, 0.65, 1);
+  sp.scale.set(1.75, 0.76, 1);
   return sp;
 }
 
@@ -823,13 +824,13 @@ export class RanchoWorld3D {
     for (const item of radar) {
       const { w, d } = footprint(item.tileId);
       const pos = getTileWorldPos(item.tileId);
-      const geo = new THREE.RingGeometry(Math.min(w, d) * 0.34, Math.min(w, d) * 0.45, 4);
+      const geo = new THREE.RingGeometry(Math.min(w, d) * 0.42 * Math.SQRT2, Math.min(w, d) * 0.48 * Math.SQRT2, 4);
       geo.rotateX(-Math.PI / 2);
       geo.rotateY(Math.PI / 4);
       const mat = new THREE.MeshBasicMaterial({
-        color: item.danger ? '#ff3b30' : '#4cc38a',
+        color: item.danger ? '#ff2d20' : '#2ec27e',
         transparent: true,
-        opacity: item.danger ? 0.65 : 0.28,
+        opacity: item.danger ? 0.78 : 0.38,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
@@ -839,7 +840,7 @@ export class RanchoWorld3D {
       this.radarMeshes.push({ mesh: ring, danger: item.danger });
       if (item.danger) {
         const badge = this.createRentBadgeSprite(item.rent);
-        badge.position.set(pos.x, getPawnAnchorPos(item.tileId).y + 1.15, pos.z);
+        badge.position.set(pos.x, getPawnAnchorPos(item.tileId).y + 1.55, pos.z);
         this.radarGroup.add(badge);
       }
     }
@@ -850,6 +851,7 @@ export class RanchoWorld3D {
     if (this.myPlayerId) {
       this.playerRigs.get(this.myPlayerId)?.applySkin(skinId);
     }
+    if (this.lastState) this.refreshTileTextures(this.lastState);
   }
 
   public setCameraMode(mode: CameraMode): void {

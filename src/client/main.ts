@@ -71,7 +71,7 @@ import {
   type ShopCategory,
   type ShopTab,
 } from './ui/hubModals';
-import { renderAchievementsModalHtml, renderSettingsModalHtml, renderTradeModalHtml } from './ui/modals';
+import { renderAchievementsModalHtml, renderSettingsModalHtml, renderTradeModalHtml, simulateTradeImpact } from './ui/modals';
 import { BOT_PERSONALITY_META, getBotBigPlayLine, getBotPersonality, getRivalMemoryLine } from '../shared/bots';
 import { getModeIconName, getSeasonIconName, getWeatherIconName, pxIcon, pxPortrait, type PixelIconName } from './ui/pixelArt';
 import { renderTutorialHtml, TUTORIAL_STEPS } from './ui/tutorial';
@@ -559,6 +559,13 @@ function processMoneyEvents(nextState: GameState): void {
     if ((ev.kind === 'buy' || ev.kind === 'build' || ev.kind === 'auction') && ev.delta < 0) {
       world3d?.celebratePlayer(ev.playerId);
       if (ev.kind === 'buy') showFloatingEmote(ev.playerId, '🏠');
+      if (ev.kind === 'auction') {
+        const actor = nextState.players.find((p) => p.id === ev.playerId);
+        if (actor?.isBot) {
+          fxLayerEl?.querySelectorAll('.emote-float').forEach((n) => n.remove());
+          showFloatingEmote(ev.playerId, getBotBigPlayLine(getBotPersonality(actor), 'auction'), true);
+        }
+      }
       if (ev.kind === 'build') {
         const actor = nextState.players.find((p) => p.id === ev.playerId);
         if (actor?.isBot) {
@@ -579,6 +586,11 @@ function processMoneyEvents(nextState: GameState): void {
       if (ev.tileId != null) world3d?.triggerFocusZoom(ev.tileId, 0.86);
     } else if (ev.kind === 'rent' && ev.delta > 0) {
       world3d?.celebratePlayer(ev.playerId);
+      const earner = nextState.players.find((p) => p.id === ev.playerId);
+      if (earner?.isBot && isExpensiveRent(ev.delta, Math.max(0, earner.money - ev.delta))) {
+        fxLayerEl?.querySelectorAll('.emote-float').forEach((n) => n.remove());
+        showFloatingEmote(ev.playerId, getBotBigPlayLine(getBotPersonality(earner), 'rent_in'), true);
+      }
     } else if (ev.kind !== 'festival') {
       world3d?.setPlayerMood(ev.playerId, ev.delta < 0 ? 'sad' : 'celebrate');
     }
@@ -3313,16 +3325,32 @@ function bindModalEvents(container: HTMLElement): void {
   if (tradeForm) {
     const updateTradeBalance = () => {
       const preview = tradeForm.querySelector<HTMLElement>('#trade-balance-preview');
-      if (!preview) return;
       const myCash = Number(tradeForm.dataset.myMoney || 0);
       const offerCash = Math.max(0, Number(tradeForm.querySelector<HTMLInputElement>('#trade-offer-money')?.value || 0));
       const reqCash = Math.max(0, Number(tradeForm.querySelector<HTMLInputElement>('#trade-req-money')?.value || 0));
       const after = myCash - offerCash + reqCash;
-      preview.classList.toggle('is-low', after < 150);
-      preview.innerHTML = `Tu saldo tras el trato: <strong>$${after}</strong>${after < 150 ? ' · ⚠ Efectivo bajo' : ''}`;
+      if (preview) {
+        preview.classList.toggle('is-low', after < 150);
+        preview.innerHTML = `Tu saldo tras el trato: <strong>$${after}</strong>${after < 150 ? ' · ⚠ Efectivo bajo' : ''}`;
+      }
+      const impactEl = tradeForm.querySelector<HTMLElement>('#trade-impact-live');
+      const partnerId = tradeForm.dataset.partner || '';
+      if (impactEl && state && myPlayerId && partnerId) {
+        const offerTiles = Array.from(tradeForm.querySelectorAll<HTMLInputElement>('input[name="offerTiles"]:checked')).map((el) => Number(el.value));
+        const reqTiles = Array.from(tradeForm.querySelectorAll<HTMLInputElement>('input[name="reqTiles"]:checked')).map((el) => Number(el.value));
+        const imp = simulateTradeImpact(state, myPlayerId, partnerId, offerCash, reqCash, offerTiles, reqTiles);
+        const tags = [
+          ...imp.fromCompletes.map((z) => `<span class="pill-tag pill-mono">✓ Completas ${esc(z)}</span>`),
+          ...imp.toCompletes.map((z) => `<span class="pill-tag pill-warn">⚠ Rival completa ${esc(z)}</span>`),
+          ...imp.breaksRival.map((z) => `<span class="pill-tag">Rompes ${esc(z)}</span>`),
+        ].join(' ');
+        impactEl.innerHTML = `<div><small>Tu patrimonio</small> <strong>$${imp.fromBefore} → $${imp.fromAfter}</strong></div><div><small>Rival</small> <strong>$${imp.toBefore} → $${imp.toAfter}</strong></div>${tags ? `<div class="tib-tags">${tags}</div>` : ''}`;
+      }
     };
+    updateTradeBalance();
     tradeForm.querySelector('#trade-offer-money')?.addEventListener('input', updateTradeBalance);
     tradeForm.querySelector('#trade-req-money')?.addEventListener('input', updateTradeBalance);
+    tradeForm.querySelectorAll('input[type="checkbox"]').forEach((cb) => cb.addEventListener('change', updateTradeBalance));
   }
   container.querySelector<HTMLFormElement>('#trade-form')?.addEventListener('submit', (e) => {
     e.preventDefault();

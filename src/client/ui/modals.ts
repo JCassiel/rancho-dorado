@@ -253,6 +253,7 @@ export function renderTradeModalHtml(state: GameState, myPlayerId: string, selec
           : ''
       }
 
+      <div id="trade-impact-live" class="trade-impact-box tabular" aria-live="polite"></div>
       <button class="btn btn-primary btn-hero" type="submit">
         ${pxIcon('trade', 20)} <span>${counter ? 'Enviar contraoferta' : 'Enviar oferta de trueque'}</span>
       </button>

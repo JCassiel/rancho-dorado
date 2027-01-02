@@ -1100,23 +1100,7 @@ export function createFlagTexture(
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 256, 160);
 
-  if (flagId && flagId !== 'classic') {
-    const fdef = getFlagDef(flagId);
-    ctx.fillStyle = fdef.secondary;
-    ctx.fillRect(0, 0, 256, 26);
-    ctx.fillRect(0, 134, 256, 26);
-    ctx.fillStyle = fdef.accent;
-    if (fdef.pattern === 'stripe') {
-      for (let x = 16; x < 256; x += 48) ctx.fillRect(x, 0, 16, 160);
-    } else if (fdef.pattern === 'stars' || fdef.pattern === 'cempasuchil' || fdef.pattern === 'crown') {
-      for (const [cx, cy] of [[34, 34], [222, 34], [34, 126], [222, 126]]) {
-        ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
-      }
-    } else {
-      ctx.fillRect(10, 10, 236, 12);
-      ctx.fillRect(10, 138, 236, 12);
-    }
-  }
+
 
   if (colorblind) {
     ctx.strokeStyle = 'rgba(255,255,255,0.42)';
@@ -1138,6 +1122,27 @@ export function createFlagTexture(
   ctx.strokeStyle = 'rgba(255,252,240,0.95)';
   ctx.lineWidth = 8;
   ctx.strokeRect(14, 14, 228, 132);
+
+  if (flagId && flagId !== 'classic') {
+    const fdef = getFlagDef(flagId);
+    ctx.fillStyle = fdef.secondary;
+    ctx.fillRect(18, 18, 220, 20);
+    ctx.fillRect(18, 122, 220, 20);
+    ctx.fillStyle = fdef.accent;
+    if (fdef.pattern === 'stripe') {
+      for (let x = 28; x < 232; x += 40) ctx.fillRect(x, 18, 14, 124);
+    } else if (fdef.pattern === 'stars' || fdef.pattern === 'cempasuchil' || fdef.pattern === 'crown') {
+      for (const [cx, cy] of [[42, 42], [214, 42], [42, 118], [214, 118]]) {
+        ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.fillRect(18, 18, 220, 12);
+      ctx.fillRect(18, 130, 220, 12);
+    }
+    ctx.strokeStyle = fdef.accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(20, 20, 216, 120);
+  }
 
   // Larger central medallion with subtle drop shadow
   ctx.save();
